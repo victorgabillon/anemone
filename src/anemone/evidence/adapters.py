@@ -90,18 +90,15 @@ def snapshot_terminal_score(node: TrainingNodeSnapshot) -> float | None:
     if not node.is_terminal:
         return None
     direct = node.direct_value_scalar
-    if (
-        not node.is_exact
-        or node.child_ids
-        or direct is None
-        or node.effective_value_scalar != direct
-        or node.effective_value_source not in ("direct_self", "tree_child")
-        or (node.tree_value_scalar is not None and node.tree_value_scalar != direct)
-        or (
-            node.backed_up_value_scalar is not None
-            and node.backed_up_value_scalar != direct
-        )
-    ):
-        message = f"Inconsistent terminal metadata for node {node.node_id!r}."
+    message = f"Inconsistent terminal metadata for node {node.node_id!r}."
+    if not node.is_exact or node.child_ids or direct is None:
         raise ReachableEvidenceError(message)
+    if node.effective_value_scalar != direct or node.effective_value_source not in (
+        "direct_self",
+        "tree_child",
+    ):
+        raise ReachableEvidenceError(message)
+    for backed_up in (node.tree_value_scalar, node.backed_up_value_scalar):
+        if backed_up is not None and backed_up != direct:
+            raise ReachableEvidenceError(message)
     return ReachableObservation(direct, node.node_id).score
