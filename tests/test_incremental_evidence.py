@@ -2,6 +2,7 @@
 
 import gc
 import weakref
+from pathlib import Path
 from typing import Any, get_type_hints
 
 import pytest
@@ -389,8 +390,15 @@ def test_public_incremental_annotations_resolve() -> None:
         assert get_type_hints(method)
 
 
-def test_nonempty_terminal_evidence_survives_prepared_install() -> None:
-    from anemone.checkpoints import load_search_from_checkpoint_payload
+@pytest.mark.parametrize("layout", ["split", "node_records"])
+def test_nonempty_terminal_evidence_survives_prepared_install(
+    tmp_path: Path, layout: str
+) -> None:
+    from anemone.checkpoints import (
+        load_search_from_sharded_checkpoint,
+        load_sharded_search_checkpoint,
+        write_sharded_search_checkpoint,
+    )
     from anemone.node_evaluation.tree.single_agent.factory import (
         NodeMaxEvaluationFactory,
     )
@@ -398,6 +406,8 @@ def test_nonempty_terminal_evidence_survives_prepared_install() -> None:
         prepare_evaluator_context,
         stage_evaluator_context,
     )
+    from anemone.prepared_evaluator.native import fingerprint
+    from tests.test_checkpoint_materialize import read_limits
     from tests.test_prepared_evaluator import IDENTITY, args, limits
     from tests.test_prepared_evaluator_generic import (
         CounterCodec,
@@ -409,9 +419,18 @@ def test_nonempty_terminal_evidence_survives_prepared_install() -> None:
     )
 
     _, payload = fixture(None, depth=6)
-    source = freeze(payload, None)
-    owner = load_search_from_checkpoint_payload(
-        payload,
+    # Freeze and restore the same persisted records. CounterCodec's in-memory
+    # summary uses a different mapping order from canonical JSON; native exact
+    # fingerprints retain that order. Do not mix the pre-write payload with the
+    # frozen post-write source or bypass the installation admission check.
+    write_sharded_search_checkpoint(
+        payload, tmp_path, layout=layout, node_count_per_shard=3, encoder="stdlib"
+    )
+    source = freeze(
+        load_sharded_search_checkpoint(tmp_path, limits=read_limits()), None
+    )
+    owner = load_search_from_sharded_checkpoint(
+        tmp_path,
         state_codec=CounterCodec(),
         dynamics=CounterDynamics(),
         args=args(None),
@@ -419,9 +438,23 @@ def test_nonempty_terminal_evidence_survives_prepared_install() -> None:
         master_state_value_evaluator=CounterEvaluator(),
         node_tree_evaluation_factory=NodeMaxEvaluationFactory(),
     )
+
+    def owner_stamp() -> str:
+        return fingerprint(
+            owner.tree,
+            owner.node_selector.base,
+            owner.latest_tree_expansions,
+            owner.evaluator_version,
+            None,
+        )
+
+    # Establish eligibility before evidence exists, then prove observation has
+    # not changed the source/selector/RNG identity used by prepared installation.
+    assert owner_stamp() == source.native_fingerprint
     evidence = ReachableEvidencePropagator(owner, order=ObservationOrder.MAX)
     before = evidence.for_node(owner.tree.root_node)
     assert before is not None
+    assert owner_stamp() == source.native_fingerprint
     candidate = CounterEvaluator(True)
     prepared = prepare_evaluator_context(
         source, evaluator=candidate, evaluation_identity=IDENTITY, limits=limits()
