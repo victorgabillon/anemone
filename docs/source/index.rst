@@ -19,6 +19,7 @@ documentation for details.
    debug_live_session
    profiling_foundation
    sharded_runtime_checkpoints
+   reachable_evidence
    
 .. automodule:: anemone
    :members:
