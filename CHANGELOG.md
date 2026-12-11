@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- Public `anemone.evidence` API for on-demand reachable observations with
+  explicit MAX/MIN order and deterministic source witnesses. `best_reachable`
+  and the single-node `reduce_reachable` share the same reduction semantics.
+- Optional `ReachableEvidencePropagator` reuses the native ancestor scheduler
+  and maintains observations without materializing positions. Consumers must
+  report changed local facts and reconstruct after runtime replacement, cold
+  restoration, rollback or failed mutation. No automatic search hook is added.
+
+### Preserved behavior and scope
+
+- Reachable observations are not minimax guarantees or FORCED certificates.
+  Search selection, value backup, scientific proof rules and checkpoint formats
+  are unchanged. Disabled searches acquire no evidence fields or hooks.
+- Incremental maintenance can help frequent consumers, but synthetic workloads
+  also show substantial regressions. On-demand computation remains the initial
+  recommendation for downstream Dataset preparation; no bootstrap speedup is
+  claimed and no downstream activation is included.
+- PR #83 passed 1,913 installed-package tests. Its focused local validation and
+  synthetic measurements include parity of 24 checkpoints from a small fixed-
+  budget Morpion pilot. This does not qualify an entire scientific bootstrap.
+
+### Fixed
+
+- Re-export the legacy `BranchSortValueGetter` alias explicitly, preserving its
+  public identity without a constant assignment rejected by Pylint.
+
 ## 0.4.1
 
 ### Fixed
