@@ -6,6 +6,7 @@ import weakref
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from random import Random
+from types import SimpleNamespace
 from typing import Any, cast, get_type_hints
 
 import pytest
@@ -29,6 +30,7 @@ from anemone.node_evaluation.tree.single_agent.node_max_evaluation import (
     NodeMaxEvaluation,
 )
 from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
+from anemone.nodes.state_handles import MaterializedStateHandle
 from anemone.nodes.tree_node import TreeNode
 from anemone.training_export import (
     TrainingTreeSnapshot,
@@ -254,6 +256,27 @@ def _connect(parent: AlgorithmNode[Any], child: AlgorithmNode[Any]) -> None:
     child.add_parent(child.id, parent)
 
 
+def _propagate_search_values(
+    nodes: list[AlgorithmNode[Any]], changed: list[AlgorithmNode[Any]]
+) -> None:
+    """Prepare real search values, then restore the evidence state-access guard."""
+    # Existing backup/PV computation reads state. Only the metadata-only
+    # observation/export phase promises not to do so; do not mock the backup.
+    with pytest.MonkeyPatch.context() as patch:
+        for node in nodes:
+            assert isinstance(node.tree_node.state_handle_, _ForbiddenStateHandle)
+            patch.setattr(
+                node.tree_node,
+                "state_handle_",
+                MaterializedStateHandle(SimpleNamespace(turn=Color.WHITE)),
+            )
+        ValuePropagator().propagate_from_changed_nodes(changed)
+    assert all(
+        isinstance(node.tree_node.state_handle_, _ForbiddenStateHandle)
+        for node in nodes
+    )
+
+
 def _tree(nodes: list[AlgorithmNode[Any]]) -> Tree[AlgorithmNode[Any]]:
     descendants = RangedDescendants[AlgorithmNode[Any]]()
     for node in nodes:
@@ -299,7 +322,7 @@ def test_masked_terminal_improves_without_changing_estimate_or_pv() -> None:
     _connect(root, branch)
     _connect(branch, terminal)
     nodes = [root, optimistic, branch, terminal]
-    ValuePropagator().propagate_from_changed_nodes([terminal])
+    _propagate_search_values(nodes, [terminal])
     effective = root.tree_evaluation.effective_value
     pv = repr(root.tree_evaluation.pv_state_)
     assert effective is not None and effective.score == 90.0
@@ -310,7 +333,7 @@ def test_masked_terminal_improves_without_changing_estimate_or_pv() -> None:
     newer = _node(4, 2, _terminal(80.0))
     _connect(branch, newer)
     nodes.append(newer)
-    ValuePropagator().propagate_from_changed_nodes([newer])
+    _propagate_search_values(nodes, [newer])
     assert root.tree_evaluation.effective_value == effective
     assert repr(root.tree_evaluation.pv_state_) == pv
     before = _search_facts(nodes)
@@ -329,7 +352,7 @@ def test_real_live_and_exported_metadata_agree_without_state_access() -> None:
     # Keep one unexplored slot: the evidence must not imply a solved root.
     root.set_child_for_branch(99, None)
     nodes = [root, leaf]
-    ValuePropagator().propagate_from_changed_nodes([leaf])
+    _propagate_search_values(nodes, [leaf])
     snapshot = TrainingTreeSnapshot(
         root_node_id="0",
         nodes=tuple(
