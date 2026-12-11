@@ -157,6 +157,7 @@ def test_generic_reuse_peak_memory_and_two_quantities_in_one_pass() -> None:
         [_Row("a", ("a",))],
         [_Row("a", ("b",)), _Row("b", ("a",))],
         [_Row("")],
+        [_Row(cast("str", 42))],
     ],
 )
 def test_invalid_graph_input_is_rejected(rows: list[_Row]) -> None:
@@ -165,7 +166,7 @@ def test_invalid_graph_input_is_rejected(rows: list[_Row]) -> None:
 
 
 @pytest.mark.parametrize(
-    "score", [float("nan"), float("inf"), -float("inf"), True, 10**400]
+    "score", [float("nan"), float("inf"), -float("inf"), True, 10**400, "75"]
 )
 def test_invalid_observation_is_rejected(score: float) -> None:
     with pytest.raises(ReachableEvidenceError):
@@ -383,6 +384,7 @@ def test_inconsistent_live_terminal_facts_are_rejected(defect: str) -> None:
         "direct_value_scalar",
         "effective_value_scalar",
         "tree_value_scalar",
+        "backed_up_value_scalar",
     ],
 )
 def test_inconsistent_exported_terminal_facts_are_rejected(field: str) -> None:
@@ -398,6 +400,7 @@ def test_inconsistent_exported_terminal_facts_are_rejected(field: str) -> None:
         "direct_value_scalar": None,
         "effective_value_scalar": 90.0,
         "tree_value_scalar": 90.0,
+        "backed_up_value_scalar": 90.0,
     }
     with pytest.raises(ReachableEvidenceError):
         snapshot_terminal_score(replace(node, **{field: changes[field]}))

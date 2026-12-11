@@ -18,16 +18,31 @@ class ReachableEvidenceError(ValueError):
     """Reject invalid observations, references or bottom-up input."""
 
 
-def _validate_id(node_id: str) -> None:
+def _validate_id(node_id: object) -> None:
     if not isinstance(node_id, str) or not node_id:
         message = "Evidence node IDs must be nonempty strings."
         raise ReachableEvidenceError(message)
 
 
-def _validate_order(order: ObservationOrder) -> None:
+def _validate_order(order: object) -> None:
     if not isinstance(order, ObservationOrder):
         message = "Supply an explicit ObservationOrder.MAX or ObservationOrder.MIN."
         raise ReachableEvidenceError(message)
+
+
+def _finite_score(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (float, int)):
+        message = "Evidence scores must be finite real scalars, not booleans."
+        raise ReachableEvidenceError(message)
+    try:
+        score = float(value)
+    except OverflowError as error:
+        message = "Evidence scores must be representable as finite floats."
+        raise ReachableEvidenceError(message) from error
+    if not isfinite(score):
+        message = "Evidence scores must be finite."
+        raise ReachableEvidenceError(message)
+    return score if score else 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,18 +55,7 @@ class ReachableObservation:
     def __post_init__(self) -> None:
         """Validate the observation and canonicalize signed zero."""
         _validate_id(self.source_id)
-        if isinstance(self.score, bool) or not isinstance(self.score, (float, int)):
-            message = "Evidence scores must be finite real scalars, not booleans."
-            raise ReachableEvidenceError(message)
-        try:
-            score = float(self.score)
-        except OverflowError as error:
-            message = "Evidence scores must be representable as finite floats."
-            raise ReachableEvidenceError(message) from error
-        if not isfinite(score):
-            message = "Evidence scores must be finite."
-            raise ReachableEvidenceError(message)
-        object.__setattr__(self, "score", score if score else 0.0)
+        object.__setattr__(self, "score", _finite_score(self.score))
 
 
 def reduce_reachable(
