@@ -42,8 +42,7 @@ pip install algorhino-anemone[debug]
 Debug snapshot export and the debug browser's SVG rendering also require the
 system Graphviz executable (`dot`).
 
-See [the 0.4.0 release notes](CHANGELOG.md) for native prepared evaluation and
-bounded materialization of both sharded checkpoint layouts.
+See the [changelog](CHANGELOG.md) for versioned features and fixes.
 
 ## Getting started
 
@@ -114,6 +113,12 @@ print(result.branch_recommendation.recommended_name)
 
 ## Documentation
 
+- [Reachable observations](docs/source/reachable_evidence.md) shows how to find
+  the highest or lowest observed score and its source. Use `best_reachable`
+  for a snapshot, or `ReachableEvidencePropagator` to update observations
+  after each search step.
+- [Preparing and installing an evaluator](docs/prepared_evaluator.md)
+- [Reading sharded runtime checkpoints](docs/source/sharded_runtime_checkpoints.md)
 - [Search iteration architecture](docs/source/search_iteration_architecture.rst)
 - [Node evaluation README](src/anemone/node_evaluation/README.md)
 - [Exploration indices README](src/anemone/indices/README.md)
