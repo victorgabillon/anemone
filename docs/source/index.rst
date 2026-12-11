@@ -1,15 +1,9 @@
-.. anemone documentation master file, created by
-   sphinx-quickstart on Sun Jan 11 21:21:31 2026.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
-
-anemone documentation
+Anemone documentation
 =====================
 
-Add your content using ``reStructuredText`` syntax. See the
-`reStructuredText <https://www.sphinx-doc.org/en/master/usage/restructuredtext/index.html>`_
-documentation for details.
-
+Anemone builds and explores search graphs over Valanga game states.
+Read :doc:`search_iteration_architecture` for the runtime, or
+:doc:`reachable_evidence` to collect observations from an explored graph.
 
 .. toctree::
    :maxdepth: 2
@@ -20,7 +14,7 @@ documentation for details.
    profiling_foundation
    sharded_runtime_checkpoints
    reachable_evidence
-   
+
 .. automodule:: anemone
    :members:
    :undoc-members:

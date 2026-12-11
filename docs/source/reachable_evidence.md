@@ -9,7 +9,7 @@ and checkpoint formats are unchanged.
 For a local observation `f` and a fixed order:
 
 ```text
-R(n) = extremum({f(n), R(child_1), ..., R(child_k)} excluding None
+R(n) = extremum({f(n), R(child_1), ..., R(child_k)} excluding None)
 ```
 
 The result is `None` when that set is empty. Otherwise it is an immutable
@@ -18,6 +18,32 @@ MAX and MIN are explicit; neither is inferred from whose turn it is. Equal
 scores choose the lexicographically smallest source ID, including the current
 node. IDs are strings, so `"10"` precedes `"2"`. This rule is independent of
 iteration order. Signed zero is normalized to positive zero.
+
+## A first observation
+
+A partial search has opened two children of the root. One child has a recorded
+terminal score of 78. The other is still open. Rows list children before
+parents, and the scores use the same player's perspective throughout.
+
+```python
+from anemone.evidence import ObservationOrder, best_reachable
+
+children = {"finish": (), "open": (), "root": ("finish", "open")}
+terminal_scores = {"finish": 78}
+observations = best_reachable(
+    children,
+    node_id=str,
+    child_ids=children.__getitem__,
+    local_value=terminal_scores.get,
+    order=ObservationOrder.MAX,
+)
+root = observations["root"]
+assert root is not None and (root.score, root.source_id) == (78, "finish")
+assert observations["open"] is None
+```
+
+The root entry records the score reached on the terminal branch. The open
+branch may still produce other scores.
 
 ## Why one small generic primitive
 
@@ -180,14 +206,11 @@ but must budget the table. Consumers with an external result store or a known
 last-use schedule can call `reduce_reachable` themselves. No implicit eviction
 policy or disk cache is imposed on them.
 
-The prepared external measurement separates graph preparation, reduction
-(including the result table), incremental result allocation, serialized result
-storage and state materialization. It includes a deterministic synthetic DAG
-at 10,000 and 100,000 nodes with shared descendants. Timing runs do not use a
-profiler; allocation measurements are separate processes. Synthetic scaling
-does not establish a speedup or peak memory for a historical Morpion run.
-The focused validation and measurements must complete before integration; no
-performance gain is claimed by this implementation.
+For occasional reads, a single pass when the results are needed avoids
+maintaining a table through intervening expansions. If queries follow each
+search step, benchmark incremental maintenance at the application's actual
+read frequency. Shared descendants and changes near the leaves can trigger
+updates through many ancestors. Include those updates in timing comparisons.
 
 ## Optional incremental maintenance
 
@@ -267,5 +290,5 @@ Storage is deliberately independent of the reduction strategy. The table
 choice avoids adding slots to disabled nodes and avoids losing observations
 when prepared installation replaces `NodeTreeEvaluationState`. It is not a
 claim that Python dictionaries are smaller than node fields or compact arrays.
-The diagnostic harness compares those representations and the actual weak
-identity table before recommending enabling maintenance in a consumer.
+Budget the entries and their identity guards when measuring memory on the
+graph used by your application.
