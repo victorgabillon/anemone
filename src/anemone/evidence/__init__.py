@@ -7,6 +7,7 @@ from .adapters import (
     snapshot_nodes_bottom_up,
     snapshot_terminal_score,
 )
+from .incremental import EvidenceUpdate, ReachableEvidencePropagator
 from .reachable import (
     ObservationOrder,
     ReachableEvidenceError,
@@ -16,8 +17,10 @@ from .reachable import (
 )
 
 __all__ = [
+    "EvidenceUpdate",
     "ObservationOrder",
     "ReachableEvidenceError",
+    "ReachableEvidencePropagator",
     "ReachableObservation",
     "best_reachable",
     "live_child_ids",

@@ -31,8 +31,8 @@ its **existing traversal**.
 Terminal extraction is provided for live nodes and exported metadata. A second
 `compute_terminal_evidence` traversal or convenience wrapper is unnecessary:
 it would hide the explicit graph order and scalar perspective while adding no
-validation. No plugin registry, solver, `BoundsPolicy`, incremental propagator
-or persistent cache is introduced.
+validation. No plugin registry, solver, `BoundsPolicy` or persistent cache is
+introduced. The optional incremental strategy below reuses the same reducer.
 
 A non-game use is a dependency DAG of tasks: the same reduction can report the
 largest measured memory usage of a reachable task, with that task's identity.
@@ -55,7 +55,7 @@ This is a maximum of observations, not the simultaneous memory of the pipeline.
   reachability from raw, untrusted JSON. Extractors must be read-only and must
   not materialize lazy positions.
 - A graph must not change during traversal. A later expansion, retraction or
-  model refresh requires a new calculation; the returned table is a snapshot,
+  change to extractor facts requires a new calculation; the batch table is a snapshot,
   not a maintained index. Persisted observations, if needed, must be bound to
   the caller's existing snapshot identity. No new persistence format is defined.
 - The witness is a source ID, not a stored path or position. The owning snapshot
@@ -188,3 +188,84 @@ profiler; allocation measurements are separate processes. Synthetic scaling
 does not establish a speedup or peak memory for a historical Morpion run.
 The focused validation and measurements must complete before integration; no
 performance gain is claimed by this implementation.
+
+## Optional incremental maintenance
+
+```python
+from anemone.evidence import ObservationOrder, ReachableEvidencePropagator
+
+terminal = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
+report = terminal.step()  # native search.step(), then evidence maintenance
+observed = terminal.for_node(search.tree.root_node)
+```
+
+This explicit companion does not subclass or replace `TreeExploration`. The
+runtime, factories, nodes and their disabled hot path remain unchanged. The
+first construction is a metadata-only bottom-up reconstruction. It stores one
+integer-keyed table with weak node identities and immutable observations.
+Reads accept the actual node, not an unscoped ID from another runtime. The
+runtime/tree are also weakly bound. Retaining evidence alone does not retain
+the graph (a consumer must likewise avoid capturing it in its extractor).
+
+A loop managing multiple quantities calls the native step once:
+
+```python
+terminal = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
+local_bound = ReachableEvidencePropagator(
+    search, order=ObservationOrder.MAX, local_value=consumer_local_bound,
+)
+search.step()
+terminal.update()
+local_bound.update(local_changes=consumer_changed_bound_nodes)
+```
+
+The latter iterable must include **all** changed consumer-local facts, even
+ones on ancestors changed by proof backup. A generic extractor can depend on
+more than terminal discoveries. No Morpion rule, prediction, proof or bound
+interpretation is imposed by this library. Arbitrary stable facts and local
+fact retractions/decreases work through explicit notification and complete
+child recomputation. Direct writes without notification are outside the
+contract; a full graph scan is not secretly performed on every lookup.
+
+Each expansion log includes creations and connections to existing subtrees.
+New entries are initialized bottom-up; every connected child seeds the existing
+`propagate_dirty_ancestors` scheduler. A recomputed observation (including its
+witness ID) propagates only when it changes. New evidence cannot be masked by
+an unchanged neural estimate or PV. An unchanged child still seeds a newly
+connected parent. Multiple quantities currently use separate propagators;
+there is no new scheduler or callback registry to fuse them.
+
+Updates return `EvidenceUpdate` counts of created nodes, reductions, changes
+and touched ancestors. A node may be reduced during initialization and again
+in an ancestor wave, so reductions are not a count of distinct nodes. These
+counts exclude work done by the underlying search. `last_update` also exposes
+the last completed update after `step()`.
+
+Lifecycle and failure rules:
+
+- Call `update()` immediately after each native step or use the companion's
+  `step()`. Reads refuse an unconsumed log. Count/log inconsistencies, skipped
+  structural waves and identity collisions fail closed. Empty no-op waves do
+  not alter evidence.
+- `step()` invalidates the companion if native search fails partway through.
+  If calling the native runtime directly, discard/rebuild the companion after
+  **any failed mutation**, even if no completed expansion log was published.
+- Successful evaluator replacement and neural reevaluation preserve terminal
+  evidence when node identities and terminal facts remain unchanged. The
+  native prepared-install invalidation guard also protects evidence reads.
+- Tree replacement, node-ID reuse, structural rollback, graph surgery or a
+  failed evidence update require a new instance on the authenticated runtime.
+  There is no reset flag to expose partially updated results.
+- Cold restoration constructs new identities: reconstruct from the existing
+  validated graph metadata. There is no evidence field in the checkpoint.
+- `search.explore()` does not automatically maintain a companion. Use an
+  explicit step loop when enabling it, or rebuild after an existing full run.
+- Mutation and observation are synchronous; concurrent mutations need the
+  caller's existing exclusion. This module adds no lock or transaction layer.
+
+Storage is deliberately independent of the reduction strategy. The table
+choice avoids adding slots to disabled nodes and avoids losing observations
+when prepared installation replaces `NodeTreeEvaluationState`. It is not a
+claim that Python dictionaries are smaller than node fields or compact arrays.
+The diagnostic harness compares those representations and the actual weak
+identity table before recommending enabling maintenance in a consumer.

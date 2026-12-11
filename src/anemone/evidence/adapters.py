@@ -18,9 +18,9 @@ from anemone.trees.tree import Tree  # noqa: TC001
 from .reachable import ReachableEvidenceError, ReachableObservation
 
 
-def live_nodes_bottom_up(
-    tree: Tree[AlgorithmNode[Any]],
-) -> Iterator[AlgorithmNode[Any]]:
+def live_nodes_bottom_up[NodeT: AlgorithmNode[Any]](
+    tree: Tree[NodeT],
+) -> Iterator[NodeT]:
     """Reuse a live tree's depth buckets without copying nodes or resolving states."""
     for depth in sorted(tree.descendants, reverse=True):
         for node in tree.descendants[depth].values():
