@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from itertools import chain
 from statistics import mean
-from types import MappingProxyType
 
-from .reachable import ReachableEvidenceError, _finite_score, _validate_id
+from .reachable import ReachableEvidenceError, _finite_score, _fold_bottom_up
 
 
 def _validate_type(value: object, expected: type[object], message: str) -> None:
@@ -149,7 +148,11 @@ def recursive_estimates[NodeT](
     node_id: Callable[[NodeT], str],
     child_ids: Callable[[NodeT], Iterable[str]],
     local_input: Callable[[NodeT], StatisticalInput],
-    to_parent: Callable[[NodeT, str, float], float] | None = None,
+    to_parent: Callable[[NodeT, str, StatisticalEstimate], StatisticalEstimate]
+    | None = None,
+    reducer: Callable[
+        [StatisticalInput, Iterable[StatisticalEstimate]], StatisticalEstimate
+    ] = reduce_statistical,
 ) -> Mapping[str, StatisticalEstimate]:
     """Compute a frozen DAG in O(V + E) work once bottom-up order is available.
 
@@ -157,42 +160,39 @@ def recursive_estimates[NodeT](
     child references count once per occurrence (represented action). Shared
     descendants are computed once. No states, paths or adjacency copy are kept.
 
-    By default all scalars use one common coordinate system. ``to_parent`` may
-    supply a deterministic increasing affine edge transformation, e.g. reward
-    plus nonnegative discount. It receives parent, child ID and scalar. Distinct
-    actions to the same child must share that transform; otherwise the consumer
-    must use reduce_statistical with its own edge-aware traversal. Nonlinear or
-    perspective-reversing transforms do not implement this MAX recurrence.
+    ``to_parent`` receives parent, child ID and the whole child estimate. For
+    player-relative coordinates, retain the pair for the same player and use
+    (-U, -L) when perspective changes. Determine this from authenticated player
+    metadata, never depth parity. The single MAX reducer then gives the dual
+    MIN recurrence in a fixed perspective. Direct/exact inputs must already be
+    in each node's own coordinates. Positive affine edge conversions are also
+    possible; distinct actions to one child must share the conversion here.
+
+    ``reducer`` replaces only the local mathematics, independently of topology
+    and coordinates. It must return a StatisticalEstimate and owns its exact,
+    seed and partial-opening rules. The default implements the documented
+    recurrence. Its minimax sandwich property is not promised for other policies.
 
     Returned values are statistical estimates only. No search/evidence value,
     exactness flag, training target or live policy is changed. The graph and
     extractor facts must stay fixed throughout the pass.
     """
-    results: dict[str, StatisticalEstimate] = {}
 
-    def children(node: NodeT, key: str) -> Iterator[StatisticalEstimate]:
-        for child_id in child_ids(node):
-            _validate_id(child_id)
-            if child_id == key or child_id not in results:
-                message = (
-                    f"Child {child_id!r} of {key!r} is missing or not earlier in "
-                    "the bottom-up input; cycles and forward references are unsupported."
-                )
-                raise ReachableEvidenceError(message)
-            child = results[child_id]
-            if to_parent is not None:
-                child = StatisticalEstimate(
-                    to_parent(node, child_id, child.pessimistic),
-                    to_parent(node, child_id, child.optimistic),
-                    child.source,
-                )
-            yield child
+    def reduce_node(
+        node: NodeT,
+        _key: str,
+        children: Iterable[tuple[str, StatisticalEstimate]],
+    ) -> StatisticalEstimate:
+        transformed = (
+            child if to_parent is None else to_parent(node, child_id, child)
+            for child_id, child in children
+        )
+        result = reducer(local_input(node), transformed)
+        _validate_type(
+            result, StatisticalEstimate, "A reducer must return a StatisticalEstimate."
+        )
+        return result
 
-    for node in nodes_bottom_up:
-        key = node_id(node)
-        _validate_id(key)
-        if key in results:
-            message = f"Duplicate evidence node ID {key!r}."
-            raise ReachableEvidenceError(message)
-        results[key] = reduce_statistical(local_input(node), children(node, key))
-    return MappingProxyType(results)
+    return _fold_bottom_up(
+        nodes_bottom_up, node_id=node_id, child_ids=child_ids, reduce_node=reduce_node
+    )

@@ -33,11 +33,14 @@ snapshot incompleteness, evidence preservation and a separate Fraction oracle.
 
 ## Validation status
 
-Implementation and source inspection are complete. **Automated tests, FULL
-qualification, benchmarks and the G34 numerical diagnostic have not been run
-in the Codex session**, following the owner's permanent validation policy.
-No test pass, runtime cost, memory cost or downstream readiness is asserted.
-Formatting and syntax inspection are preparation, not scientific validation.
+The first candidate `60a72f89ea57c1793bc4f1366c635ff87c40b5fb` passed owner-run
+focused validation: 152 tests, including 52 new statistical tests, no skips,
+and 100% statement/branch coverage of its statistical module. That verified
+receipt remains in `focused-01/` and `FOCUSED_01_REVIEW.json`. It does **not**
+qualify the architectural revision described in [the second review](ARCHITECTURE_REVIEW.md).
+The revised candidate changes pair transformation, policy injection and shared
+DAG admission. Its tests, FULL qualification, performance and G34 diagnostics
+remain owner-run gates. Syntax/format inspection is not test execution.
 
 Python 3.14.10 and exact existing test/tool versions were inspected. Two tiny
 `venv --without-pip` environments in the new runtime directory refer to existing
@@ -57,21 +60,23 @@ qualification or a new verification of original wheel archive hashes.
 ## Exact external commands
 
 Run from the worktree. Outputs must be new directories; failed runs are retained.
-The runtime `CANDIDATE.json` seals the final local commit, tree and changed-file
+The runtime `CANDIDATE-review-02.json` seals the final local commit, tree and changed-file
 hashes. The runner refuses a different commit or a dirty checkout.
 
 ```bash
 cd /home/pompote/oldata/victor/anemone-recursive-estimates
 runtime=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py focused --output "$runtime/focused-01"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py focused --output "$runtime/focused-02"
 ```
 
-Inspect `focused-01/RESULT.json`, `pytest.log` and `junit.xml`. Return failure
+Inspect `focused-02/RESULT.json`, `pytest.log` and `junit.xml`. The separate
+`import-profile.log` records a cold import trace (including the standard-library
+statistics dependency); it is not a throughput or baseline comparison. Return failure
 evidence before proceeding if the exit code is nonzero. After focused review,
 run **one FULL qualification of the final integrated candidate**:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-01"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-02"
 ```
 
 FULL includes the repository lint/type contracts, complete tests with branch
@@ -87,8 +92,8 @@ counted; new statistical tests must not be absent or skipped.
 After FULL passes on that exact commit, run measurements and G34 separately:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-01/RESULT.json" --output "$runtime/measure-01"
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-01/RESULT.json" --output "$runtime/g34-01"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-02/RESULT.json" --output "$runtime/measure-02"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-02/RESULT.json" --output "$runtime/g34-02"
 ```
 
 Synthetic runs use 10,000 and 100,000 nodes with variable degree, repeated

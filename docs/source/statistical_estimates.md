@@ -1,7 +1,7 @@
 # Recursive statistical estimates
 
 `anemone.evidence.recursive_estimates` is an opt-in, read-only calculation on
-a frozen maximization DAG. Its pessimistic and optimistic numbers are
+a frozen maximization or zero-sum adversarial DAG. Its pessimistic and optimistic numbers are
 **statistical hypotheses, not certified bounds or a confidence interval**.
 It neither changes search values nor installs a search hook. There is no
 central estimate, training target, new certainty flag or checkpoint field.
@@ -107,22 +107,104 @@ generic snapshots do not universally certify branch multiplicity. Obtain
 edge data from the consumer when that distinction matters. Never collapse
 transpositions across *different* parents.
 
-### Value coordinates
+### Value coordinates and minimax
 
 All inputs and children must be in the parent's maximization coordinates.
 Identity is appropriate for undiscounted absolute final scores. An optional
-`to_parent(parent, child_id, scalar)` callback supports increasing affine
-transforms, such as `reward + nonnegative_discount * scalar`. Both L and U
-are transformed before reduction. Distinct actions to the same child must
-share that transformation with this ID-based API. For edge-specific rewards,
-use `reduce_statistical(local, transformed_children)` in the consumer's
-existing edge-aware traversal.
+`to_parent(parent, child_id, estimate)` callback transforms the **whole pair**.
+Positive affine conversions such as reward plus nonnegative discount can be
+applied to each endpoint. Distinct actions to the same child must share that
+transformation with this ID-based API. For edge-specific rewards, use
+`reduce_statistical(local, transformed_children)` in the consumer's existing
+edge-aware traversal. Nonlinear conversions do not commute with the mean;
+the consumer owns mathematical validity, beyond the finite/ordered pair checks.
 
-The reducer checks finite ordered output, but cannot prove the callback's
-linearity or monotonicity from two values. Nonlinear conversions do not commute
-with the recursive mean. Negation/side-to-move switches require a separately
-specified MIN/MAX construction; merely swapping labels does not implement
-this maximization hypothesis. No transform is guessed from turn or depth.
+For a zero-sum game, express each node's D and authoritative exact value in
+that node's player's perspective. Then use the same MAX reducer at every node:
+
+```python
+from anemone.evidence import StatisticalEstimate
+
+def to_parent(parent, child_id, child):
+    # players is authenticated metadata from the same frozen graph.
+    if players[parent.node_id] == players[child_id]:
+        return child
+    return StatisticalEstimate(-child.optimistic, -child.pessimistic, child.source)
+```
+
+Pass this function as `to_parent=`. Determine player equality from metadata,
+never depth parity: extra turns keep the pair; a perspective change swaps and
+negates endpoints. One transposed node has one declared perspective; each
+incoming edge converts its cached pair for its own parent. Terminal nodes also
+need a declared scalar perspective even though no player acts there.
+To report a MIN node in the fixed MAX player's perspective, apply the same
+swap-negation to its result. L/U labels always refer to the current coordinates.
+
+The equivalence is algebraic. In MIN coordinates, the child pair is
+`(-U_fixed, -L_fixed)`. Applying mean/MAX gives
+`(-mean(U_fixed), -min(L_fixed))`; converting back yields the desired dual:
+
+| Acting player in fixed perspective | Full L | Full U | Partial change |
+| --- | --- | --- | --- |
+| MAX | mean(child L) | max(child U) | U includes max with D |
+| MIN | min(child L) | mean(child U) | L includes min with D |
+
+For partial MIN nodes, the relative direct value is `-D_fixed`, so including
+it in the relative upper maximum produces `min(D_fixed, child L_fixed)`.
+No MIN reducer, turn enum, game-state access or inherited policy is needed.
+The earlier unreleased candidate's scalar callback could only produce `(-L,-U)`;
+it was insufficient for minimax. This pair callback replaces that unpublished
+signature; Anemone 0.5.0 has neither signature.
+
+### Replacing the mathematical policy
+
+`recursive_estimates(..., reducer=my_reducer)` independently replaces the local
+calculation. A reducer is a pure callable accepting `StatisticalInput` and an
+iterable of already transformed child estimates, returning `StatisticalEstimate`.
+The default is `reduce_statistical`; an experiment can inject a median or other
+pair aggregation without rewriting traversal or coordinate conversion. Such a
+policy owns its exact/seed/partial rules and scientific interpretation; the
+default recurrence's theorem does not automatically transfer to another policy.
+The graph driver always validates topology, even if a policy short-circuits.
+No extra public protocol class, registry, inheritance or new result framework is
+needed. Streaming consumers can still call the local reducer directly.
+
+## The fixed-frontier minimax property
+
+For a finite fully represented zero-sum tree (or acyclic transposition graph),
+fix every frontier evaluation. Treat authoritative exact internal nodes as
+absorbing cutoffs in **all three** calculations. Then the default recurrence,
+in a fixed player perspective, satisfies `L <= M <= U`, where M is ordinary
+numeric minimax on that same evaluated frontier.
+
+At a frontier/cutoff, `L=M=U`. For MAX, induction gives
+`mean(L_children) <= max(M_children) <= max(U_children)`. For MIN, it gives
+`min(L_children) <= min(M_children) <= mean(U_children)`. This is also a
+bottom-up proof for a DAG; neither strict alternation nor a uniform depth is
+required. The statement concerns numeric utilities, not Anemone's additional
+terminal-outcome ordering or certificate tie breaks.
+
+L is the expected payoff when MAX chooses uniformly among represented actions
+at each of its nodes and MIN responds optimally to that policy. U is the payoff
+when MAX responds optimally to a uniformly acting MIN. Thus L can understate
+optimal MAX play, while U can overstate performance against optimal MIN play.
+Uniformity is local over actions, including multiplicity, not over all leaves.
+Transpositions share computation; they do not supply independent observations.
+
+For partial nodes, the same inequalities still enclose minimax restricted to
+represented actions. They also enclose an artificial game where each partial
+node can choose D as an extra terminal action. The averaging endpoint excludes
+that artificial action, so this is not uniform play over all actions of the
+artificial game. Neither game is the unknown full game. The independent tests
+check both partial interpretations without supplying fictional children to
+production.
+
+This is a property of the **fixed evaluated model**, not certified bounds on
+unknown true leaf values. Biased frontier predictions can place both L and U
+on the same side of the true game value. Likewise, an internal authoritative
+exact override can disagree with heuristic minimax computed by ignoring that
+override; the theorem compares identical cutoffs, not contradictory frontiers.
+Equality of L and U still does not establish a scientific exactness proof.
 
 ## Hand calculations and scientific limits
 
@@ -157,8 +239,10 @@ Neither quantity should be merged into reachable certified evidence or relabeled
 
 Existing Anemone supplied frozen training models, stored value contracts,
 bottom-up live/snapshot adapters, witness extrema and a dirty-ancestor scheduler.
-The added module supplies only the statistical input/result types, one local
-reducer and a small batch driver. Witness extrema cannot implement an arithmetic
+The added module supplies the statistical input/result types, one local
+reducer and a small batch adapter with injected coordinates and reduction.
+Both it and `best_reachable` use the same private ordered-DAG fold in
+`evidence.reachable`. Witness extrema cannot implement an arithmetic
 mean; the mean has no single witness. Existing traversal and scalar/ID validation
 are reused without changing their semantics. A consumer-owned experimental
 module could implement the same recurrence through today's public traversal
@@ -198,4 +282,5 @@ live consumer is justified, while retaining distinct public result semantics:
    certified-evidence fingerprints. Measure touched-edge work separately.
 
 No incremental implementation or performance improvement is claimed here.
-See [the investigation and external validation commands](../research/recursive_estimates/README.md).
+See `docs/research/recursive_estimates/README.md` for external validation commands
+and `docs/research/recursive_estimates/ARCHITECTURE_REVIEW.md` for the second review.

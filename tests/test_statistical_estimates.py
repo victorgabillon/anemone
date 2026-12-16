@@ -169,7 +169,9 @@ def test_affine_edge_coordinates_include_reward_and_discount() -> None:
         node_id=lambda row: row.key,
         child_ids=lambda row: row.children,
         local_input=Row.facts,
-        to_parent=lambda _parent, _child, value: 2 + 0.5 * value,
+        to_parent=lambda _parent, _child, value: StatisticalEstimate(
+            2 + 0.5 * value.pessimistic, 2 + 0.5 * value.optimistic, value.source
+        ),
     )
     assert pair(result["p"]) == (9.5, 12)
     assert pair(result["r"]) == (6.75, 8)
@@ -233,7 +235,10 @@ def test_invalid_pair_and_child_are_rejected() -> None:
 def test_transform_cannot_return_nonfinite_or_reverse_an_ordered_pair() -> None:
     rows = [Row("a", direct=1), Row("b", direct=3)]
     rows += [Row("p", ("a", "b"), full=True), Row("r", ("p",), full=True)]
-    for transform in (lambda p, c, v: -v, lambda p, c, v: math.inf):
+    for transform in (
+        lambda p, c, v: StatisticalEstimate(-v.pessimistic, -v.optimistic, v.source),
+        lambda p, c, v: StatisticalEstimate(v.pessimistic, math.inf, v.source),
+    ):
         with pytest.raises(ReachableEvidenceError):
             recursive_estimates(
                 rows,

@@ -95,11 +95,11 @@ def reduce_reachable(
     return best
 
 
-def _child_observations(
+def _child_results[ResultT](
     node_id: str,
     child_ids: Iterable[str],
-    results: Mapping[str, ReachableObservation | None],
-) -> Iterator[ReachableObservation | None]:
+    results: Mapping[str, ResultT],
+) -> Iterator[tuple[str, ResultT]]:
     for child_id in child_ids:
         _validate_id(child_id)
         if child_id == node_id or child_id not in results:
@@ -108,7 +108,32 @@ def _child_observations(
                 "the bottom-up input; cycles and forward references are unsupported."
             )
             raise ReachableEvidenceError(message)
-        yield results[child_id]
+        yield child_id, results[child_id]
+
+
+def _fold_bottom_up[NodeT, ResultT](
+    nodes_bottom_up: Iterable[NodeT],
+    *,
+    node_id: Callable[[NodeT], str],
+    child_ids: Callable[[NodeT], Iterable[str]],
+    reduce_node: Callable[[NodeT, str, Iterable[tuple[str, ResultT]]], ResultT],
+) -> Mapping[str, ResultT]:
+    """Share ordered-DAG admission without imposing a result or reduction policy."""
+    results: dict[str, ResultT] = {}
+    for node in nodes_bottom_up:
+        key = node_id(node)
+        _validate_id(key)
+        if key in results:
+            message = f"Duplicate evidence node ID {key!r}."
+            raise ReachableEvidenceError(message)
+        children = _child_results(key, child_ids(node), results)
+        result = reduce_node(node, key, children)
+        # A policy may short-circuit (e.g. at an exact node). Admission still
+        # validates every reference; no adjacency list needs to be retained.
+        for _ in children:
+            pass
+        results[key] = result
+    return MappingProxyType(results)
 
 
 def best_reachable[NodeT](
@@ -132,17 +157,19 @@ def best_reachable[NodeT](
     caller. Extractors must not mutate the graph or materialize lazy states.
     """
     _validate_order(order)
-    results: dict[str, ReachableObservation | None] = {}
-    for node in nodes_bottom_up:
-        key = node_id(node)
-        _validate_id(key)
-        if key in results:
-            message = f"Duplicate evidence node ID {key!r}."
-            raise ReachableEvidenceError(message)
-        results[key] = reduce_reachable(
+
+    def reduce_node(
+        node: NodeT,
+        key: str,
+        children: Iterable[tuple[str, ReachableObservation | None]],
+    ) -> ReachableObservation | None:
+        return reduce_reachable(
             key,
             local_value(node),
-            _child_observations(key, child_ids(node), results),
+            (child for _, child in children),
             order=order,
         )
-    return MappingProxyType(results)
+
+    return _fold_bottom_up(
+        nodes_bottom_up, node_id=node_id, child_ids=child_ids, reduce_node=reduce_node
+    )

@@ -107,7 +107,7 @@ def main():
         return [str(python), "-I", "-B", "-c", bootstrap, *map(str, arguments)]
 
     try:
-        seal = json.loads((RUNTIME / "CANDIDATE.json").read_text())
+        seal = json.loads((RUNTIME / "CANDIDATE-review-02.json").read_text())
         result.update(
             commit=git("rev-parse", "HEAD"), tree=git("rev-parse", "HEAD^{tree}")
         )
@@ -198,6 +198,18 @@ print(json.dumps(report,indent=2))
                         ),
                     )
         else:
+            run(
+                "import-profile",
+                [
+                    str(TEST),
+                    "-I",
+                    "-B",
+                    "-X",
+                    "importtime",
+                    "-c",
+                    f"import sys; sys.path[:0]={[str(SOURCE / 'src'), str(SOURCE)]!r}; import anemone.evidence",
+                ],
+            )
             paths = None
             if args.mode == "full":
                 run(
@@ -301,6 +313,7 @@ print(json.dumps(report,indent=2))
                 if args.mode == "full"
                 else [
                     "tests/test_statistical_estimates.py",
+                    "tests/test_statistical_minimax.py",
                     "tests/test_reachable_evidence.py",
                     "tests/test_incremental_evidence.py",
                     "tests/training_export",
@@ -331,16 +344,17 @@ print(json.dumps(report,indent=2))
                 ),
             )
             cases = list(ET.parse(output / "junit.xml").getroot().iter("testcase"))
-            new_cases = [
-                case
-                for case in cases
-                if "test_statistical_estimates" in case.get("classname", "")
-            ]
-            require(
-                bool(new_cases)
-                and all(case.find("skipped") is None for case in new_cases),
-                "New tests absent or skipped",
-            )
+            new_cases = []
+            for name in ("test_statistical_estimates", "test_statistical_minimax"):
+                module_cases = [
+                    case for case in cases if name in case.get("classname", "")
+                ]
+                require(
+                    bool(module_cases)
+                    and all(case.find("skipped") is None for case in module_cases),
+                    f"{name} tests absent or skipped",
+                )
+                new_cases.extend(module_cases)
             require(
                 all(
                     case.find(tag) is None
