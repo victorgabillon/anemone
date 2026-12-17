@@ -45,7 +45,14 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     require(not output.is_relative_to(SOURCE), "Keep outputs outside the checkout")
-    output.mkdir(parents=True, exist_ok=False)
+    try:
+        output.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        parser.exit(
+            2,
+            f"Existing output preserved: {output}\n"
+            f"Review: {output / 'RESULT.json'}\nNo validation was started.\n",
+        )
     result = {"status": "FAIL_OR_INTERRUPTED", "mode": args.mode, "commands": []}
     environment = dict(os.environ)
     environment.update(
@@ -107,7 +114,7 @@ def main():
         return [str(python), "-I", "-B", "-c", bootstrap, *map(str, arguments)]
 
     try:
-        seal = json.loads((RUNTIME / "CANDIDATE-review-04.json").read_text())
+        seal = json.loads((RUNTIME / "CANDIDATE-review-05.json").read_text())
         result.update(
             commit=git("rev-parse", "HEAD"), tree=git("rev-parse", "HEAD^{tree}")
         )

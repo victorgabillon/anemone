@@ -51,11 +51,17 @@ Its `full-03` passed Ruff's code checks, then stopped because a Python example
 in `ARCHITECTURE_REVIEW.md` needed formatting. Later FULL stages were not reached.
 The failure evidence is retained; rerunning into that directory is refused.
 
-The repair formats that example, updates this handoff and selects a new immutable
-candidate receipt. Production, tests and measurement code are byte-identical to
-the focused-qualified source. No further focused run is needed for this repair;
-FULL below runs all tests against the new exact commit. No scientific recurrence,
-public API or search behavior changes. Syntax/format inspection is not test execution.
+The formatting repair `462e4ad96afd4e36652ea6b7950ba6dafd17b002` then passed
+Ruff, formatting, Pylint and mypy in `full-04`. Pyright stopped at the two private
+helper imports intentionally shared inside `anemone.evidence`. The next repair
+marks only those imports with `pyright: ignore[reportPrivateUsage]`, following
+existing package-internal reuse elsewhere in Anemone. No global setting,
+type compatibility check or public API changes. Production AST is identical to
+the focused-qualified source; tests and measurement code are byte-identical.
+The runner also reports the existing result path clearly on a duplicate launch,
+without starting validation or changing earlier outputs. No further focused run
+is needed for these comment/diagnostic changes; FULL below tests the new exact
+commit. Syntax/format inspection is not test execution.
 
 Python 3.14.10 and exact existing test/tool versions were inspected. Two tiny
 `venv --without-pip` environments in the new runtime directory refer to existing
@@ -75,17 +81,17 @@ qualification or a new verification of original wheel archive hashes.
 ## Exact external commands
 
 Run from the worktree. Outputs must be new directories; failed runs are retained.
-The runtime `CANDIDATE-review-04.json` seals the final local commit, tree and changed-file
+The runtime `CANDIDATE-review-05.json` seals the final local commit, tree and changed-file
 hashes. The runner refuses a different commit or a dirty checkout.
 The focused gate is complete; run FULL qualification into the new directory:
 
 ```bash
 cd /home/pompote/oldata/victor/anemone-recursive-estimates
 runtime=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-04"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-05"
 ```
 
-Inspect `full-04/RESULT.json`, command logs and, when reached, `junit.xml`. The separate
+Inspect `full-05/RESULT.json`, command logs and, when reached, `junit.xml`. The separate
 `import-profile.log` records a cold import trace (including the standard-library
 statistics dependency); it is not a throughput or baseline comparison. Return
 failure evidence before proceeding if the exit code is nonzero. Do not retry into
@@ -104,8 +110,8 @@ counted; new statistical tests must not be absent or skipped.
 After FULL passes on that exact commit, run measurements and G34 separately:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-04/RESULT.json" --output "$runtime/measure-04"
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-04/RESULT.json" --output "$runtime/g34-04"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-05/RESULT.json" --output "$runtime/measure-05"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-05/RESULT.json" --output "$runtime/g34-05"
 ```
 
 Synthetic runs use 10,000 and 100,000 nodes with variable degree, repeated

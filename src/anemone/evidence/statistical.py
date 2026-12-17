@@ -6,7 +6,12 @@ from enum import StrEnum
 from itertools import chain
 from statistics import mean
 
-from .reachable import ReachableEvidenceError, _finite_score, _fold_bottom_up
+# Deliberate package-internal reuse; these helpers are not public API.
+from .reachable import (
+    ReachableEvidenceError,
+    _finite_score,  # pyright: ignore[reportPrivateUsage]
+    _fold_bottom_up,  # pyright: ignore[reportPrivateUsage]
+)
 
 
 def _validate_type(value: object, expected: type[object], message: str) -> None:
