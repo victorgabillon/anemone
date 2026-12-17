@@ -43,12 +43,19 @@ then passed `focused-02`: 168 tests, including 16 minimax tests, no skips, and
 100% statement/branch coverage in both statistical and reachable modules.
 `FOCUSED_02_REVIEW.json` verifies the source identities, logs and JUnit results.
 
-The narrow follow-up adds source consistency checks, protects against swallowed
-child-reference errors, and prepares a main/candidate reachable benchmark.
-No public signatures or scientific recurrences change. Its new tests and FULL
-qualification remain owner-run gates; the previous passes do not qualify this
-new source. See [the review follow-up](ARCHITECTURE_REVIEW.md).
-Syntax/format inspection is not test execution.
+The narrow follow-up `6e85f3aa8d31e323ced82d81d54463283370a625` passed
+`focused-03`: 182 tests, including 82 statistical tests, no skips, and 100%
+statement/branch coverage in both statistical and reachable modules.
+`FOCUSED_03_REVIEW.json` verifies source identities, logs and JUnit results.
+Its `full-03` passed Ruff's code checks, then stopped because a Python example
+in `ARCHITECTURE_REVIEW.md` needed formatting. Later FULL stages were not reached.
+The failure evidence is retained; rerunning into that directory is refused.
+
+The repair formats that example, updates this handoff and selects a new immutable
+candidate receipt. Production, tests and measurement code are byte-identical to
+the focused-qualified source. No further focused run is needed for this repair;
+FULL below runs all tests against the new exact commit. No scientific recurrence,
+public API or search behavior changes. Syntax/format inspection is not test execution.
 
 Python 3.14.10 and exact existing test/tool versions were inspected. Two tiny
 `venv --without-pip` environments in the new runtime directory refer to existing
@@ -68,24 +75,21 @@ qualification or a new verification of original wheel archive hashes.
 ## Exact external commands
 
 Run from the worktree. Outputs must be new directories; failed runs are retained.
-The runtime `CANDIDATE-review-03.json` seals the final local commit, tree and changed-file
+The runtime `CANDIDATE-review-04.json` seals the final local commit, tree and changed-file
 hashes. The runner refuses a different commit or a dirty checkout.
+The focused gate is complete; run FULL qualification into the new directory:
 
 ```bash
 cd /home/pompote/oldata/victor/anemone-recursive-estimates
 runtime=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py focused --output "$runtime/focused-03"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-04"
 ```
 
-Inspect `focused-03/RESULT.json`, `pytest.log` and `junit.xml`. The separate
+Inspect `full-04/RESULT.json`, command logs and, when reached, `junit.xml`. The separate
 `import-profile.log` records a cold import trace (including the standard-library
-statistics dependency); it is not a throughput or baseline comparison. Return failure
-evidence before proceeding if the exit code is nonzero. After focused review,
-run **one FULL qualification of the final integrated candidate**:
-
-```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-03"
-```
+statistics dependency); it is not a throughput or baseline comparison. Return
+failure evidence before proceeding if the exit code is nonzero. Do not retry into
+an existing directory or remove a failed run to reuse its name.
 
 FULL includes the repository lint/type contracts, complete tests with branch
 coverage, wheel/sdist build without build isolation or downloads, strict metadata
@@ -100,8 +104,8 @@ counted; new statistical tests must not be absent or skipped.
 After FULL passes on that exact commit, run measurements and G34 separately:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-03/RESULT.json" --output "$runtime/measure-03"
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-03/RESULT.json" --output "$runtime/g34-03"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-04/RESULT.json" --output "$runtime/measure-04"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-04/RESULT.json" --output "$runtime/g34-04"
 ```
 
 Synthetic runs use 10,000 and 100,000 nodes with variable degree, repeated

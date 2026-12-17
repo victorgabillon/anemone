@@ -115,8 +115,12 @@ Relative to the first unpublished candidate, no public symbol is added:
 to_parent: Callable[[NodeT, str, float], float] | None = None
 
 # After
-to_parent: Callable[[NodeT, str, StatisticalEstimate], StatisticalEstimate] | None = None
-reducer: Callable[[StatisticalInput, Iterable[StatisticalEstimate]], StatisticalEstimate] = reduce_statistical
+to_parent: Callable[[NodeT, str, StatisticalEstimate], StatisticalEstimate] | None = (
+    None
+)
+reducer: Callable[
+    [StatisticalInput, Iterable[StatisticalEstimate]], StatisticalEstimate
+] = reduce_statistical
 ```
 
 There is deliberately no scalar-callback compatibility shim for an unreleased
