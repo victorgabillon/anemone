@@ -63,6 +63,17 @@ without starting validation or changing earlier outputs. No further focused run
 is needed for these comment/diagnostic changes; FULL below tests the new exact
 commit. Syntax/format inspection is not test execution.
 
+`92fb75649f28955c4825d12e89cc63e4eaae7eb3` passed Ruff, formatting, Pylint,
+mypy and the positive Pyright check in `full-05`. The negative-contract gate
+then failed: mypy rejected all seven invalid uses, but the nested Pyright
+invocation could not resolve `valanga`. Unlike the positive check, that helper
+did not select the pinned Python interpreter. `scripts/check_type_contracts.py`
+now passes `--pythonpath sys.executable`, keeping both checkers in the same
+environment. The expected-error fixture, required error locations and failure
+conditions are unchanged. Existing Valanga 0.3.0 is reused; no installation is
+needed. Production, tests and measurement source are unchanged by this repair.
+The focused gate remains complete; the new exact commit still requires FULL.
+
 Python 3.14.10 and exact existing test/tool versions were inspected. Two tiny
 `venv --without-pip` environments in the new runtime directory refer to existing
 dependency directories through `.pth` files; donor environments are unchanged.
@@ -81,17 +92,17 @@ qualification or a new verification of original wheel archive hashes.
 ## Exact external commands
 
 Run from the worktree. Outputs must be new directories; failed runs are retained.
-The runtime `CANDIDATE-review-05.json` seals the final local commit, tree and changed-file
+The runtime `CANDIDATE-review-06.json` seals the final local commit, tree and changed-file
 hashes. The runner refuses a different commit or a dirty checkout.
 The focused gate is complete; run FULL qualification into the new directory:
 
 ```bash
 cd /home/pompote/oldata/victor/anemone-recursive-estimates
 runtime=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-05"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-06"
 ```
 
-Inspect `full-05/RESULT.json`, command logs and, when reached, `junit.xml`. The separate
+Inspect `full-06/RESULT.json`, command logs and, when reached, `junit.xml`. The separate
 `import-profile.log` records a cold import trace (including the standard-library
 statistics dependency); it is not a throughput or baseline comparison. Return
 failure evidence before proceeding if the exit code is nonzero. Do not retry into
@@ -110,8 +121,8 @@ counted; new statistical tests must not be absent or skipped.
 After FULL passes on that exact commit, run measurements and G34 separately:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-05/RESULT.json" --output "$runtime/measure-05"
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-05/RESULT.json" --output "$runtime/g34-05"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-06/RESULT.json" --output "$runtime/measure-06"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-06/RESULT.json" --output "$runtime/g34-06"
 ```
 
 Synthetic runs use 10,000 and 100,000 nodes with variable degree, repeated

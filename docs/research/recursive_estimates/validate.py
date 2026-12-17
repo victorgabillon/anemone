@@ -114,7 +114,7 @@ def main():
         return [str(python), "-I", "-B", "-c", bootstrap, *map(str, arguments)]
 
     try:
-        seal = json.loads((RUNTIME / "CANDIDATE-review-05.json").read_text())
+        seal = json.loads((RUNTIME / "CANDIDATE-review-06.json").read_text())
         result.update(
             commit=git("rev-parse", "HEAD"), tree=git("rev-parse", "HEAD^{tree}")
         )
