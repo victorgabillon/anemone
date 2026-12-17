@@ -232,6 +232,61 @@ def test_invalid_pair_and_child_are_rejected() -> None:
             reduce_statistical(StatisticalInput(exact=3), cast("Any", children))
 
 
+@pytest.mark.parametrize(
+    "source", [StatisticalSource.EXACT_INPUT, StatisticalSource.DIRECT_SEED]
+)
+def test_point_sources_require_equal_endpoints(source: StatisticalSource) -> None:
+    with pytest.raises(ReachableEvidenceError, match="require equal endpoints"):
+        StatisticalEstimate(80, 120, source)
+    assert StatisticalEstimate(80, 80, source).source is source
+
+
+@pytest.mark.parametrize(
+    "source,replacement",
+    [(a, b) for a in StatisticalSource for b in StatisticalSource if a is not b],
+)
+def test_coordinate_transform_cannot_relabel_source(source, replacement) -> None:
+    rows = [Row("a", direct=1), Row("b", direct=1)]
+    rows.append(
+        Row(
+            "child",
+            ("a", "b") if source is StatisticalSource.RECURSIVE else (),
+            direct=1,
+            exact=1 if source is StatisticalSource.EXACT_INPUT else None,
+            full=True,
+        )
+    )
+    rows.append(Row("parent", ("child",), full=True))
+    with pytest.raises(ReachableEvidenceError, match="preserve source provenance"):
+        recursive_estimates(
+            rows,
+            node_id=lambda row: row.key,
+            child_ids=lambda row: row.children,
+            local_input=Row.facts,
+            to_parent=lambda parent, key, child: (
+                StatisticalEstimate(child.pessimistic, child.optimistic, replacement)
+                if key == "child"
+                else child
+            ),
+        )
+
+
+def test_transform_result_is_checked_before_custom_reduction() -> None:
+    def consume(local, children):
+        tuple(children)
+        return StatisticalEstimate(1, 1, StatisticalSource.DIRECT_SEED)
+
+    with pytest.raises(ReachableEvidenceError, match="coordinate transformation"):
+        recursive_estimates(
+            [Row("leaf", direct=1), Row("parent", ("leaf",), full=True)],
+            node_id=lambda row: row.key,
+            child_ids=lambda row: row.children,
+            local_input=Row.facts,
+            to_parent=lambda parent, key, child: cast("Any", None),
+            reducer=consume,
+        )
+
+
 def test_transform_cannot_return_nonfinite_or_reverse_an_ordered_pair() -> None:
     rows = [Row("a", direct=1), Row("b", direct=3)]
     rows += [Row("p", ("a", "b"), full=True), Row("r", ("p",), full=True)]

@@ -36,11 +36,19 @@ snapshot incompleteness, evidence preservation and a separate Fraction oracle.
 The first candidate `60a72f89ea57c1793bc4f1366c635ff87c40b5fb` passed owner-run
 focused validation: 152 tests, including 52 new statistical tests, no skips,
 and 100% statement/branch coverage of its statistical module. That verified
-receipt remains in `focused-01/` and `FOCUSED_01_REVIEW.json`. It does **not**
-qualify the architectural revision described in [the second review](ARCHITECTURE_REVIEW.md).
-The revised candidate changes pair transformation, policy injection and shared
-DAG admission. Its tests, FULL qualification, performance and G34 diagnostics
-remain owner-run gates. Syntax/format inspection is not test execution.
+receipt remains in `focused-01/` and `FOCUSED_01_REVIEW.json`. Its `full-01`
+stopped at Pylint's duplicate traversal finding, subsequently removed by the
+shared fold. The architectural revision `d3f975a0310cc2eca68c5d3c4d3d5a020e351609`
+then passed `focused-02`: 168 tests, including 16 minimax tests, no skips, and
+100% statement/branch coverage in both statistical and reachable modules.
+`FOCUSED_02_REVIEW.json` verifies the source identities, logs and JUnit results.
+
+The narrow follow-up adds source consistency checks, protects against swallowed
+child-reference errors, and prepares a main/candidate reachable benchmark.
+No public signatures or scientific recurrences change. Its new tests and FULL
+qualification remain owner-run gates; the previous passes do not qualify this
+new source. See [the review follow-up](ARCHITECTURE_REVIEW.md).
+Syntax/format inspection is not test execution.
 
 Python 3.14.10 and exact existing test/tool versions were inspected. Two tiny
 `venv --without-pip` environments in the new runtime directory refer to existing
@@ -60,23 +68,23 @@ qualification or a new verification of original wheel archive hashes.
 ## Exact external commands
 
 Run from the worktree. Outputs must be new directories; failed runs are retained.
-The runtime `CANDIDATE-review-02.json` seals the final local commit, tree and changed-file
+The runtime `CANDIDATE-review-03.json` seals the final local commit, tree and changed-file
 hashes. The runner refuses a different commit or a dirty checkout.
 
 ```bash
 cd /home/pompote/oldata/victor/anemone-recursive-estimates
 runtime=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py focused --output "$runtime/focused-02"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py focused --output "$runtime/focused-03"
 ```
 
-Inspect `focused-02/RESULT.json`, `pytest.log` and `junit.xml`. The separate
+Inspect `focused-03/RESULT.json`, `pytest.log` and `junit.xml`. The separate
 `import-profile.log` records a cold import trace (including the standard-library
 statistics dependency); it is not a throughput or baseline comparison. Return failure
 evidence before proceeding if the exit code is nonzero. After focused review,
 run **one FULL qualification of the final integrated candidate**:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-02"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py full --output "$runtime/full-03"
 ```
 
 FULL includes the repository lint/type contracts, complete tests with branch
@@ -92,8 +100,8 @@ counted; new statistical tests must not be absent or skipped.
 After FULL passes on that exact commit, run measurements and G34 separately:
 
 ```bash
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-02/RESULT.json" --output "$runtime/measure-02"
-"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-02/RESULT.json" --output "$runtime/g34-02"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py measure --validation "$runtime/full-03/RESULT.json" --output "$runtime/measure-03"
+"$runtime/test-env/bin/python" -I -B docs/research/recursive_estimates/validate.py g34 --validation "$runtime/full-03/RESULT.json" --output "$runtime/g34-03"
 ```
 
 Synthetic runs use 10,000 and 100,000 nodes with variable degree, repeated
@@ -104,6 +112,23 @@ both `REPORT.json` files per size. Allocation figures exclude graph preparation
 and do not claim total process RSS or whole-search overhead. There are no
 materialized states. One measurement per mode is diagnostic, not a statistically
 robust speed comparison. Do not infer native-search speedups from it.
+
+The same measurement command also produces `reachable-10000-{time,memory}`
+and `reachable-100000-{time,memory}` reports. These compare `best_reachable`
+from pinned main `0bc570898f67aece6a916d7b9c038f4bb0615fe1` with the sealed
+candidate, using the identical in-memory rows for both MAX and MIN. The exact
+standalone main module is extracted from the local Git object into the output
+directory; no checkout, environment, package or network operation is needed.
+Inputs include missing observations, ties, variable degree and transpositions.
+Each result comparison includes every score and witness ID. Input and result
+hashes, source identities and the baseline module are retained.
+
+Timing excludes input preparation, imports, result hashing and explicit GC.
+After one warmup per implementation/order, six measured trials alternate which
+implementation runs first. Reports retain raw samples, medians and candidate/main
+ratios. Separate traced runs record retained and peak reduction allocations;
+instrumented times are not used as speed ratios. These are local batch-throughput
+diagnostics, not native-search benchmarks or claims of statistical significance.
 
 ## Historical G34 bridge
 

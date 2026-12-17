@@ -95,22 +95,6 @@ def reduce_reachable(
     return best
 
 
-def _child_results[ResultT](
-    node_id: str,
-    child_ids: Iterable[str],
-    results: Mapping[str, ResultT],
-) -> Iterator[tuple[str, ResultT]]:
-    for child_id in child_ids:
-        _validate_id(child_id)
-        if child_id == node_id or child_id not in results:
-            message = (
-                f"Child {child_id!r} of {node_id!r} is missing or not earlier in "
-                "the bottom-up input; cycles and forward references are unsupported."
-            )
-            raise ReachableEvidenceError(message)
-        yield child_id, results[child_id]
-
-
 def _fold_bottom_up[NodeT, ResultT](
     nodes_bottom_up: Iterable[NodeT],
     *,
@@ -120,18 +104,41 @@ def _fold_bottom_up[NodeT, ResultT](
 ) -> Mapping[str, ResultT]:
     """Share ordered-DAG admission without imposing a result or reduction policy."""
     results: dict[str, ResultT] = {}
+    children_validated = False
+
+    def child_results(
+        parent_id: str, references: Iterable[str]
+    ) -> Iterator[tuple[str, ResultT]]:
+        nonlocal children_validated
+        for child_id in references:
+            _validate_id(child_id)
+            if child_id == parent_id or child_id not in results:
+                reference_error = (
+                    f"Child {child_id!r} of {parent_id!r} is missing or not earlier in "
+                    "the bottom-up input; cycles and forward references are unsupported."
+                )
+                raise ReachableEvidenceError(reference_error)
+            yield child_id, results[child_id]
+        children_validated = True
+
     for node in nodes_bottom_up:
         key = node_id(node)
         _validate_id(key)
         if key in results:
             message = f"Duplicate evidence node ID {key!r}."
             raise ReachableEvidenceError(message)
-        children = _child_results(key, child_ids(node), results)
+        children_validated = False
+        children = child_results(key, child_ids(node))
         result = reduce_node(node, key, children)
         # A policy may short-circuit (e.g. at an exact node). Admission still
         # validates every reference; no adjacency list needs to be retained.
         for _ in children:
             pass
+        # A swallowed validation error closes the generator before this marker
+        # is set. Exhaustion alone therefore cannot certify valid references.
+        if not children_validated:
+            message = f"Child-reference validation did not complete for {key!r}."
+            raise ReachableEvidenceError(message)
         results[key] = result
     return MappingProxyType(results)
 

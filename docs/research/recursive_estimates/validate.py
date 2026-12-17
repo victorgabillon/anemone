@@ -107,7 +107,7 @@ def main():
         return [str(python), "-I", "-B", "-c", bootstrap, *map(str, arguments)]
 
     try:
-        seal = json.loads((RUNTIME / "CANDIDATE-review-02.json").read_text())
+        seal = json.loads((RUNTIME / "CANDIDATE-review-03.json").read_text())
         result.update(
             commit=git("rev-parse", "HEAD"), tree=git("rev-parse", "HEAD^{tree}")
         )
@@ -179,7 +179,11 @@ print(json.dumps(report,indent=2))
             workloads = (
                 [("g34", 0)]
                 if args.mode == "g34"
-                else [("synthetic", 10000), ("synthetic", 100000)]
+                else [
+                    (kind, count)
+                    for kind in ("synthetic", "reachable")
+                    for count in (10000, 100000)
+                ]
             )
             for kind, count in workloads:
                 for allocations in (False, True):

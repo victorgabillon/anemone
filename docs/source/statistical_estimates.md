@@ -23,6 +23,8 @@ Equal values never establish exactness. A direct seed is especially unsuitable
 as an independent target for the same prediction that produced it. A recursive
 pair may also depend on direct predictions, so its source does not establish
 independent supervision. Target selection remains entirely consumer-owned.
+Construction requires equal endpoints for `EXACT_INPUT` and `DIRECT_SEED`.
+`RECURSIVE` may have equal or unequal endpoints; equality does not change source.
 
 ## Consumer contract
 
@@ -112,6 +114,9 @@ transpositions across *different* parents.
 All inputs and children must be in the parent's maximization coordinates.
 Identity is appropriate for undiscounted absolute final scores. An optional
 `to_parent(parent, child_id, estimate)` callback transforms the **whole pair**.
+Each consumed transformation must return a `StatisticalEstimate` with the same
+source as its child. A coordinate conversion cannot relabel a seed as exact or
+recursive, or discard the provenance of an exact input.
 Positive affine conversions such as reward plus nonnegative discount can be
 applied to each endpoint. Distinct actions to the same child must share that
 transformation with this ID-based API. For edge-specific rewards, use
@@ -165,7 +170,13 @@ The default is `reduce_statistical`; an experiment can inject a median or other
 pair aggregation without rewriting traversal or coordinate conversion. Such a
 policy owns its exact/seed/partial rules and scientific interpretation; the
 default recurrence's theorem does not automatically transfer to another policy.
-The graph driver always validates topology, even if a policy short-circuits.
+The graph driver always validates topology, even if a policy short-circuits or
+catches a child-reference exception. A per-node completion marker distinguishes
+normal exhaustion from a generator closed by a swallowed validation error.
+This adds constant auxiliary space without retaining adjacency or a second pass.
+Unused transformations are not invoked by a short-circuiting policy. Reducers
+remain responsible for their own mathematics and must propagate fact/conversion
+errors; callback validation is not authentication of user-supplied scientific facts.
 No extra public protocol class, registry, inheritance or new result framework is
 needed. Streaming consumers can still call the local reducer directly.
 

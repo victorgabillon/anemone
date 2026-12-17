@@ -76,6 +76,13 @@ class StatisticalEstimate:
         _validate_type(
             self.source, StatisticalSource, "Supply an explicit StatisticalSource."
         )
+        if (
+            self.source
+            in (StatisticalSource.EXACT_INPUT, StatisticalSource.DIRECT_SEED)
+            and self.pessimistic != self.optimistic
+        ):
+            message = "Exact inputs and direct seeds require equal endpoints."
+            raise ReachableEvidenceError(message)
 
 
 def reduce_statistical(
@@ -167,6 +174,7 @@ def recursive_estimates[NodeT](
     MIN recurrence in a fixed perspective. Direct/exact inputs must already be
     in each node's own coordinates. Positive affine edge conversions are also
     possible; distinct actions to one child must share the conversion here.
+    Coordinate conversions must preserve the child's source provenance.
 
     ``reducer`` replaces only the local mathematics, independently of topology
     and coordinates. It must return a StatisticalEstimate and owns its exact,
@@ -183,11 +191,24 @@ def recursive_estimates[NodeT](
         _key: str,
         children: Iterable[tuple[str, StatisticalEstimate]],
     ) -> StatisticalEstimate:
-        transformed = (
-            child if to_parent is None else to_parent(node, child_id, child)
-            for child_id, child in children
-        )
-        result = reducer(local_input(node), transformed)
+        def transformed_children() -> Iterator[StatisticalEstimate]:
+            for child_id, child in children:
+                transformed = (
+                    child if to_parent is None else to_parent(node, child_id, child)
+                )
+                _validate_type(
+                    transformed,
+                    StatisticalEstimate,
+                    "A coordinate transformation must return a StatisticalEstimate.",
+                )
+                if transformed.source is not child.source:
+                    message = (
+                        "Coordinate transformations must preserve source provenance."
+                    )
+                    raise ReachableEvidenceError(message)
+                yield transformed
+
+        result = reducer(local_input(node), transformed_children())
         _validate_type(
             result, StatisticalEstimate, "A reducer must return a StatisticalEstimate."
         )

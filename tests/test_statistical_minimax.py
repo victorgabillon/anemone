@@ -328,3 +328,27 @@ def test_policy_return_type_is_checked() -> None:
             local_input=relative_facts,
             reducer=lambda local, children: cast("Any", 1),
         )
+
+
+@pytest.mark.parametrize(
+    "children", [("missing",), ("leaf", "missing"), ("root",), ("",), (1,)]
+)
+def test_swallowed_child_validation_error_still_rejects_graph(children) -> None:
+    caught = []
+
+    def fallback(local, estimates):
+        try:
+            tuple(estimates)
+        except ReachableEvidenceError as error:
+            caught.append(error)
+        return StatisticalEstimate(1, 1, StatisticalSource.DIRECT_SEED)
+
+    with pytest.raises(ReachableEvidenceError, match="validation did not complete"):
+        recursive_estimates(
+            [Position("leaf", 1), Position("root", 1, children)],
+            node_id=lambda node: node.key,
+            child_ids=lambda node: node.children,
+            local_input=relative_facts,
+            reducer=fallback,
+        )
+    assert len(caught) == 1

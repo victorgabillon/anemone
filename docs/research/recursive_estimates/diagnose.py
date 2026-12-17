@@ -1,16 +1,23 @@
 """External-only synthetic measurements and read-only authenticated G34 audit."""
 
 import argparse
+import gc
 import hashlib
+import importlib.util
 import json
+import subprocess
+import sys
 import time
 import tracemalloc
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
+from statistics import median
 
 from anemone.evidence import StatisticalInput, recursive_estimates
+from anemone.evidence import reachable as candidate_reachable
 
+BASE = "0bc570898f67aece6a916d7b9c038f4bb0615fe1"
 G34 = Path(
     "/home/pompote/oldata/victor/audits/chipiron-anemone050-g34-20261211"
     "/AUTHENTICATED_GRAPH.json"
@@ -106,9 +113,121 @@ def synthetic_rows(count):
     return rows, {"state_materializations": 0}
 
 
+def fingerprint(records):
+    result = hashlib.sha256()
+    for record in records:
+        result.update(json.dumps(record, allow_nan=False).encode() + b"\n")
+    return result.hexdigest()
+
+
+def compare_reachable(rows, allocations, output):
+    """Measure the exact main implementation and candidate on shared frozen input."""
+    source = Path(__file__).resolve().parents[3]
+    relative = "src/anemone/evidence/reachable.py"
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(source), *args])
+
+    baseline_path = output / "main_reachable.py"
+    with baseline_path.open("xb") as stream:
+        stream.write(git("show", f"{BASE}:{relative}"))
+    spec = importlib.util.spec_from_file_location(
+        "main_reachable_baseline", baseline_path
+    )
+    require(spec is not None and spec.loader is not None, "Cannot load pinned main")
+    baseline = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = baseline
+    spec.loader.exec_module(baseline)
+    require(
+        Path(candidate_reachable.__file__).resolve() == source / relative,
+        "Wrong candidate import",
+    )
+    for i, row in enumerate(rows):
+        row["observation"] = None if i % 7 == 0 else row["facts"].direct
+
+    def input_hash():
+        return fingerprint(
+            (row["node_id"], row["child_ids"], row["observation"]) for row in rows
+        )
+
+    before = input_hash()
+    implementations = (("main", baseline), ("candidate", candidate_reachable))
+    samples, expected = [], {}
+    for order in ("MAX", "MIN"):
+        # One unrecorded warmup, then six trials alternating execution order.
+        # Allocation runs use one separately traced call per implementation/order.
+        for trial in range(1 if allocations else 7):
+            sequence = implementations if trial % 2 == 0 else implementations[::-1]
+            for name, implementation in sequence:
+                gc.collect()
+                if allocations:
+                    tracemalloc.start()
+                try:
+                    start = time.perf_counter()
+                    values = implementation.best_reachable(
+                        rows,
+                        node_id=lambda row: row["node_id"],
+                        child_ids=lambda row: row["child_ids"],
+                        local_value=lambda row: row["observation"],
+                        order=getattr(implementation.ObservationOrder, order),
+                    )
+                    elapsed = time.perf_counter() - start
+                    memory = tracemalloc.get_traced_memory() if allocations else None
+                finally:
+                    if allocations:
+                        tracemalloc.stop()
+                result_hash = fingerprint(
+                    (key, None if value is None else (value.score, value.source_id))
+                    for key, value in values.items()
+                )
+                expected.setdefault(order, result_hash)
+                require(result_hash == expected[order], "Reachable results differ")
+                if allocations or trial:
+                    sample = dict(
+                        order=order, implementation=name, trial=trial, seconds=elapsed
+                    )
+                    if memory is not None:
+                        sample.update(
+                            retained_result_bytes=memory[0],
+                            peak_reduction_bytes=memory[1],
+                        )
+                    samples.append(sample)
+                del values
+    require(input_hash() == before, "Benchmark input mutated")
+    metric = "peak_reduction_bytes" if allocations else "seconds"
+    ratios = {}
+    for order in expected:
+        medians = {
+            name: median(
+                s[metric]
+                for s in samples
+                if s["order"] == order and s["implementation"] == name
+            )
+            for name, _ in implementations
+        }
+        ratios[order] = {
+            "metric": metric,
+            "medians": medians,
+            "candidate_over_main": medians["candidate"] / medians["main"],
+        }
+    return {
+        "baseline_commit": BASE,
+        "baseline_tree": git("rev-parse", BASE + "^{tree}").decode().strip(),
+        "baseline_module_sha256": sha(baseline_path),
+        "candidate_commit": git("rev-parse", "HEAD").decode().strip(),
+        "candidate_tree": git("rev-parse", "HEAD^{tree}").decode().strip(),
+        "candidate_module_sha256": sha(source / relative),
+        "input_sha256": before,
+        "matching_results_sha256": expected,
+        "timing_instrumented": allocations,
+        "samples": samples,
+        "comparisons": ratios,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=("synthetic", "g34"))
+    parser.add_argument("kind", choices=("synthetic", "reachable", "g34"))
     parser.add_argument("--nodes", type=int, default=10000)
     parser.add_argument("--allocations", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
@@ -124,6 +243,10 @@ def main():
         report["preparation_s"] = time.perf_counter() - start
         report["nodes"] = len(rows)
         report["edges"] = sum(len(row["child_ids"]) for row in rows)
+        if args.kind == "reachable":
+            report.update(compare_reachable(rows, args.allocations, args.output))
+            report["status"] = "PASS_DIAGNOSTIC"
+            return
         if args.allocations:
             tracemalloc.start()
         start = time.perf_counter()

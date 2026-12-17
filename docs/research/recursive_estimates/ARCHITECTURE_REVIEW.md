@@ -4,7 +4,8 @@ This is a fresh review of source and equations against Anemone main
 `0bc570898f67aece6a916d7b9c038f4bb0615fe1`, not a claim that the revised candidate
 has executed validation. The first candidate was
 `60a72f89ea57c1793bc4f1366c635ff87c40b5fb`; its verified 152-test focused receipt
-is retained unchanged. The owner executes the revision's tests separately.
+is retained unchanged. The owner subsequently validated `d3f975a` with 168
+focused tests; the narrow follow-up below has a new external validation gate.
 
 ## Findings and changes
 
@@ -24,8 +25,8 @@ use a small private fold in its existing module. No second topological sorter,
 adjacency owner, registry, cache, graph protocol or public fold API is added.
 
 The private fold checks all IDs/references even if an injected reducer does not
-consume its child stream. This closes a potential validation hole introduced
-by policy injection. There is still one result table, one visit per node and
+consume its child stream. A completion marker also rejects a generator closed
+by a child-validation error swallowed by a policy. There is one result table, one visit per node and
 one child-reference admission per represented edge. Unused transformations are
 not invoked for a short-circuiting custom policy; the default consumes children
 and validates their transformed estimates even at an exact nonterminal.
@@ -155,6 +156,27 @@ stay O(V+E)/O(V), but unchanged throughput is not yet demonstrated. Existing
 incremental propagation does not use this batch fold. Standard-library exact
 mean accumulation remains potentially more expensive than naive summation.
 These are measurement questions, not grounds for claiming a speedup.
+
+## Narrow follow-up after independent production review
+
+The production architecture and default recurrence are retained. The immutable
+result now rejects unequal endpoints for `EXACT_INPUT` and `DIRECT_SEED`.
+Consumed coordinate conversions must return a result preserving the child's
+source. No new public symbols, signatures or policy types are introduced.
+
+The child iterator is local to the existing fold and sets a per-node boolean
+only after normal exhaustion. The final drain still handles early-returning
+reducers; checking the boolean additionally rejects swallowed validation errors.
+There is no adjacency copy, duplicate traversal, persistent state or error list.
+Focused regressions cover invalid source pairs, every source relabeling, invalid
+transform output and swallowed missing/self/invalid child-reference errors.
+
+Owner-run measurements now compare the exact main `best_reachable` module with
+the candidate on identical inputs, checking score/witness equality and source
+hashes. Both MAX and MIN use six alternating timed trials after warmup, with
+allocation runs separate. The existing statistical/G34 diagnostics remain.
+No new tests, static-analysis suites or measurements ran during this follow-up;
+the 168-test pass remains evidence for `d3f975a` only.
 
 The LOC report alongside the review patch separates physical added/deleted/net
 lines from source-only logical lines (excluding blanks/comments/docstrings).
