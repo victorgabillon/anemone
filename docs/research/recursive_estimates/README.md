@@ -1,5 +1,10 @@
 # Recursive statistical estimates: candidate and validation gate
 
+The following receipts/commands describe the qualified `6107740c` baseline.
+For the isolated 2026-12-18 performance candidate, use
+[BATCH_REVIEW.md](BATCH_REVIEW.md) and its bounded external launcher instead.
+The baseline checkout, receipts and environments remain unchanged.
+
 Audit date: 2026-12-17. Remote main was checked through the GitHub connector:
 
 - Anemone: `0bc570898f67aece6a916d7b9c038f4bb0615fe1`, tree

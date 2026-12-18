@@ -252,10 +252,14 @@ Existing Anemone supplied frozen training models, stored value contracts,
 bottom-up live/snapshot adapters, witness extrema and a dirty-ancestor scheduler.
 The added module supplies the statistical input/result types, one local
 reducer and a small batch adapter with injected coordinates and reduction.
-Both it and `best_reachable` use the same private ordered-DAG fold in
-`evidence.reachable`. Witness extrema cannot implement an arithmetic
-mean; the mean has no single witness. Existing traversal and scalar/ID validation
-are reused without changing their semantics. A consumer-owned experimental
+The statistical adapter uses the private policy-aware ordered-DAG fold in
+`evidence.reachable`. `best_reachable` retains main's specialized loop and child
+iterator: its fixed reducer always exhausts its children, whereas custom
+statistical reducers require a final topology drain and completion marker.
+This avoids per-edge tuple/adapter costs in witness batches without adding a
+public graph engine. Both paths reuse scalar/ID validation and their existing
+local reducers. Witness extrema cannot implement an arithmetic mean; the mean
+has no single witness. A consumer-owned experimental
 module could implement the same recurrence through today's public traversal
 APIs; this opt-in module is the proposed minimal reusable core addition.
 

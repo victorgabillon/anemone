@@ -1,5 +1,10 @@
 # Second architectural review
 
+The shared-fold description below records the qualified `6107740c` design.
+The subsequent [batch performance revision](BATCH_REVIEW.md) restores main's
+specialized witness batch loop; the statistical fold and public L/U API remain
+unchanged. Qualification of the new source is pending owner-run validation.
+
 This is a fresh review of source and equations against Anemone main
 `0bc570898f67aece6a916d7b9c038f4bb0615fe1`, not a claim that the revised candidate
 has executed validation. The first candidate was

@@ -95,6 +95,22 @@ def reduce_reachable(
     return best
 
 
+def _child_observations(
+    node_id: str,
+    child_ids: Iterable[str],
+    results: Mapping[str, ReachableObservation | None],
+) -> Iterator[ReachableObservation | None]:
+    for child_id in child_ids:
+        _validate_id(child_id)
+        if child_id == node_id or child_id not in results:
+            message = (
+                f"Child {child_id!r} of {node_id!r} is missing or not earlier in "
+                "the bottom-up input; cycles and forward references are unsupported."
+            )
+            raise ReachableEvidenceError(message)
+        yield results[child_id]
+
+
 def _fold_bottom_up[NodeT, ResultT](
     nodes_bottom_up: Iterable[NodeT],
     *,
@@ -102,7 +118,7 @@ def _fold_bottom_up[NodeT, ResultT](
     child_ids: Callable[[NodeT], Iterable[str]],
     reduce_node: Callable[[NodeT, str, Iterable[tuple[str, ResultT]]], ResultT],
 ) -> Mapping[str, ResultT]:
-    """Share ordered-DAG admission without imposing a result or reduction policy."""
+    """Admit an ordered DAG with pluggable, possibly short-circuiting policies."""
     results: dict[str, ResultT] = {}
     children_validated = False
 
@@ -164,19 +180,17 @@ def best_reachable[NodeT](
     caller. Extractors must not mutate the graph or materialize lazy states.
     """
     _validate_order(order)
-
-    def reduce_node(
-        node: NodeT,
-        key: str,
-        children: Iterable[tuple[str, ReachableObservation | None]],
-    ) -> ReachableObservation | None:
-        return reduce_reachable(
+    results: dict[str, ReachableObservation | None] = {}
+    for node in nodes_bottom_up:
+        key = node_id(node)
+        _validate_id(key)
+        if key in results:
+            message = f"Duplicate evidence node ID {key!r}."
+            raise ReachableEvidenceError(message)
+        results[key] = reduce_reachable(
             key,
             local_value(node),
-            (child for _, child in children),
+            _child_observations(key, child_ids(node), results),
             order=order,
         )
-
-    return _fold_bottom_up(
-        nodes_bottom_up, node_id=node_id, child_ids=child_ids, reduce_node=reduce_node
-    )
+    return MappingProxyType(results)
