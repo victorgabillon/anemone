@@ -111,7 +111,8 @@ def _child_observations(
         yield results[child_id]
 
 
-def _fold_bottom_up[NodeT, ResultT](
+# Used by statistical.py; keep this package-internal helper private.
+def _fold_bottom_up[NodeT, ResultT](  # pyright: ignore[reportUnusedFunction]
     nodes_bottom_up: Iterable[NodeT],
     *,
     node_id: Callable[[NodeT], str],
