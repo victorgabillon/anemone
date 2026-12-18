@@ -14,6 +14,7 @@ Read :doc:`search_iteration_architecture` for the runtime, or
    profiling_foundation
    sharded_runtime_checkpoints
    reachable_evidence
+   statistical_estimates
 
 .. automodule:: anemone
    :members:

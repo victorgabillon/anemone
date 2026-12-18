@@ -14,7 +14,14 @@ expected = {
 }
 commands = {
     "mypy": ["mypy", "--strict", "--no-pretty", str(fixture)],
-    "pyright": ["pyright", "--outputjson", str(fixture)],
+    # Resolve dependencies from the same interpreter that runs this gate.
+    "pyright": [
+        "pyright",
+        "--pythonpath",
+        sys.executable,
+        "--outputjson",
+        str(fixture),
+    ],
 }
 for name, command in commands.items():
     result = subprocess.run(
