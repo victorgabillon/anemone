@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- Public `anemone.evidence` API for opt-in recursive statistical estimates:
+  `StatisticalInput`, `StatisticalEstimate`, `StatisticalSource`,
+  `reduce_statistical` and `recursive_estimates`. Immutable results carry
+  pessimistic and optimistic endpoints and explicit computation provenance.
+- Pure local reduction and a read-only bottom-up DAG adapter with independently
+  supplied node facts, whole-pair coordinate conversion and aggregation.
+  Represented actions retain multiplicity; topology is validated, and
+  authoritative exact inputs take precedence.
+- Player-relative coordinates support adversarial minimax estimates, including
+  same-player continuations and transpositions. Perspective changes transform
+  `(L, U)` to `(-U, -L)`; they are not inferred from depth.
+
+### Interpretation and preserved behavior
+
+- These estimates are statistical hypotheses, not certified bounds or a
+  confidence interval. The fixed-frontier minimax sandwich uses the same
+  frontier evaluations and exact cutoffs; it makes no guarantee about unknown
+  true leaf values. Direct seeds are not independent training targets.
+- Search defaults, evidence witnesses, checkpoint formats and incremental
+  propagation are unchanged. `best_reachable` retains its existing batch loop.
+  No training loss or downstream activation is included.
+- The reducer's qualified source passed 1,995 tests with zero skips, including
+  independent fixed-perspective minimax oracles. Release CI separately checks
+  the integrated versioned package.
+
 ## 0.5.0
 
 ### Added
