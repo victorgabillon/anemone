@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- Opt-in selective rollout allocation: open the requested initial batch, select
+  distinct actions per parent, and run one continuation per allocated action.
+  The complete batch uses the existing direct evaluation and backup pipeline.
+- Public `RolloutAllocationConfig`, `RolloutAllocationContext`, `RolloutAllocator`,
+  `uniform_rollout_allocation` and `ZipfRolloutAllocator` APIs. Allocation and
+  continuation policies can be injected independently through search factories
+  and checkpoint restoration. Zipf sampling preserves original ranks without
+  replacement and randomizes equal-score ranks with the allocation RNG.
+- Allocation, initial-action and continuation-edge reports retain achieved path
+  identity, terminal status and interruption reasons before evaluation or backup.
+  Reports contain no evaluator scores or reconstructed historical returns.
+- Independent allocation RNG checkpointing through typed, JSON, sharded and
+  streaming restoration. Selective stochastic recovery requires the applicable
+  RNG states; deterministic selectors remain supported without an RNG.
+
+### Compatibility and scope
+
+- Omitting allocation preserves legacy interleaved rollout behavior. Linoo,
+  initial-opening rules, native budgets and the continuation loop are retained.
+  Selective path stop counts exclude separately reported initial-opening budget
+  interruptions. Terminal initial children can complete without extra steps.
+- Prepared-evaluator v1 refuses selective allocation explicitly. Ordinary runtime
+  evaluation remains available; downstream activation and policy identity checks
+  belong to the consumer. No actor, loss, dataset collector or refresh worker is
+  included in this library release.
+- The qualified implementation passed 2,131 installed-package tests with zero
+  failures or skips and all standard static and packaging checks. The versioned
+  release still requires its normal release checks; no scientific throughput or
+  downstream bootstrap qualification is claimed.
+
 ## 0.6.0
 
 ### Added

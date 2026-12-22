@@ -65,7 +65,7 @@ from anemone.tree_manager import (
 search_args.opening_expansion = OpeningExpansionConfig(
     kind=OpeningExpansionKind.ROLLOUT,
     rollout=RolloutExpansionConfig(
-        max_extra_steps=None,
+        max_extra_steps=128,
         action_selector_kind=RolloutActionSelectorKind.RANDOM_LEGAL_PREFER_OPENABLE,
         random_seed=17,                  # Continuation stream; never reseed per action.
         stop_on_existing_node=False,
@@ -79,11 +79,13 @@ legacy interleaving and its RNG stream. Count two is only consumer configuration
 zero and larger counts are supported. Built-ins select `min(count, candidates)`;
 injected allocators may intentionally select fewer.
 
-This example follows the reviewed initial Morpion recommendation: uniform count
-two, unbounded extra decisions and continuation through existing nodes, subject
-to the native budget and normal stop conditions. It does not change library
+This example follows the updated Morpion integration recommendation: uniform count
+two, at most 128 extra decisions and continuation through existing nodes, subject
+to the native budget and normal stop conditions. Chipiron's scientific activation
+and unique-node protections require a finite limit; this does not change library
 defaults. Retain incomplete evidence, exclude it from initial actor training,
-and measure the completed-comparison fraction alongside interruption counts.
+and measure the completed-comparison fraction alongside interruption counts and
+usable comparisons per hour.
 Excluding incomplete comparisons can bias training against long trajectories;
 P2 owns that acceptance rule and the later actor's proposed 10% exploration.
 
