@@ -40,9 +40,13 @@ Responsibilities remain narrow:
 
 Uniform allocation uses `Random.sample`. `ZipfRolloutAllocator` calls an external
 score provider once, ranks larger scores first, and samples fixed weights
-`1/rank` without replacement. Equal scores retain candidate order. Scores must
-be finite and cover exactly the candidates; a consumer scoring all legal actions
-in one inference call filters its returned mapping to the candidates.
+`1/rank` without replacement. Each equal-score group is shuffled using the
+checkpointed allocation RNG before ranks are assigned. Distinct scores consume
+no tie-breaking draws. When all scores are equal, uniform rank permutations make
+action selection exchangeable; the later execution-order shuffle alone would
+not remove a subset-selection bias. Scores must be finite and cover exactly the
+candidates; a consumer scoring all legal actions in one inference call filters
+its returned mapping to the candidates.
 
 Existing `zipf_picks_random` and Linoo draw one action; repeatedly invoking them
 on a shrinking list would renumber ranks. The new small sampler beside the
@@ -62,9 +66,9 @@ search_args.opening_expansion = OpeningExpansionConfig(
     kind=OpeningExpansionKind.ROLLOUT,
     rollout=RolloutExpansionConfig(
         max_extra_steps=None,
-        action_selector_kind=RolloutActionSelectorKind.RANDOM_OPENABLE,
+        action_selector_kind=RolloutActionSelectorKind.RANDOM_LEGAL_PREFER_OPENABLE,
         random_seed=17,                  # Continuation stream; never reseed per action.
-        stop_on_existing_node=True,
+        stop_on_existing_node=False,
         allocation=RolloutAllocationConfig(count=2, random_seed=23),
     ),
 )
@@ -74,6 +78,14 @@ Keep the consumer's Linoo and ALL_CHILDREN settings. Omitting `allocation` prese
 legacy interleaving and its RNG stream. Count two is only consumer configuration;
 zero and larger counts are supported. Built-ins select `min(count, candidates)`;
 injected allocators may intentionally select fewer.
+
+This example follows the reviewed initial Morpion recommendation: uniform count
+two, unbounded extra decisions and continuation through existing nodes, subject
+to the native budget and normal stop conditions. It does not change library
+defaults. Retain incomplete evidence, exclude it from initial actor training,
+and measure the completed-comparison fraction alongside interruption counts.
+Excluding incomplete comparisons can bias training against long trajectories;
+P2 owns that acceptance rule and the later actor's proposed 10% exploration.
 
 For ranked allocation, pass `rollout_allocator=ZipfRolloutAllocator(action_scores)`
 to the public search constructor. For actor continuation, independently pass
@@ -122,6 +134,14 @@ candidate actions, selected actions in execution order, requested initial count,
 and an initial-budget interruption flag. The requested count is after any native
 pre-trimming; it does not pretend to describe instructions the executor never saw.
 
+In selective mode, `stop_reason_counts` is exactly the histogram of
+`path_reports`, and its sum equals `path_count`. Initial-budget interruption is
+reported only by each affected allocation's `initial_budget_exhausted` flag,
+including events with no candidates or no selected paths. Aggregate it separately
+(for example, affected parents and requested-minus-actual initial openings).
+Legacy accounting is preserved, including an additional budget stop if the next
+initial opening is blocked.
+
 Each path adds `parent_node_id`, `initial_action`, `allocation_index`, and
 `continuation_executed`. Its existing `start_node_id` identifies the initial child.
 `continuation_executed` means at least one edge was opened or traversed after that
@@ -156,14 +176,20 @@ exposing it through the existing surface. Node IDs are scoped to that search.
 
 ## Recovery and compatibility
 
-The optional `allocation_rng_state` field stores the executor-owned allocation and
-execution-order RNG in typed, JSON, sharded and streaming checkpoint paths.
+The optional `allocation_rng_state` field stores the executor-owned allocation,
+tie-breaking and execution-order RNG in typed, JSON, sharded and streaming paths.
 Old checkpoints default it to `None`; old search and rollout RNG behavior remains.
 Selective checkpoints require selective runtime configuration and their saved RNG
 state. Missing state or disabling allocation is rejected rather than silently
-restarting/migrating that stream. Existing legacy missing-rollout-state fallback
-is unchanged. Restore must use the same count, seeds/configuration and runtime
-policies; the checkpoint does not authenticate these external identities.
+restarting/migrating that stream. A selective runtime with a stochastic continuation
+selector also requires saved `rollout_rng_state`; missing or null state is rejected.
+The check uses the live selector, including overrides. Deterministic selectors
+legitimately have no continuation RNG and need no such saved state. Existing
+non-selective legacy missing-rollout-state fallback is unchanged. Restore must use
+the same count, seeds/configuration and runtime policies; the checkpoint does not
+authenticate these external identities. Random tie-breaking changes the sequence
+for tied Zipf scores from the first P1 candidate; retain source identity with
+checkpoint provenance and qualify the revised source before use.
 
 Injected allocators and selectors must be supplied again on restore. The existing
 `selector.random_generator: Random` convention captures a custom continuation
@@ -179,6 +205,9 @@ selective overrides. Existing prepared-evaluator configurations keep working.
 P2 must either use the ordinary evaluator-refresh path or separately qualify a
 prepared-evaluator recipe that captures the new stream; do not bypass admission.
 This is the principal integration limitation of this candidate.
+The supplied review found ordinary `apply_node_value_updates()` reevaluation in
+Chipiron main `51a3f4fe363acea285a7d2c06828b57016c37637`. P2 still needs to confirm
+the actual local bootstrap candidate, including its queued reevaluation changes.
 
 The ordinary one-ply executor is unchanged. Legacy rollout expansion retains its
 opening/continuation order, node-creation conditions, selector calls and RNG draws.
@@ -204,10 +233,18 @@ Tests are prepared, not executed by Codex. The small real-tree integration case
 opens 20 initial children, continues two injected actions, asserts no child is
 prematurely evaluated, checks the complete batch reaches evaluation and backup,
 and checks that an **unallocated** child can determine the root's backed-up value.
-Other focused cases cover count boundaries, fixed-rank Zipf, stable ties, invalid
+Other focused cases cover count boundaries, fixed-rank Zipf, randomized ties, invalid
 outputs, budgets, terminal initial actions, shared children/endpoints, traversals,
 multiple parents, native pre-trimming, opening completeness, legacy order, and
-checkpoint continuation with a zero-capacity decoded-state cache.
+checkpoint continuation with a zero-capacity decoded-state cache. Tie symmetry is
+checked by exhaustive permutations of four actions for every two-rank draw, with
+no statistical threshold; seed and advanced-state reproducibility are also covered.
+Recovery cases cover typed, JSON, both sharded layouts and both streaming layouts:
+uniform/distinct/tied ranking, absent/null continuation state rejection, allocation
+state/configuration mismatch, deterministic selectors and injected policies.
+Existing legacy fallback tests remain in the focused gate. Budget cases check the
+selective path histogram, zero-path and multiple-parent interruptions, and legacy
+initial-budget stop accounting.
 
 Reuse the existing Python 3.14.10 test/tool environments at
 `/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217/{test-env,tool-env}`.
@@ -231,19 +268,19 @@ validation_python=/home/pompote/oldata/victor/audits/anemone-recursive-estimates
 validation_root=/home/pompote/oldata/victor/audits/anemone-selective-rollout-20261222
 candidate_commit=$(git rev-parse HEAD)
 "$validation_python" -I -B scripts/validate_selective_rollouts.py focused \
-  --commit "$candidate_commit" --output "$validation_root/focused-01"
+  --commit "$candidate_commit" --output "$validation_root/focused-02"
 printf 'Focused exit code: %s\n' "$?"
 ```
 
-Stop here and review `focused-01/RESULT.json`, `pytest.log` and `junit.xml`.
+Stop here and review `focused-02/RESULT.json`, `pytest.log` and `junit.xml`.
 Return failures for analysis. Only after an exact-source PASS, run the single FULL
 qualification (all tests on an extracted built wheel, branch coverage, strict
 lint/type contracts, offline wheel/sdist build and strict package metadata):
 
 ```bash
 "$validation_python" -I -B scripts/validate_selective_rollouts.py full \
-  --commit "$candidate_commit" --focused "$validation_root/focused-01/RESULT.json" \
-  --output "$validation_root/full-01"
+  --commit "$candidate_commit" --focused "$validation_root/focused-02/RESULT.json" \
+  --output "$validation_root/full-02"
 printf 'FULL exit code: %s\n' "$?"
 ```
 

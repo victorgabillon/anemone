@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import groupby
 from math import isfinite
 from random import Random
 from typing import Any, Protocol
@@ -70,7 +71,8 @@ class ZipfRolloutAllocator[NodeT: ITreeNode[Any] = ITreeNode[Any]]:
     """Sample fixed rank weights 1/rank without replacement.
 
     One score call per parent permits batched inference outside Anemone. Larger
-    scores rank first; ties retain candidate order, without comparing branch keys.
+    scores rank first; equal-score groups are shuffled with the supplied RNG,
+    without comparing branch keys. Distinct scores consume no ranking RNG draws.
     Scores must cover exactly the candidates and must be finite.
     """
 
@@ -90,7 +92,13 @@ class ZipfRolloutAllocator[NodeT: ITreeNode[Any] = ITreeNode[Any]]:
         ):
             message = "Zipf scores must be finite and cover exactly the candidates"
             raise ValueError(message)
-        ranked = sorted(context.candidate_actions, key=lambda action: -scores[action])
+        ordered = sorted(context.candidate_actions, key=lambda action: -scores[action])
+        ranked: list[BranchKey] = []
+        for _, group in groupby(ordered, key=scores.__getitem__):
+            tied = list(group)
+            if len(tied) > 1:
+                random_generator.shuffle(tied)
+            ranked.extend(tied)
         return tuple(
             zipf_sample_without_replacement(ranked, context.count, random_generator)
         )

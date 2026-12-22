@@ -82,6 +82,8 @@ class RolloutAllocationReport:
 
     ``selected_actions`` is execution order. Consumers attach their own search,
     step and policy identity when retaining reports beyond this batch.
+    ``initial_budget_exhausted`` records incomplete initial openings separately
+    from allocated path outcomes, including when no path was allocated.
     """
 
     parent_node_id: str | None
@@ -98,6 +100,9 @@ class RolloutExpansionReport:
     In selective mode ``path_count`` counts allocated outcomes while
     ``initial_edge_count`` counts all actual initial openings. Allocation indices
     are local to this report; consumers provide persistent event/policy identity.
+    Selective ``stop_reason_counts`` counts only ``path_reports``, summing to
+    ``path_count``. Initial budget interruptions live in ``allocation_reports``.
+    Legacy counts retain the additional stop when an initial opening is blocked.
     """
 
     path_count: int = 0

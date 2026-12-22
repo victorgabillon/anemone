@@ -13,13 +13,16 @@ from anemone import create_search_with_tree_eval_factory
 from anemone.checkpoints import (
     build_search_checkpoint_payload,
     checkpoint_payload_to_jsonable,
+    load_checkpoint_json_payload,
     load_search_from_checkpoint_payload,
     load_search_from_sharded_checkpoint,
     load_sharded_search_checkpoint,
+    write_checkpoint_json_payload,
     write_sharded_search_checkpoint,
 )
 from anemone.node_evaluation.tree.single_agent.factory import NodeMaxEvaluationFactory
 from anemone.rollouts import (
+    FirstLegalPreferOpenableActionSelector,
     RandomOpenableActionSelector,
     RolloutAllocationConfig,
     RolloutStopReason,
@@ -46,6 +49,7 @@ _GRAPH = {
 }
 # The best root action (19 -> state 20) remains unallocated by injected policies.
 _VALUES = {i: (500.0 if i == 20 else float(i)) for i in _GRAPH}
+_RECOVERY_PATHS = ("typed", "json", "sharded", "split", "streaming", "streaming_split")
 
 
 def _args() -> Any:
@@ -87,6 +91,35 @@ def _payload(runtime: Any) -> Any:
     return build_search_checkpoint_payload(
         runtime, state_codec=_FakeIncrementalStateCheckpointCodec(_GRAPH)
     )
+
+
+def _restore(
+    payload: Any, args: Any, path: str, directory: Any, **overrides: Any
+) -> Any:
+    kwargs = dict(
+        **_kwargs(args),
+        **overrides,
+        state_codec=_FakeIncrementalStateCheckpointCodec(_GRAPH),
+        master_state_value_evaluator=MasterStateValueEvaluatorFromYaml(_VALUES),
+        state_cache_capacity=0,
+    )
+    if path == "json":
+        filename = directory / "checkpoint.json"
+        write_checkpoint_json_payload(payload, filename)
+        raw, _ = load_checkpoint_json_payload(filename)
+        payload = _decode_json(raw)
+    elif path != "typed":
+        write_sharded_search_checkpoint(
+            payload,
+            directory,
+            layout="split" if path in {"split", "streaming_split"} else "node_records",
+            node_count_per_shard=7,
+            encoding="jsonl",
+        )
+        if path.startswith("streaming"):
+            return load_search_from_sharded_checkpoint(directory, **kwargs)
+        payload = load_sharded_search_checkpoint(directory)
+    return load_search_from_checkpoint_payload(payload, **kwargs)
 
 
 def test_twenty_initial_children_two_continuations_all_evaluated_and_backed_up(
@@ -169,47 +202,25 @@ def test_twenty_initial_children_two_continuations_all_evaluated_and_backed_up(
     assert all(path.end_is_exact is False for path in report.path_reports)
 
 
-@pytest.mark.parametrize(
-    "path", ["typed", "json", "sharded", "split", "streaming_split"]
-)
-@pytest.mark.parametrize("injected", [False, True])
+@pytest.mark.parametrize("path", _RECOVERY_PATHS)
+@pytest.mark.parametrize("allocation", ["uniform", "zipf_distinct", "zipf_tied"])
 def test_checkpoint_continuation_and_eviction(
-    tmp_path: Any, path: str, injected: bool
+    tmp_path: Any, path: str, allocation: str
 ) -> None:
     args = _args()
     allocator = ZipfRolloutAllocator(
-        lambda context: {action: -float(action) for action in context.candidate_actions}
+        lambda context: {
+            action: (0.0 if allocation == "zipf_tied" else -float(action))
+            for action in context.candidate_actions
+        }
     )
-    overrides = {"rollout_allocator": allocator} if injected else {}
+    overrides = {"rollout_allocator": allocator} if allocation != "uniform" else {}
     live = _runtime(args, **overrides)
     live.step()
     payload = _payload(live)
     assert payload.allocation_rng_state is not None
     assert payload.allocation_rng_state != payload.rollout_rng_state
-    kwargs = dict(
-        **_kwargs(args),
-        **overrides,
-        state_codec=_FakeIncrementalStateCheckpointCodec(_GRAPH),
-        master_state_value_evaluator=MasterStateValueEvaluatorFromYaml(_VALUES),
-        state_cache_capacity=0,
-    )
-    if path == "json":
-        payload = _decode_json(checkpoint_payload_to_jsonable(payload))
-    elif path in {"sharded", "split", "streaming_split"}:
-        write_sharded_search_checkpoint(
-            payload,
-            tmp_path,
-            layout="node_records" if path == "sharded" else "split",
-            node_count_per_shard=7,
-            encoding="jsonl",
-        )
-        if path != "streaming_split":
-            payload = load_sharded_search_checkpoint(tmp_path)
-    restored = (
-        load_search_from_sharded_checkpoint(tmp_path, **kwargs)
-        if path == "streaming_split"
-        else load_search_from_checkpoint_payload(payload, **kwargs)
-    )
+    restored = _restore(payload, args, path, tmp_path, **overrides)
     # A zero-capacity decoded-state cache forces repeated lazy rematerialization.
     assert restored.tree.root_node.state.tag == restored.tree.root_node.state.tag
     assert checkpoint_payload_to_jsonable(
@@ -226,8 +237,11 @@ def test_checkpoint_continuation_and_eviction(
         ) == checkpoint_payload_to_jsonable(_payload(live))
 
 
+@pytest.mark.parametrize("path", _RECOVERY_PATHS)
 @pytest.mark.parametrize("remove_state", [False, True])
-def test_allocation_rng_configuration_mismatch_is_refused(remove_state: bool) -> None:
+def test_allocation_rng_configuration_mismatch_is_refused(
+    tmp_path: Any, path: str, remove_state: bool
+) -> None:
     args = _args()
     payload = _payload(_runtime(args))
     if remove_state:
@@ -238,12 +252,93 @@ def test_allocation_rng_configuration_mismatch_is_refused(remove_state: bool) ->
             rollout=replace(args.opening_expansion.rollout, allocation=None),
         )
     with pytest.raises(ValueError, match="allocation RNG/configuration mismatch"):
-        load_search_from_checkpoint_payload(
-            payload,
-            **_kwargs(args),
-            state_codec=_FakeIncrementalStateCheckpointCodec(_GRAPH),
-            master_state_value_evaluator=MasterStateValueEvaluatorFromYaml(_VALUES),
+        _restore(payload, args, path, tmp_path)
+
+
+@pytest.mark.parametrize("path", _RECOVERY_PATHS)
+@pytest.mark.parametrize("injected", [False, True])
+@pytest.mark.parametrize("omit_key", [False, True])
+def test_missing_selective_continuation_rng_is_rejected(
+    tmp_path: Any, monkeypatch: Any, path: str, injected: bool, omit_key: bool
+) -> None:
+    import anemone.checkpoints.sharded_encode as sharded_encode
+
+    args = _args()
+    overrides = {}
+    if injected:
+        # Inspect the actual override even when configuration names a deterministic
+        # built-in selector; recovery must not depend solely on that enum.
+        args.opening_expansion = replace(
+            args.opening_expansion,
+            rollout=replace(
+                args.opening_expansion.rollout,
+                action_selector_kind=RolloutActionSelectorKind.FIRST_OPENABLE,
+            ),
         )
+        overrides["rollout_action_selector"] = RandomOpenableActionSelector(Random(71))
+    live = _runtime(args, **overrides)
+    live.step()
+    payload = _payload(live)
+    assert payload.rollout_rng_state is not None
+    assert payload.allocation_rng_state is not None
+    payload.rollout_rng_state = None
+    if omit_key and path == "json":
+        payload = checkpoint_payload_to_jsonable(payload)
+        del payload["rollout_rng_state"]
+    elif omit_key and path != "typed":
+        write = sharded_encode._write_json_shard
+
+        def omit_continuation_state(data: Any, **kwargs: Any) -> Any:
+            if kwargs.get("kind") == "metadata":
+                data = {k: v for k, v in data.items() if k != "rollout_rng_state"}
+            return write(data, **kwargs)
+
+        monkeypatch.setattr(
+            sharded_encode, "_write_json_shard", omit_continuation_state
+        )
+    if injected:
+        selector = RandomOpenableActionSelector(Random(999))
+        overrides["rollout_action_selector"] = selector
+        before = selector.random_generator.getstate()
+    with pytest.raises(ValueError, match="missing continuation RNG state"):
+        _restore(payload, args, path, tmp_path, **overrides)
+    if injected:
+        assert selector.random_generator.getstate() == before
+
+
+@pytest.mark.parametrize("path", _RECOVERY_PATHS)
+@pytest.mark.parametrize("injected", [False, True])
+def test_selective_deterministic_continuation_needs_no_rng(
+    tmp_path: Any, path: str, injected: bool
+) -> None:
+    args = _args()
+    overrides = {}
+    if injected:
+        # A deterministic override is valid despite a stochastic config default.
+        overrides["rollout_action_selector"] = FirstLegalPreferOpenableActionSelector()
+    else:
+        args.opening_expansion = replace(
+            args.opening_expansion,
+            rollout=replace(
+                args.opening_expansion.rollout,
+                action_selector_kind=RolloutActionSelectorKind.FIRST_OPENABLE,
+            ),
+        )
+    live = _runtime(args, **overrides)
+    live.step()
+    payload = _payload(live)
+    assert payload.rollout_rng_state is None
+    assert payload.allocation_rng_state is not None
+    restored = _restore(payload, args, path, tmp_path, **overrides)
+    for _ in range(3):
+        assert restored.step().selected_node_id == live.step().selected_node_id
+        assert (
+            restored.tree_manager.latest_rollout_report
+            == live.tree_manager.latest_rollout_report
+        )
+        assert checkpoint_payload_to_jsonable(
+            _payload(restored)
+        ) == checkpoint_payload_to_jsonable(_payload(live))
 
 
 def test_injected_allocator_requires_opt_in() -> None:

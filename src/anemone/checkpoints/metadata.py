@@ -45,6 +45,14 @@ class CheckpointRestoreError(ValueError):
         return cls("Checkpoint has rollout RNG state but the live selector has no RNG.")
 
     @classmethod
+    def missing_selective_rollout_rng_state(cls) -> CheckpointRestoreError:
+        """Reject selective recovery that would reset a stochastic continuation."""
+        return cls(
+            "Selective checkpoint is missing continuation RNG state for the live "
+            "stochastic selector."
+        )
+
+    @classmethod
     def unsupported_format_version(cls, actual: int) -> CheckpointRestoreError:
         """Return the error for an unsupported checkpoint format version."""
         return cls(
@@ -258,6 +266,15 @@ def _restore_runtime_metadata(
     allocation_rng = allocation_random_generator(runtime)
     if (allocation_rng_state is None) != (allocation_rng is None):
         raise CheckpointRestoreError.allocation_rng_mismatch()
+    rollout_rng = rollout_random_generator(runtime)
+    if rollout_rng_state is not None and rollout_rng is None:
+        raise CheckpointRestoreError.missing_rollout_rng()
+    if (
+        allocation_rng is not None
+        and rollout_rng is not None
+        and rollout_rng_state is None
+    ):
+        raise CheckpointRestoreError.missing_selective_rollout_rng_state()
     if allocation_rng is not None:
         restore_random_state(allocation_rng, allocation_rng_state)
     runtime.evaluator_version = evaluator_version
@@ -268,9 +285,6 @@ def _restore_runtime_metadata(
     if rng_state is not None:
         restore_random_state(random_generator, rng_state)
 
-    # Legacy checkpoints leave the independent rollout RNG at its configured seed.
-    if rollout_rng_state is not None:
-        rollout_rng = rollout_random_generator(runtime)
-        if rollout_rng is None:
-            raise CheckpointRestoreError.missing_rollout_rng()
+    # Only legacy checkpoints may leave a stochastic selector at its configured seed.
+    if rollout_rng is not None and rollout_rng_state is not None:
         restore_random_state(rollout_rng, rollout_rng_state)

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
+from itertools import permutations
 from random import Random
 from types import SimpleNamespace
 from typing import Any
@@ -100,23 +102,95 @@ def test_uniform_uses_sampling_without_replacement() -> None:
     assert uniform_rollout_allocation(replace(context, count=0), Random(41)) == ()
 
 
-def test_zipf_fixed_ranks_and_stable_ties() -> None:
+def test_zipf_fixed_ranks_and_no_shuffle_for_distinct_scores() -> None:
     calls: list[Any] = []
     draws: list[tuple[float, ...]] = []
 
     class CaptureRng(Random):
+        def shuffle(self, x: Any) -> None:
+            pytest.fail("Distinct scores must not consume tie-breaking draws")
+
         def choices(self, population: Any, weights: Any = None, **kwargs: Any) -> Any:
             draws.append(tuple(weights))
             return [population[0]]
 
     def scores(context: Any) -> Any:
         calls.append(context)
-        return {"b": 9.0, "a": 9.0, "c": 1.0}
+        return {"b": 8.0, "a": 9.0, "c": 1.0}
 
     context = RolloutAllocationContext(None, ("a", "b", "c"), 2)
     assert ZipfRolloutAllocator(scores)(context, CaptureRng(0)) == ("a", "b")
     assert calls == [context]
     assert draws == [(1, 1 / 2, 1 / 3), (1 / 2, 1 / 3)]
+
+
+def test_zipf_shuffles_only_equal_score_groups() -> None:
+    groups: list[tuple[str, ...]] = []
+
+    class ReverseTiesRng(Random):
+        def shuffle(self, x: Any) -> None:
+            groups.append(tuple(x))
+            x.reverse()
+
+        def choices(self, population: Any, weights: Any = None, **kwargs: Any) -> Any:
+            return [population[0]]
+
+    context = RolloutAllocationContext(None, ("e", "c", "a", "d", "b"), 5)
+    allocator = ZipfRolloutAllocator(
+        lambda _: {"a": 9.0, "b": 9.0, "c": 5.0, "d": 1.0, "e": 1.0}
+    )
+    assert allocator(context, ReverseTiesRng(0)) == ("b", "a", "c", "d", "e")
+    assert groups == [("a", "b"), ("e", "d")]
+
+
+def test_equal_score_zipf_is_exchangeable_for_every_two_rank_draw() -> None:
+    # Exhaust all tie permutations for each possible ordered pair of sampled
+    # ranks. Every pair of action labels must occur equally often, regardless of
+    # the Zipf probability of that rank draw. No Monte Carlo threshold is needed.
+    context = RolloutAllocationContext(None, (0, 1, 2, 3), 2)
+    allocator = ZipfRolloutAllocator(lambda _: dict.fromkeys(range(4), 1.0))
+
+    for ranks in permutations(range(4), 2):
+        selections: Counter[tuple[int, ...]] = Counter()
+        for ordering in permutations(range(4)):
+
+            class EnumeratedRng(Random):
+                def __init__(self, ranked: Any, selected_ranks: Any) -> None:
+                    super().__init__(0)
+                    self.ordering = ranked
+                    self.remaining_ranks = list(range(4))
+                    self.draw = iter(selected_ranks)
+
+                def shuffle(self, x: Any) -> None:
+                    x[:] = self.ordering
+
+                def choices(
+                    self, population: Any, weights: Any = None, **kwargs: Any
+                ) -> Any:
+                    index = self.remaining_ranks.index(next(self.draw))
+                    self.remaining_ranks.pop(index)
+                    return [population[index]]
+
+            rng = EnumeratedRng(ordering, ranks)
+            selections[tuple(sorted(allocator(context, rng)))] += 1
+        assert len(selections) == 6
+        assert set(selections.values()) == {4}
+
+
+def test_zipf_ties_reproduce_seed_and_advanced_rng_state() -> None:
+    context = RolloutAllocationContext(None, tuple(range(7)), 2)
+    allocator = ZipfRolloutAllocator(
+        lambda _: {action: float(action // 3) for action in range(7)}
+    )
+    live = Random(31)
+    same_seed = Random(31)
+    assert allocator(context, live) == allocator(context, same_seed)
+    assert live.getstate() == same_seed.getstate()
+    restored = Random(999)
+    restored.setstate(live.getstate())
+    for _ in range(8):
+        assert allocator(context, live) == allocator(context, restored)
+        assert live.getstate() == restored.getstate()
 
 
 @pytest.mark.parametrize(
@@ -157,6 +231,11 @@ def test_budget_limits_initials_and_continuations(budget_limit: int) -> None:
     assert budget.remaining_branch_openings == 0
     assert event.initial_budget_exhausted == (budget_limit < 4)
     assert root.all_branches_generated == (budget_limit >= 4)
+    assert report.stop_reason_counts == {
+        reason.value: sum(path.stop_reason == reason for path in report.path_reports)
+        for reason in RolloutStopReason
+    }
+    assert sum(report.stop_reason_counts.values()) == report.path_count
     for path in report.path_reports:
         assert path.continuation_executed == (path.extra_edge_count == 1)
         expected = (
@@ -165,6 +244,51 @@ def test_budget_limits_initials_and_continuations(budget_limit: int) -> None:
             else RolloutStopReason.BRANCH_BUDGET_EXHAUSTED
         )
         assert path.stop_reason == expected
+
+
+def test_initial_budget_interruption_without_allocated_paths_is_separate() -> None:
+    root, tree, executor, _ = _case(count=0)
+    other = _Node(id=99, state=_State("other"), tree_depth=0)
+    executor.dynamics.legal_by_tag["other"] = [0]
+    batch = _instructions(root, [0, 1, 2, 3])
+    batch.merge(_instructions(other, [0]))
+    executor.expand(
+        tree=tree, opening_instructions=batch, budget=OpeningExpansionBudget(1)
+    )
+    report = executor.last_report
+    assert report.initial_edge_count == 1
+    assert report.path_count == 0 and report.path_reports == ()
+    assert sum(report.stop_reason_counts.values()) == 0
+    assert [event.candidate_actions for event in report.allocation_reports] == [
+        (0,),
+        (),
+    ]
+    assert [event.requested_initial_count for event in report.allocation_reports] == [
+        4,
+        1,
+    ]
+    assert all(event.initial_budget_exhausted for event in report.allocation_reports)
+
+
+@pytest.mark.parametrize("budget_limit", [0, 1, 2])
+def test_legacy_initial_budget_stop_accounting_is_preserved(budget_limit: int) -> None:
+    root, tree, selective, _ = _case(2)
+    legacy = replace(selective, allocation_config=None)
+    legacy.expand(
+        tree=tree,
+        opening_instructions=_instructions(root, [0, 1]),
+        budget=OpeningExpansionBudget(budget_limit),
+    )
+    report = legacy.last_report
+    path_budget_stops = sum(
+        path.stop_reason == RolloutStopReason.BRANCH_BUDGET_EXHAUSTED
+        for path in report.path_reports
+    )
+    assert report.stop_reason_counts[RolloutStopReason.BRANCH_BUDGET_EXHAUSTED] == (
+        path_budget_stops + 1
+    )
+    assert sum(report.stop_reason_counts.values()) == report.path_count + 1
+    assert report.allocation_reports == ()
 
 
 def test_execution_order_is_reproducible_and_not_allocator_rank_order() -> None:

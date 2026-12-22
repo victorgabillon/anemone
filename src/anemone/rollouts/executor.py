@@ -158,7 +158,10 @@ class RolloutOpeningExpansionExecutor[
         opening_instruction: OpeningInstruction[NodeT]
         for opening_instruction in opening_instructions.values():
             if not reserve_branch_opening(budget):
-                report_builder.record_stop(RolloutStopReason.BRANCH_BUDGET_EXHAUSTED)
+                if self.allocation_config is None:
+                    report_builder.record_stop(
+                        RolloutStopReason.BRANCH_BUDGET_EXHAUSTED
+                    )
                 break
             parent_node = opening_instruction.node_to_open
             initial_expansion = self.branch_opening_service.open_branch(
