@@ -10,8 +10,21 @@ from .action_selector import (
     RolloutActionSelector,
     RolloutDecisionContext,
 )
+from .allocation import (
+    RolloutAllocationConfig,
+    RolloutAllocationContext,
+    RolloutAllocator,
+    ZipfRolloutAllocator,
+    uniform_rollout_allocation,
+)
 from .executor import InvalidRolloutActionError, RolloutOpeningExpansionExecutor
-from .report import RolloutExpansionReport, RolloutPathReport, RolloutStopReason
+from .report import (
+    RolloutAllocationReport,
+    RolloutEdgeReport,
+    RolloutExpansionReport,
+    RolloutPathReport,
+    RolloutStopReason,
+)
 
 __all__ = [
     "FirstLegalPreferOpenableActionSelector",
@@ -21,9 +34,16 @@ __all__ = [
     "RandomLegalPreferOpenableActionSelector",
     "RandomOpenableActionSelector",
     "RolloutActionSelector",
+    "RolloutAllocationConfig",
+    "RolloutAllocationContext",
+    "RolloutAllocationReport",
+    "RolloutAllocator",
     "RolloutDecisionContext",
+    "RolloutEdgeReport",
     "RolloutExpansionReport",
     "RolloutOpeningExpansionExecutor",
     "RolloutPathReport",
     "RolloutStopReason",
+    "ZipfRolloutAllocator",
+    "uniform_rollout_allocation",
 ]

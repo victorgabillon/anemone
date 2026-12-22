@@ -46,6 +46,7 @@ from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
 from anemone.progress_monitor.progress_monitor import (
     AllStoppingCriterionArgs,
 )
+from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 from anemone.tree_and_value_branch_selector import (
     SearchRecommender,
     TreeAndValueBranchSelector,
@@ -116,6 +117,9 @@ def create_search[StateT: AnyTurnState, ActionT: Hashable](
     | None,
     notify_progress: NotifyProgressCallable | None = None,
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeExploration[AlgorithmNode[StateT]]:
     """Build the preferred runnable ``TreeExploration`` runtime."""
     _ = state_type
@@ -134,6 +138,8 @@ def create_search[StateT: AnyTurnState, ActionT: Hashable](
         node_tree_evaluation_factory=node_tree_evaluation_factory,
         notify_progress=notify_progress,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
 
@@ -154,6 +160,9 @@ def create_search_with_tree_eval_factory[
     node_tree_evaluation_factory: NodeTreeEvaluationFactory[StateT],
     notify_progress: NotifyProgressCallable | None = None,
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeExploration[AlgorithmNode[StateT]]:
     """Build the runtime with an explicit tree-evaluation family."""
     _ = state_type
@@ -166,6 +175,8 @@ def create_search_with_tree_eval_factory[
         state_representation_factory=state_representation_factory,
         node_tree_evaluation_factory=node_tree_evaluation_factory,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
     return _build_runtime_from_dependencies(
@@ -188,6 +199,9 @@ def create_tree_and_value_branch_selector[StateT: AnyTurnState, ActionT: Hashabl
     ]
     | None,
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeAndValueBranchSelector[StateT]:
     """Build the secondary recommend-only wrapper over the runtime."""
     node_tree_evaluation_factory: NodeTreeEvaluationFactory[StateT]
@@ -202,6 +216,8 @@ def create_tree_and_value_branch_selector[StateT: AnyTurnState, ActionT: Hashabl
         state_representation_factory=state_representation_factory,
         node_tree_evaluation_factory=node_tree_evaluation_factory,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
 
@@ -220,6 +236,9 @@ def create_tree_and_value_branch_selector_with_tree_eval_factory[
     | None,
     node_tree_evaluation_factory: NodeTreeEvaluationFactory[StateT],
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeAndValueBranchSelector[StateT]:
     """Build the recommend-only wrapper with an explicit value family."""
     _ = state_type
@@ -232,6 +251,8 @@ def create_tree_and_value_branch_selector_with_tree_eval_factory[
         state_representation_factory=state_representation_factory,
         node_tree_evaluation_factory=node_tree_evaluation_factory,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
     return _build_recommender_from_dependencies(
@@ -255,6 +276,9 @@ def create_tree_and_value_exploration[StateT: AnyTurnState, ActionT: Hashable](
     | None,
     notify_progress: NotifyProgressCallable | None = None,
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> SearchRuntime[AlgorithmNode[StateT]]:
     """Compatibility wrapper over ``create_search(...)``."""
     return create_search(
@@ -267,6 +291,8 @@ def create_tree_and_value_exploration[StateT: AnyTurnState, ActionT: Hashable](
         state_representation_factory=state_representation_factory,
         notify_progress=notify_progress,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
 
@@ -287,6 +313,9 @@ def create_tree_and_value_exploration_with_tree_eval_factory[
     node_tree_evaluation_factory: NodeTreeEvaluationFactory[StateT],
     notify_progress: NotifyProgressCallable | None = None,
     hooks: SearchHooks | None = None,
+    *,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> SearchRuntime[AlgorithmNode[StateT]]:
     """Compatibility wrapper over ``create_search_with_tree_eval_factory(...)``."""
     return create_search_with_tree_eval_factory(
@@ -300,6 +329,8 @@ def create_tree_and_value_exploration_with_tree_eval_factory[
         node_tree_evaluation_factory=node_tree_evaluation_factory,
         notify_progress=notify_progress,
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
 

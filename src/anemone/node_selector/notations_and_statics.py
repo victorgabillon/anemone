@@ -83,3 +83,25 @@ def zipf_picks_random[T](ordered_list_elements: list[T], random_generator: Rando
         ordered_list_elements, weights=weights, k=1
     )
     return picked_element[0]
+
+
+def zipf_sample_without_replacement[T](
+    ordered_elements: list[T], count: int, random_generator: Random
+) -> list[T]:
+    """Draw from fixed 1/rank weights, removing each chosen element and weight.
+
+    Unlike repeatedly calling ``zipf_picks_random`` on a shrinking list, this
+    preserves the original ranks of the remaining elements. Legacy draws above
+    are deliberately unchanged.
+    """
+    if count < 0:
+        message = "sample count must be nonnegative"
+        raise ValueError(message)
+    remaining = list(ordered_elements)
+    weights = [1 / (index + 1) for index in range(len(remaining))]
+    selected: list[T] = []
+    for _ in range(min(count, len(remaining))):
+        index = random_generator.choices(range(len(remaining)), weights=weights, k=1)[0]
+        selected.append(remaining.pop(index))
+        weights.pop(index)
+    return selected

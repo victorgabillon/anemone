@@ -168,6 +168,11 @@ def _owner_stamp(
         "opening expansion recipe mismatch",
     )
     executor = manager.opening_expansion_executor
+    require(
+        manager.opening_expansion_config.rollout.allocation is None
+        and getattr(executor, "allocation_config", None) is None,
+        "selective allocation is not supported by prepared evaluator v1",
+    )
     rollout_rng = rollout_random_generator(search)
     if recipe.opening_expansion.kind == OpeningExpansionKind.ONE_PLY:
         require(

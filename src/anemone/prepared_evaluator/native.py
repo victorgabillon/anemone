@@ -108,6 +108,7 @@ def decode(raw: bytes) -> SearchRuntimeCheckpointPayload:
         evaluator_version=data["evaluator_version"],
         rng_state=data["rng_state"],
         rollout_rng_state=data.get("rollout_rng_state"),
+        allocation_rng_state=data.get("allocation_rng_state"),
         tree=TreeCheckpointPayload(
             root_node_id=data["tree"]["root_node_id"],
             nodes=[
@@ -187,6 +188,10 @@ def validate_source(
     )
     require(recipe.branch_limit > 0, "invalid branch limit")
     opening = recipe.opening_expansion
+    require(
+        opening.rollout.allocation is None and payload.allocation_rng_state is None,
+        "selective allocation is not supported by prepared evaluator v1",
+    )
     require(
         (
             opening.kind == OpeningExpansionKind.ONE_PLY

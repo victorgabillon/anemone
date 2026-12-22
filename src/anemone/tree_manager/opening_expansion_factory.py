@@ -11,7 +11,9 @@ from anemone.rollouts import (
     RandomLegalPreferOpenableActionSelector,
     RandomOpenableActionSelector,
     RolloutActionSelector,
+    RolloutAllocator,
     RolloutOpeningExpansionExecutor,
+    uniform_rollout_allocation,
 )
 from anemone.tree_manager.branch_opening_service import BranchOpeningService
 from anemone.tree_manager.opening_expansion_executor import (
@@ -96,13 +98,20 @@ def create_opening_expansion_executor[
     dynamics: SearchDynamics[Any, Any],
     on_branch_opened: Callable[[NodeT, BranchKey], None] | None = None,
     rollout_action_selector: RolloutActionSelector[NodeT] | None = None,
+    rollout_allocator: RolloutAllocator[NodeT] | None = None,
 ) -> OpeningExpansionExecutor[NodeT]:
     """Create the configured opening expansion executor.
 
     ``rollout_action_selector`` is a runtime object override used only for
     rollout expansion. When omitted, rollout config creates the built-in
-    selector.
+    selector. ``rollout_allocator`` overrides uniform initial-action allocation
+    only when ``config.rollout.allocation`` explicitly enables selective mode.
     """
+    if rollout_allocator is not None and (
+        config.kind != OpeningExpansionKind.ROLLOUT or config.rollout.allocation is None
+    ):
+        message = "a rollout allocator requires opt-in allocation configuration"
+        raise ValueError(message)
     branch_opening_service = BranchOpeningService(
         tree_manager=tree_manager,
         on_branch_opened=on_branch_opened,
@@ -129,6 +138,12 @@ def create_opening_expansion_executor[
             rollout_action_selector=selected_rollout_action_selector,
             max_extra_steps=rollout_config.max_extra_steps,
             stop_on_existing_node=rollout_config.stop_on_existing_node,
+            allocation_config=rollout_config.allocation,
+            rollout_allocator=(
+                rollout_allocator
+                if rollout_allocator is not None
+                else uniform_rollout_allocation
+            ),
         )
 
     executor_factories: dict[

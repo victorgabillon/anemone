@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from anemone.node_factory import (
         AlgorithmNodeFactory,
     )
-    from anemone.rollouts import RolloutActionSelector
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 
 
 def create_algorithm_node_tree_manager(
@@ -36,6 +36,7 @@ def create_algorithm_node_tree_manager(
     depth_index: bool = False,
     opening_expansion_config: OpeningExpansionConfig | None = None,
     rollout_action_selector: RolloutActionSelector[AlgorithmNode] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode] | None = None,
 ) -> AlgorithmNodeTreeManager:
     """Create an AlgorithmNodeTreeManager object.
 
@@ -47,6 +48,7 @@ def create_algorithm_node_tree_manager(
         depth_index: Whether to maintain descendant-depth metadata incrementally.
         opening_expansion_config: Optional opening expansion strategy config.
         rollout_action_selector: Optional runtime rollout action selector override.
+        rollout_allocator: Optional runtime initial-action allocator override.
 
     Returns:
         An AlgorithmNodeTreeManager object.
@@ -71,6 +73,7 @@ def create_algorithm_node_tree_manager(
         depth_index_propagator=(DepthIndexPropagator() if depth_index else None),
         opening_expansion_config=opening_expansion_config or OpeningExpansionConfig(),
         rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
     return algorithm_node_tree_manager

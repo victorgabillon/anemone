@@ -61,7 +61,7 @@ from .build_values import (
     _serialize_value_uncached_for_build,
 )
 from .payloads import SearchRuntimeCheckpointPayload
-from .rng_state import rollout_random_generator
+from .rng_state import allocation_random_generator, rollout_random_generator
 from .selector_payloads import _build_selector_state_payload, _iter_selector_components
 from .tree_expansions_payloads import _build_latest_tree_expansions_payload
 
@@ -109,6 +109,7 @@ def _build_runtime_checkpoint_payload(
     """Build the shared runtime metadata after node serialization has completed."""
     rng_state_started_at = perf_counter()
     rng_state = _maybe_dump_rng_state(search)
+    allocation_rng = allocation_random_generator(search)
     rollout_rng = rollout_random_generator(search)
     rollout_rng_state = None if rollout_rng is None else rollout_rng.getstate()
     metrics.rng_state_total_s += perf_counter() - rng_state_started_at
@@ -130,6 +131,9 @@ def _build_runtime_checkpoint_payload(
         latest_tree_expansions=latest_tree_expansions,
         selector_state=selector_state,
         rollout_rng_state=rollout_rng_state,
+        allocation_rng_state=None
+        if allocation_rng is None
+        else allocation_rng.getstate(),
     )
 
 

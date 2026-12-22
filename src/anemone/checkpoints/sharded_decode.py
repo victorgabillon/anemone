@@ -95,7 +95,7 @@ def load_sharded_search_checkpoint(
     metadata_shard = grouped["metadata"][0]
     metadata = reader.mapping(metadata_shard.path, metadata_shard)
     split = not grouped.get("node_records")
-    if split and set(metadata) != {
+    if split and set(metadata) - {"allocation_rng_state"} != {
         "format_version",
         "evaluator_version",
         "rng_state",
@@ -157,6 +157,7 @@ def load_sharded_search_checkpoint(
         evaluator_version=require_int_field(metadata, "evaluator_version"),
         rng_state=metadata.get("rng_state"),
         rollout_rng_state=metadata.get("rollout_rng_state"),
+        allocation_rng_state=metadata.get("allocation_rng_state"),
         tree=TreeCheckpointPayload(
             root_node_id=require_int_field(metadata, "root_node_id"), nodes=nodes
         ),

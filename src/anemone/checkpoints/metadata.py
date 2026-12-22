@@ -20,13 +20,24 @@ from .payloads import (
     DeltaCheckpointStatePayload,
     SearchRuntimeCheckpointPayload,
 )
-from .rng_state import restore_random_state, rollout_random_generator
+from .rng_state import (
+    allocation_random_generator,
+    restore_random_state,
+    rollout_random_generator,
+)
 
 type RestoreMemoryPhaseLogger = Callable[[str, Mapping[str, object]], None]
 
 
 class CheckpointRestoreError(ValueError):
     """Raised when a checkpoint payload cannot be restored safely."""
+
+    @classmethod
+    def allocation_rng_mismatch(cls) -> CheckpointRestoreError:
+        """Reject implicitly enabling or disabling selective allocation on restore."""
+        return cls(
+            "Selective allocation RNG/configuration mismatch; implicit migration is unsupported."
+        )
 
     @classmethod
     def missing_rollout_rng(cls) -> CheckpointRestoreError:
@@ -229,6 +240,7 @@ def _restore_runtime_state(
         evaluator_version=payload.evaluator_version,
         rng_state=payload.rng_state,
         rollout_rng_state=payload.rollout_rng_state,
+        allocation_rng_state=payload.allocation_rng_state,
         random_generator=random_generator,
     )
 
@@ -240,8 +252,14 @@ def _restore_runtime_metadata(
     rng_state: object | None,
     random_generator: Random,
     rollout_rng_state: object | None = None,
+    allocation_rng_state: object | None = None,
 ) -> None:
     """Restore runtime-level counters, evaluator version, and RNG state."""
+    allocation_rng = allocation_random_generator(runtime)
+    if (allocation_rng_state is None) != (allocation_rng is None):
+        raise CheckpointRestoreError.allocation_rng_mismatch()
+    if allocation_rng is not None:
+        restore_random_state(allocation_rng, allocation_rng_state)
     runtime.evaluator_version = evaluator_version
     node_evaluator = runtime.tree_manager.node_evaluator
     if node_evaluator is not None:

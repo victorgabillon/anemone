@@ -41,7 +41,16 @@ from tests.test_prepared_evaluator import (
 
 
 @pytest.mark.parametrize(
-    "fault", ["deadline", "cancel", "decodes", "payload", "recipe", "rollout-state"]
+    "fault",
+    [
+        "deadline",
+        "cancel",
+        "decodes",
+        "payload",
+        "recipe",
+        "rollout-state",
+        "allocation-state",
+    ],
 )
 @pytest.mark.parametrize("index_computation", INDEX_RECIPES)
 def test_bounded_freeze_refusal(fault: str, index_computation: Any) -> None:
@@ -64,6 +73,8 @@ def test_bounded_freeze_refusal(fault: str, index_computation: Any) -> None:
         )
     if fault == "rollout-state":
         payload.rollout_rng_state = [3, [0], None]
+    if fault == "allocation-state":
+        payload.allocation_rng_state = [3, [0], None]
     with pytest.raises(ValueError):
         freeze_evaluator_source(
             payload,

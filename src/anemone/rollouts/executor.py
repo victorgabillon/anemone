@@ -1,7 +1,8 @@
 """Opening executor that materializes deterministic rollout continuations."""
 # pylint: disable=duplicate-code
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from random import Random
 from typing import TYPE_CHECKING, Any
 
 from anemone import nodes as node
@@ -15,6 +16,12 @@ from anemone.tree_manager.opening_expansion_budget import reserve_branch_opening
 from anemone.tree_manager.tree_expander import TreeExpansion, TreeExpansions
 
 from .action_selector import RolloutDecisionContext
+from .allocation import (
+    RolloutAllocationConfig,
+    RolloutAllocationContext,
+    allocate_rollout_actions,
+    uniform_rollout_allocation,
+)
 from .node_status import (
     exact_value_status,
     inverse_optional_bool,
@@ -26,6 +33,8 @@ from .node_status import (
     rollout_stop_terminal_status,
 )
 from .report import (
+    RolloutAllocationReport,
+    RolloutEdgeReport,
     RolloutExpansionReport,
     RolloutExpansionReportBuilder,
     RolloutPathReport,
@@ -44,6 +53,7 @@ if TYPE_CHECKING:
     from anemone.tree_manager.opening_expansion_budget import OpeningExpansionBudget
 
     from .action_selector import RolloutActionSelector
+    from .allocation import RolloutAllocator
 
 
 class InvalidRolloutActionError(ValueError):
@@ -99,12 +109,19 @@ class RolloutOpeningExpansionExecutor[
     max_extra_steps: int | None
     stop_on_existing_node: bool = True
     last_report: RolloutExpansionReport | None = field(default=None, init=False)
+    allocation_config: RolloutAllocationConfig | None = None
+    rollout_allocator: RolloutAllocator[NodeT] = uniform_rollout_allocation
+    allocation_random_generator: Random | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
         """Reject invalid rollout configuration."""
         if self.max_extra_steps is not None and self.max_extra_steps < 0:
             msg = "max_extra_steps must be non-negative"
             raise ValueError(msg)
+        if self.allocation_config is not None:
+            self.allocation_random_generator = Random(
+                self.allocation_config.random_seed
+            )
 
     def expand(
         self,
@@ -117,6 +134,26 @@ class RolloutOpeningExpansionExecutor[
         tree_expansions: TreeExpansions[NodeT] = TreeExpansions()
         touched_parent_nodes_by_id: dict[int, NodeT] = {}
         report_builder = RolloutExpansionReportBuilder()
+
+        initial_by_parent: dict[int, list[TreeExpansion[NodeT]]] = {}
+        requested_by_parent: dict[int, tuple[NodeT, int]] = {}
+        if self.allocation_config is not None:
+            self.last_report = None
+            # Validate stale/duplicate requests before spending budget or mutating.
+            seen: set[tuple[int, BranchKey]] = set()
+            for instruction in opening_instructions.values():
+                parent = instruction.node_to_open
+                key = (parent.id, instruction.branch)
+                if key in seen:
+                    message = f"duplicate initial opening: {key!r}"
+                    raise ValueError(message)
+                seen.add(key)
+                self.branch_opening_service.tree_manager.assert_branch_not_opened(
+                    parent_node=parent, branch=instruction.branch
+                )
+                _, count = requested_by_parent.get(parent.id, (parent, 0))
+                requested_by_parent[parent.id] = (parent, count + 1)
+                initial_by_parent.setdefault(parent.id, [])
 
         opening_instruction: OpeningInstruction[NodeT]
         for opening_instruction in opening_instructions.values():
@@ -135,7 +172,10 @@ class RolloutOpeningExpansionExecutor[
                 created_node=initial_expansion.creation_child_node
             )
 
-            path_outcome = self._rollout_from_initial_child(
+            if self.allocation_config is not None:
+                initial_by_parent[parent_node.id].append(initial_expansion)
+                continue
+            self._continue_and_report(
                 tree=tree,
                 initial_expansion=initial_expansion,
                 tree_expansions=tree_expansions,
@@ -143,29 +183,87 @@ class RolloutOpeningExpansionExecutor[
                 report_builder=report_builder,
                 budget=budget,
             )
-            report_builder.record_stop(path_outcome.stop_reason)
-            report_builder.record_path(
-                _rollout_path_report(
-                    tree=tree,
-                    start_node=initial_expansion.child_node,
-                    end_node=path_outcome.end_node,
-                    extra_edge_count=path_outcome.extra_edge_count,
-                    traversal_count=path_outcome.traversal_count,
-                    stop_reason=path_outcome.stop_reason,
-                    end_created_node=path_outcome.end_created_node,
-                    end_legal_action_count=path_outcome.end_legal_action_count,
-                    end_openable_action_count=path_outcome.end_openable_action_count,
-                    end_opened_action_count=path_outcome.end_opened_action_count,
-                )
+
+        allocations: tuple[RolloutAllocationReport, ...] = ()
+        if self.allocation_config is not None:
+            # Allocation sees complete structural bookkeeping, never a premature
+            # direct-evaluator pass. All parents are allocated before continuing.
+            for parent_node in touched_parent_nodes_by_id.values():
+                sync_opening_status(node=parent_node, dynamics=self.dynamics)
+            allocations = self._allocate_and_continue(
+                tree=tree,
+                initial_by_parent=initial_by_parent,
+                requested_by_parent=requested_by_parent,
+                tree_expansions=tree_expansions,
+                touched_parent_nodes_by_id=touched_parent_nodes_by_id,
+                report_builder=report_builder,
+                budget=budget,
             )
+            report_builder.path_count = len(report_builder.path_reports)
 
         for parent_node in touched_parent_nodes_by_id.values():
             sync_opening_status(node=parent_node, dynamics=self.dynamics)
 
         self.last_report = report_builder.build()
+        if self.allocation_config is not None:
+            self.last_report = replace(self.last_report, allocation_reports=allocations)
         return tree_expansions
 
-    def _rollout_from_initial_child(
+    def _allocate_and_continue(
+        self,
+        *,
+        tree: trees.Tree[NodeT],
+        initial_by_parent: dict[int, list[TreeExpansion[NodeT]]],
+        requested_by_parent: dict[int, tuple[NodeT, int]],
+        tree_expansions: TreeExpansions[NodeT],
+        touched_parent_nodes_by_id: dict[int, NodeT],
+        report_builder: RolloutExpansionReportBuilder,
+        budget: OpeningExpansionBudget | None,
+    ) -> tuple[RolloutAllocationReport, ...]:
+        """Allocate per parent, validate all selections, then execute each once."""
+        assert self.allocation_config is not None
+        assert self.allocation_random_generator is not None
+        allocations: list[RolloutAllocationReport] = []
+        pending: list[tuple[int, TreeExpansion[NodeT]]] = []
+        for parent_id, (parent, requested_count) in requested_by_parent.items():
+            by_action: dict[BranchKey, TreeExpansion[NodeT]] = {}
+            for expansion in initial_by_parent[parent_id]:
+                assert expansion.branch_key is not None
+                by_action[expansion.branch_key] = expansion
+            context = RolloutAllocationContext(
+                parent_node=parent,
+                candidate_actions=tuple(by_action),
+                count=self.allocation_config.count,
+            )
+            selected = allocate_rollout_actions(
+                self.rollout_allocator, context, self.allocation_random_generator
+            )
+            allocation_index = len(allocations)
+            allocations.append(
+                RolloutAllocationReport(
+                    parent_node_id=rollout_node_id(parent),
+                    candidate_actions=context.candidate_actions,
+                    selected_actions=selected,
+                    requested_initial_count=requested_count,
+                    initial_budget_exhausted=len(by_action) < requested_count,
+                )
+            )
+            pending.extend((allocation_index, by_action[action]) for action in selected)
+        # One fixed selector object serves the whole batch. Its owner is responsible
+        # for keeping any externally trained policy snapshot fixed during this call.
+        for allocation_index, expansion in pending:
+            self._continue_and_report(
+                tree=tree,
+                initial_expansion=expansion,
+                tree_expansions=tree_expansions,
+                touched_parent_nodes_by_id=touched_parent_nodes_by_id,
+                report_builder=report_builder,
+                budget=budget,
+                allocation_index=allocation_index,
+            )
+        return tuple(allocations)
+
+    def _continue_and_report(
         self,
         *,
         tree: trees.Tree[NodeT],
@@ -174,20 +272,80 @@ class RolloutOpeningExpansionExecutor[
         touched_parent_nodes_by_id: dict[int, NodeT],
         report_builder: RolloutExpansionReportBuilder,
         budget: OpeningExpansionBudget | None,
+        allocation_index: int | None = None,
+    ) -> None:
+        """Share continuation execution and outcome capture between strategies."""
+        continuation_edges: list[RolloutEdgeReport] | None = (
+            [] if allocation_index is not None else None
+        )
+        outcome = self._rollout_from_node(
+            tree=tree,
+            start_node=initial_expansion.child_node,
+            start_created_node=initial_expansion.creation_child_node,
+            tree_expansions=tree_expansions,
+            touched_parent_nodes_by_id=touched_parent_nodes_by_id,
+            report_builder=report_builder,
+            budget=budget,
+            continuation_edges=continuation_edges,
+        )
+        report_builder.record_stop(outcome.stop_reason)
+        report = _rollout_path_report(
+            tree=tree,
+            start_node=initial_expansion.child_node,
+            end_node=outcome.end_node,
+            extra_edge_count=outcome.extra_edge_count,
+            traversal_count=outcome.traversal_count,
+            stop_reason=outcome.stop_reason,
+            end_created_node=outcome.end_created_node,
+            end_legal_action_count=outcome.end_legal_action_count,
+            end_openable_action_count=outcome.end_openable_action_count,
+            end_opened_action_count=outcome.end_opened_action_count,
+        )
+        if allocation_index is not None:
+            assert initial_expansion.parent_node is not None
+            report = replace(
+                report,
+                parent_node_id=rollout_node_id(initial_expansion.parent_node),
+                initial_action=initial_expansion.branch_key,
+                allocation_index=allocation_index,
+                continuation_edges=tuple(continuation_edges or ()),
+                continuation_executed=outcome.extra_edge_count + outcome.traversal_count
+                > 0,
+            )
+        report_builder.record_path(report)
+
+    def _rollout_from_node(
+        self,
+        *,
+        tree: trees.Tree[NodeT],
+        start_node: NodeT,
+        start_created_node: bool,
+        tree_expansions: TreeExpansions[NodeT],
+        touched_parent_nodes_by_id: dict[int, NodeT],
+        report_builder: RolloutExpansionReportBuilder,
+        budget: OpeningExpansionBudget | None,
+        continuation_edges: list[RolloutEdgeReport] | None,
     ) -> _RolloutPathOutcome[NodeT]:
         """Materialize rollout continuation edges after one initial expansion."""
-        current_node = initial_expansion.child_node
+        current_node = start_node
         extra_edge_count = 0
         traversal_count = 0
+
+        if self.allocation_config is not None and report_terminal_status(current_node):
+            return _RolloutPathOutcome(
+                stop_reason=RolloutStopReason.TERMINAL,
+                end_node=current_node,
+                end_created_node=start_created_node,
+            )
 
         if self.max_extra_steps == 0:
             return _RolloutPathOutcome(
                 stop_reason=RolloutStopReason.MAX_EXTRA_STEPS,
                 end_node=current_node,
-                end_created_node=initial_expansion.creation_child_node,
+                end_created_node=start_created_node,
             )
 
-        if self.stop_on_existing_node and not initial_expansion.creation_child_node:
+        if self.stop_on_existing_node and not start_created_node:
             return _RolloutPathOutcome(
                 stop_reason=RolloutStopReason.EXISTING_NODE,
                 end_node=current_node,
@@ -195,10 +353,14 @@ class RolloutOpeningExpansionExecutor[
             )
 
         rollout_step_index = 0
-        end_created_node = initial_expansion.creation_child_node
+        end_created_node = start_created_node
 
         while self._has_remaining_rollout_decision_budget(rollout_step_index):
-            if _is_terminal_node(current_node):
+            if (
+                report_terminal_status(current_node)
+                if self.allocation_config is not None
+                else _is_terminal_node(current_node)
+            ):
                 return _RolloutPathOutcome(
                     stop_reason=RolloutStopReason.TERMINAL,
                     end_node=current_node,
@@ -262,6 +424,16 @@ class RolloutOpeningExpansionExecutor[
                     created_node=rollout_expansion.creation_child_node,
                 )
                 extra_edge_count += 1
+                if continuation_edges is not None:
+                    continuation_edges.append(
+                        RolloutEdgeReport(
+                            parent_node_id=rollout_node_id(current_node),
+                            action=action,
+                            child_node_id=rollout_node_id(rollout_expansion.child_node),
+                            materialized=True,
+                            created_node=rollout_expansion.creation_child_node,
+                        )
+                    )
 
                 if (
                     self.stop_on_existing_node
@@ -288,6 +460,16 @@ class RolloutOpeningExpansionExecutor[
                         current_node=current_node,
                         context=context,
                     )
+                if continuation_edges is not None:
+                    continuation_edges.append(
+                        RolloutEdgeReport(
+                            parent_node_id=rollout_node_id(current_node),
+                            action=action,
+                            child_node_id=rollout_node_id(child_node),
+                            materialized=False,
+                            created_node=False,
+                        )
+                    )
                 report_builder.record_traversal()
                 traversal_count += 1
                 current_node = child_node
@@ -302,7 +484,12 @@ class RolloutOpeningExpansionExecutor[
             )
 
         return _RolloutPathOutcome(
-            stop_reason=RolloutStopReason.MAX_EXTRA_STEPS,
+            stop_reason=(
+                RolloutStopReason.TERMINAL
+                if self.allocation_config is not None
+                and report_terminal_status(current_node)
+                else RolloutStopReason.MAX_EXTRA_STEPS
+            ),
             end_node=current_node,
             extra_edge_count=extra_edge_count,
             traversal_count=traversal_count,

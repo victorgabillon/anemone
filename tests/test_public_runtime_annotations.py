@@ -7,6 +7,12 @@ import pytest
 from anemone import factory
 from anemone.node_evaluation.tree import factory as evaluation_factory
 from anemone.node_evaluation.tree.single_agent.factory import NodeMaxEvaluationFactory
+from anemone.rollouts import (
+    RolloutAllocationConfig,
+    RolloutAllocationContext,
+    RolloutAllocator,
+    ZipfRolloutAllocator,
+)
 from anemone.rollouts.action_selector import (
     RandomLegalPreferOpenableActionSelector,
     RandomOpenableActionSelector,
@@ -17,6 +23,10 @@ from anemone.rollouts.action_selector import (
     "target",
     [
         factory.SearchArgs,
+        RolloutAllocationConfig,
+        RolloutAllocationContext,
+        RolloutAllocator.__call__,
+        ZipfRolloutAllocator,
         factory.create_search,
         factory.create_search_with_tree_eval_factory,
         factory.create_tree_and_value_branch_selector,
