@@ -13,13 +13,16 @@ from anemone import create_search_with_tree_eval_factory
 from anemone.checkpoints import (
     build_search_checkpoint_payload,
     checkpoint_payload_to_jsonable,
+    CheckpointRestoreError,
     load_checkpoint_json_payload,
     load_search_from_checkpoint_payload,
     load_search_from_sharded_checkpoint,
     load_sharded_search_checkpoint,
+    ShardedCheckpointManifestError,
     write_checkpoint_json_payload,
     write_sharded_search_checkpoint,
 )
+from anemone.node_evaluation.direct import scale_nonterminal_score
 from anemone.node_evaluation.tree.single_agent.factory import NodeMaxEvaluationFactory
 from anemone.rollouts import (
     FirstLegalPreferOpenableActionSelector,
@@ -193,7 +196,14 @@ def test_twenty_initial_children_two_continuations_all_evaluated_and_backed_up(
     for expansion in runtime.latest_tree_expansions:
         assert expansion.child_node.tree_evaluation.direct_value is not None
     assert root.tree_evaluation.best_branch() == 19
-    assert root.tree_evaluation.get_value().score == 500.0
+    unallocated = dict(root.iter_child_links())[19]
+    assert 19 not in report.allocation_reports[0].selected_actions
+    # Nonterminal predictions retain Anemone's existing depth scaling. Check
+    # exact propagation of this unallocated child's value through the full batch.
+    direct_value = unallocated.tree_evaluation.direct_value
+    assert direct_value is not None
+    assert direct_value.score == scale_nonterminal_score(500.0, 1)
+    assert root.tree_evaluation.get_value().score == direct_value.score
     assert all(
         path.stop_reason == RolloutStopReason.TERMINAL for path in report.path_reports
     )
@@ -300,7 +310,14 @@ def test_missing_selective_continuation_rng_is_rejected(
         selector = RandomOpenableActionSelector(Random(999))
         overrides["rollout_action_selector"] = selector
         before = selector.random_generator.getstate()
-    with pytest.raises(ValueError, match="missing continuation RNG state"):
+    expected_error: type[ValueError] = CheckpointRestoreError
+    expected_message = "missing continuation RNG state"
+    if omit_key and path == "split":
+        # Materialized split loading requires complete metadata before runtime
+        # restoration. Preserve that earlier rejection of an absent stored key.
+        expected_error = ShardedCheckpointManifestError
+        expected_message = "incomplete_split_metadata"
+    with pytest.raises(expected_error, match=expected_message):
         _restore(payload, args, path, tmp_path, **overrides)
     if injected:
         assert selector.random_generator.getstate() == before

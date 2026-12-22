@@ -242,9 +242,18 @@ no statistical threshold; seed and advanced-state reproducibility are also cover
 Recovery cases cover typed, JSON, both sharded layouts and both streaming layouts:
 uniform/distinct/tied ranking, absent/null continuation state rejection, allocation
 state/configuration mismatch, deterministic selectors and injected policies.
+Materialized split loading rejects an absent continuation-state key at its existing
+metadata-completeness check; other missing-state cases reach runtime RNG validation.
 Existing legacy fallback tests remain in the focused gate. Budget cases check the
 selective path histogram, zero-path and multiple-parent interruptions, and legacy
 initial-budget stop accounting.
+
+The owner-run `focused-02` gate on commit `940577e4c0ee8d74d45808b4eb44880122ecee93`
+completed with 367 passing tests and three failing assertions. The revised tests
+account for existing nonterminal depth scaling and the earlier split-schema
+rejection described above. Production code is unchanged by these corrections.
+Retain `focused-02` as failure evidence; the revised candidate needs a new focused
+PASS before FULL qualification.
 
 Reuse the existing Python 3.14.10 test/tool environments at
 `/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217/{test-env,tool-env}`.
@@ -268,19 +277,19 @@ validation_python=/home/pompote/oldata/victor/audits/anemone-recursive-estimates
 validation_root=/home/pompote/oldata/victor/audits/anemone-selective-rollout-20261222
 candidate_commit=$(git rev-parse HEAD)
 "$validation_python" -I -B scripts/validate_selective_rollouts.py focused \
-  --commit "$candidate_commit" --output "$validation_root/focused-02"
+  --commit "$candidate_commit" --output "$validation_root/focused-03"
 printf 'Focused exit code: %s\n' "$?"
 ```
 
-Stop here and review `focused-02/RESULT.json`, `pytest.log` and `junit.xml`.
+Stop here and review `focused-03/RESULT.json`, `pytest.log` and `junit.xml`.
 Return failures for analysis. Only after an exact-source PASS, run the single FULL
 qualification (all tests on an extracted built wheel, branch coverage, strict
 lint/type contracts, offline wheel/sdist build and strict package metadata):
 
 ```bash
 "$validation_python" -I -B scripts/validate_selective_rollouts.py full \
-  --commit "$candidate_commit" --focused "$validation_root/focused-02/RESULT.json" \
-  --output "$validation_root/full-02"
+  --commit "$candidate_commit" --focused "$validation_root/focused-03/RESULT.json" \
+  --output "$validation_root/full-03"
 printf 'FULL exit code: %s\n' "$?"
 ```
 
