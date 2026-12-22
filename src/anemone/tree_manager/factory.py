@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING, Any
 
+from valanga import State
+
 from anemone.indices.index_manager import (
     NodeExplorationIndexManager,
     create_exploration_index_manager,
@@ -28,16 +30,16 @@ if TYPE_CHECKING:
     from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 
 
-def create_algorithm_node_tree_manager(
+def create_algorithm_node_tree_manager[StateT: State](
     node_direct_evaluator: NodeDirectEvaluator[Any] | None,
-    algorithm_node_factory: AlgorithmNodeFactory[Any],
-    dynamics: SearchDynamics[Any, Any],
+    algorithm_node_factory: AlgorithmNodeFactory[StateT],
+    dynamics: SearchDynamics[StateT, Any],
     index_computation: IndexComputationType | None,
     depth_index: bool = False,
     opening_expansion_config: OpeningExpansionConfig | None = None,
-    rollout_action_selector: RolloutActionSelector[AlgorithmNode] | None = None,
-    rollout_allocator: RolloutAllocator[AlgorithmNode] | None = None,
-) -> AlgorithmNodeTreeManager:
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
+) -> AlgorithmNodeTreeManager[AlgorithmNode[StateT]]:
     """Create an AlgorithmNodeTreeManager object.
 
     Args:
@@ -54,7 +56,7 @@ def create_algorithm_node_tree_manager(
         An AlgorithmNodeTreeManager object.
 
     """
-    tree_manager: TreeManager[AlgorithmNode] = TreeManager[AlgorithmNode](
+    tree_manager = TreeManager[AlgorithmNode[StateT]](
         node_factory=algorithm_node_factory,
         dynamics=dynamics,
     )
@@ -65,7 +67,7 @@ def create_algorithm_node_tree_manager(
         create_exploration_index_manager(index_computation=index_computation)
     )
 
-    algorithm_node_tree_manager: AlgorithmNodeTreeManager = AlgorithmNodeTreeManager(
+    return AlgorithmNodeTreeManager[AlgorithmNode[StateT]](
         node_evaluator=node_direct_evaluator,
         tree_manager=tree_manager,
         evaluation_queries=evaluation_queries,
@@ -75,5 +77,3 @@ def create_algorithm_node_tree_manager(
         rollout_action_selector=rollout_action_selector,
         rollout_allocator=rollout_allocator,
     )
-
-    return algorithm_node_tree_manager

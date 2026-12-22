@@ -255,6 +255,18 @@ rejection described above. Production code is unchanged by these corrections.
 Retain `focused-02` as failure evidence; the revised candidate needs a new focused
 PASS before FULL qualification.
 
+The subsequent owner-run `focused-04` gate on commit
+`22e8a0796844903753115aed56cfe21f1b7d9d68` passed all 370 tests without skips.
+`full-04` passed environment checks, Ruff, formatting and Pylint, then stopped on
+three mypy errors. The manager factory now preserves the concrete state type
+through policy injection and its return type. The allocator's defensive tuple
+check explicitly views the callback result as an object, retaining rejection of
+malformed untyped callbacks without an unreachable typed branch. These changes
+preserve rollout behavior; the new positive type contract checks state preservation.
+Mypy, Pyright and the existing negative type contracts now run in the focused gate
+as well as FULL. Preserve all earlier evidence; the changed source needs a new
+focused PASS before FULL.
+
 Reuse the existing Python 3.14.10 test/tool environments at
 `/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217/{test-env,tool-env}`.
 Their installed package versions and dependency direct URLs were inspected.
@@ -277,19 +289,20 @@ validation_python=/home/pompote/oldata/victor/audits/anemone-recursive-estimates
 validation_root=/home/pompote/oldata/victor/audits/anemone-selective-rollout-20261222
 candidate_commit=$(git rev-parse HEAD)
 "$validation_python" -I -B scripts/validate_selective_rollouts.py focused \
-  --commit "$candidate_commit" --output "$validation_root/focused-03"
+  --commit "$candidate_commit" --output "$validation_root/focused-05"
 printf 'Focused exit code: %s\n' "$?"
 ```
 
-Stop here and review `focused-03/RESULT.json`, `pytest.log` and `junit.xml`.
+Stop here and review `focused-05/RESULT.json`, the type-check logs, `pytest.log`
+and `junit.xml` (if the gate reached pytest).
 Return failures for analysis. Only after an exact-source PASS, run the single FULL
 qualification (all tests on an extracted built wheel, branch coverage, strict
 lint/type contracts, offline wheel/sdist build and strict package metadata):
 
 ```bash
 "$validation_python" -I -B scripts/validate_selective_rollouts.py full \
-  --commit "$candidate_commit" --focused "$validation_root/focused-03/RESULT.json" \
-  --output "$validation_root/full-03"
+  --commit "$candidate_commit" --focused "$validation_root/focused-05/RESULT.json" \
+  --output "$validation_root/full-05"
 printf 'FULL exit code: %s\n' "$?"
 ```
 

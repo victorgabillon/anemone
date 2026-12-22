@@ -4,15 +4,22 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, assert_type
 
 from anemone.dynamics import SearchDynamics, StatelessDynamicsAdapter
+from anemone.nodes.algorithm_node import AlgorithmNode
 from anemone.nodes.state_handles import MaterializedStateHandle, StateHandle
+from anemone.tree_manager import (
+    AlgorithmNodeTreeManager,
+    create_algorithm_node_tree_manager,
+)
 
 if TYPE_CHECKING:
     from valanga import BranchKey, Dynamics, State, Transition
 
     from anemone.node_evaluation.tree.factory import NodeTreeEvaluationFactory
     from anemone.node_evaluation.tree.node_tree_evaluation import NodeTreeEvaluation
+    from anemone.node_factory import AlgorithmNodeFactory
     from anemone.nodes.itree_node import ITreeNode
     from anemone.nodes.tree_node import TreeNode
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 
 
 @dataclass(frozen=True)
@@ -64,3 +71,22 @@ def factory_relationship(
 def materialized_default(state: Position) -> StateHandle[Position]:
     """Retain concrete payloads through native dataclass inference."""
     return MaterializedStateHandle(state)
+
+
+def rollout_manager_relationship(
+    factory: AlgorithmNodeFactory[Position],
+    dynamics: SearchDynamics[Position, BranchKey],
+    selector: RolloutActionSelector[AlgorithmNode[Position]],
+    allocator: RolloutAllocator[AlgorithmNode[Position]],
+) -> AlgorithmNodeTreeManager[AlgorithmNode[Position]]:
+    """Preserve a concrete state through manager construction and policy injection."""
+    manager = create_algorithm_node_tree_manager(
+        node_direct_evaluator=None,
+        algorithm_node_factory=factory,
+        dynamics=dynamics,
+        index_computation=None,
+        rollout_action_selector=selector,
+        rollout_allocator=allocator,
+    )
+    assert_type(manager, AlgorithmNodeTreeManager[AlgorithmNode[Position]])
+    return manager

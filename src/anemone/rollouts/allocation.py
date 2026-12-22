@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import groupby
 from math import isfinite
 from random import Random
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from valanga import BranchKey
 
@@ -111,7 +111,8 @@ def allocate_rollout_actions[NodeT: ITreeNode[Any]](
 ) -> tuple[BranchKey, ...]:
     """Validate the entire allocation before any continuation, then shuffle it."""
     selected = allocator(context, random_generator)
-    if not isinstance(selected, tuple):
+    # Untyped callbacks can violate the protocol's declared return type.
+    if not isinstance(cast("object", selected), tuple):
         message = "rollout allocator must return a tuple of actions"
         raise TypeError(message)
     if len(selected) > context.count:

@@ -216,24 +216,27 @@ print(json.dumps(report,indent=2))
                 module(TOOL, "ruff", "format", "--check", "src", "tests", "scripts"),
             )
             run("pylint", module(TOOL, "pylint", "src/anemone"))
-            run(
-                "mypy",
-                module(
-                    TOOL, "mypy", "--strict", "src/anemone", "tests/typing/contracts.py"
-                ),
-            )
-            run(
+        # Check injected-policy contracts before promoting a focused candidate.
+        # FULL repeats these checks as part of qualification of the same source.
+        run(
+            "mypy",
+            module(
+                TOOL, "mypy", "--strict", "src/anemone", "tests/typing/contracts.py"
+            ),
+        )
+        run(
+            "pyright",
+            module(
+                TOOL,
                 "pyright",
-                module(
-                    TOOL,
-                    "pyright",
-                    "--pythonpath",
-                    TOOL,
-                    "src/anemone",
-                    "tests/typing/contracts.py",
-                ),
-            )
-            run("contracts", module(TOOL, "scripts.check_type_contracts"))
+                "--pythonpath",
+                TOOL,
+                "src/anemone",
+                "tests/typing/contracts.py",
+            ),
+        )
+        run("contracts", module(TOOL, "scripts.check_type_contracts"))
+        if args.mode == "full":
             stage = output / "build-source"
             for relative in filter(None, git("ls-files", "-z").split("\0")):
                 target = stage / relative
