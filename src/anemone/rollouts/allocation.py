@@ -22,9 +22,10 @@ class RolloutAllocationConfig:
 
     def __post_init__(self) -> None:
         """Reject ambiguous or negative continuation counts."""
+        # Untyped configuration can supply a value outside the annotated int type.
         if (
             isinstance(self.count, bool)
-            or not isinstance(self.count, int)
+            or not isinstance(cast("object", self.count), int)
             or self.count < 0
         ):
             message = "allocation count must be a nonnegative integer"
