@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from anemone.node_evaluation.tree.factory import NodeTreeEvaluationFactory
     from anemone.node_selector.composed.args import ComposedNodeSelectorArgs
     from anemone.node_selector.opening_instructions import OpeningType
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 
 
 class _SearchBuildArgsP(Protocol):
@@ -74,6 +75,8 @@ def assemble_search_runtime_dependencies[
     | None,
     node_tree_evaluation_factory: NodeTreeEvaluationFactory[StateT],
     hooks: SearchHooks | None = None,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> SearchRuntimeDependencies[StateT]:
     """Assemble collaborators for the public search constructors."""
     search_dynamics = normalize_search_dynamics(dynamics)
@@ -114,6 +117,8 @@ def assemble_search_runtime_dependencies[
         index_computation=args.index_computation,
         depth_index=search_factory.depth_index,
         opening_expansion_config=args.opening_expansion,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
     return SearchRuntimeDependencies(

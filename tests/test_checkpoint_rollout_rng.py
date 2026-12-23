@@ -134,6 +134,7 @@ def _decode_json(raw: Any) -> SearchRuntimeCheckpointPayload:
         ),
         rng_state=raw.get("rng_state"),
         rollout_rng_state=raw.get("rollout_rng_state"),
+        allocation_rng_state=raw.get("allocation_rng_state"),
         selector_state=(
             None
             if raw.get("selector_state") is None

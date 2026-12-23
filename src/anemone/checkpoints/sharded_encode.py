@@ -168,6 +168,8 @@ def _write_sharded_checkpoint(
         "node_count": node_count,
         "branch_count": branch_count,
     }
+    if payload.allocation_rng_state is not None:
+        metadata["allocation_rng_state"] = payload.allocation_rng_state
     shards.insert(
         0,
         _write_json_shard(

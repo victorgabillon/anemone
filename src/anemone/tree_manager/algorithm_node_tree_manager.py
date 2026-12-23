@@ -29,7 +29,7 @@ if TYPE_CHECKING:
         NodeDirectEvaluator,
     )
     from anemone.node_selector.opening_instructions import OpeningInstructions
-    from anemone.rollouts import RolloutActionSelector
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
     from anemone.updates.depth_index_propagator import DepthIndexPropagator
 
     from .opening_expansion_budget import OpeningExpansionBudget
@@ -164,6 +164,9 @@ class AlgorithmNodeTreeManager[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     )
     rollout_action_selector: RolloutActionSelector[NodeT] | None = None
     opening_expansion_executor: OpeningExpansionExecutor[NodeT] | None = None
+    rollout_allocator: RolloutAllocator[NodeT] | None = field(
+        default=None, kw_only=True
+    )
     _direct_evaluation: _DirectNodeEvaluation[NodeT] = field(
         init=False,
         repr=False,
@@ -190,6 +193,7 @@ class AlgorithmNodeTreeManager[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
                 dynamics=self.dynamics,
                 on_branch_opened=self._mark_branch_opened,
                 rollout_action_selector=self.rollout_action_selector,
+                rollout_allocator=self.rollout_allocator,
             )
 
     @property

@@ -3,6 +3,10 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from anemone.rollouts.allocation import (
+    RolloutAllocationConfig,
+)  # Runtime config introspection.
+
 
 class OpeningExpansionKind(StrEnum):
     """Available opening expansion strategies."""
@@ -30,6 +34,10 @@ class RolloutExpansionConfig:
     a new edge at the frontier. If ``None``, rollout continues until a normal
     stop condition such as terminal state, no legal action, action-selector
     stop, branch-budget exhaustion, or existing-node stop.
+
+    ``allocation=None`` preserves interleaved legacy execution. Supplying an
+    allocation config opens all requested initials first, then allocates at most
+    its count per parent. It owns a separate checkpointed selection/order RNG.
     """
 
     max_extra_steps: int | None = 0
@@ -38,6 +46,7 @@ class RolloutExpansionConfig:
     )
     stop_on_existing_node: bool = True
     random_seed: int | None = None
+    allocation: RolloutAllocationConfig | None = None
 
     def __post_init__(self) -> None:
         """Validate rollout expansion settings."""

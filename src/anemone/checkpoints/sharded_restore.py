@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from anemone.node_evaluation.direct.protocols import MasterStateValueEvaluator
     from anemone.node_evaluation.tree.factory import NodeTreeEvaluationFactory
     from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
     from anemone.tree_exploration import TreeExploration
 
     from ._protocols import IncrementalStateCheckpointCodec
@@ -113,6 +114,8 @@ def load_search_from_sharded_checkpoint[
     restore_memory_phase_logger: Callable[[str, Mapping[str, object]], None]
     | None = None,
     state_cache_capacity: int = DEFAULT_STATE_CACHE_CAPACITY,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeExploration[AlgorithmNode[StateT]]:
     """Experimentally restore runtime directly from C2b shards.
 
@@ -243,6 +246,8 @@ def load_search_from_sharded_checkpoint[
             node_tree_evaluation_factory or NodeTreeMinmaxEvaluationFactory()
         ),
         hooks=hooks,
+        rollout_action_selector=rollout_action_selector,
+        rollout_allocator=rollout_allocator,
     )
 
     state_resolver = _create_state_resolver_from_payload_store(
@@ -388,6 +393,7 @@ def load_search_from_sharded_checkpoint[
         evaluator_version=cast("int", metadata["evaluator_version"]),
         rng_state=metadata.get("rng_state"),
         rollout_rng_state=metadata.get("rollout_rng_state"),
+        allocation_rng_state=metadata.get("allocation_rng_state"),
         random_generator=checkpoint_random_generator,
     )
     latest_tree_expansions = _optional_mapping_json_shard(

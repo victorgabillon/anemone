@@ -20,7 +20,11 @@ from .payloads import (
     DeltaCheckpointStatePayload,
     SearchRuntimeCheckpointPayload,
 )
-from .rng_state import restore_random_state, rollout_random_generator
+from .rng_state import (
+    allocation_random_generator,
+    restore_random_state,
+    rollout_random_generator,
+)
 
 type RestoreMemoryPhaseLogger = Callable[[str, Mapping[str, object]], None]
 
@@ -29,9 +33,24 @@ class CheckpointRestoreError(ValueError):
     """Raised when a checkpoint payload cannot be restored safely."""
 
     @classmethod
+    def allocation_rng_mismatch(cls) -> CheckpointRestoreError:
+        """Reject implicitly enabling or disabling selective allocation on restore."""
+        return cls(
+            "Selective allocation RNG/configuration mismatch; implicit migration is unsupported."
+        )
+
+    @classmethod
     def missing_rollout_rng(cls) -> CheckpointRestoreError:
         """Reject saved rollout state when the restored executor has no RNG."""
         return cls("Checkpoint has rollout RNG state but the live selector has no RNG.")
+
+    @classmethod
+    def missing_selective_rollout_rng_state(cls) -> CheckpointRestoreError:
+        """Reject selective recovery that would reset a stochastic continuation."""
+        return cls(
+            "Selective checkpoint is missing continuation RNG state for the live "
+            "stochastic selector."
+        )
 
     @classmethod
     def unsupported_format_version(cls, actual: int) -> CheckpointRestoreError:
@@ -229,6 +248,7 @@ def _restore_runtime_state(
         evaluator_version=payload.evaluator_version,
         rng_state=payload.rng_state,
         rollout_rng_state=payload.rollout_rng_state,
+        allocation_rng_state=payload.allocation_rng_state,
         random_generator=random_generator,
     )
 
@@ -240,8 +260,23 @@ def _restore_runtime_metadata(
     rng_state: object | None,
     random_generator: Random,
     rollout_rng_state: object | None = None,
+    allocation_rng_state: object | None = None,
 ) -> None:
     """Restore runtime-level counters, evaluator version, and RNG state."""
+    allocation_rng = allocation_random_generator(runtime)
+    if (allocation_rng_state is None) != (allocation_rng is None):
+        raise CheckpointRestoreError.allocation_rng_mismatch()
+    rollout_rng = rollout_random_generator(runtime)
+    if rollout_rng_state is not None and rollout_rng is None:
+        raise CheckpointRestoreError.missing_rollout_rng()
+    if (
+        allocation_rng is not None
+        and rollout_rng is not None
+        and rollout_rng_state is None
+    ):
+        raise CheckpointRestoreError.missing_selective_rollout_rng_state()
+    if allocation_rng is not None:
+        restore_random_state(allocation_rng, allocation_rng_state)
     runtime.evaluator_version = evaluator_version
     node_evaluator = runtime.tree_manager.node_evaluator
     if node_evaluator is not None:
@@ -250,9 +285,6 @@ def _restore_runtime_metadata(
     if rng_state is not None:
         restore_random_state(random_generator, rng_state)
 
-    # Legacy checkpoints leave the independent rollout RNG at its configured seed.
-    if rollout_rng_state is not None:
-        rollout_rng = rollout_random_generator(runtime)
-        if rollout_rng is None:
-            raise CheckpointRestoreError.missing_rollout_rng()
+    # Only legacy checkpoints may leave a stochastic selector at its configured seed.
+    if rollout_rng is not None and rollout_rng_state is not None:
         restore_random_state(rollout_rng, rollout_rng_state)

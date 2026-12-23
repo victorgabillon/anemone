@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from valanga import BranchKey
+
 
 class RolloutStopReason(StrEnum):
     """Reasons a deterministic materialized rollout path stopped."""
@@ -26,12 +28,27 @@ def _new_path_reports() -> list[RolloutPathReport]:
 
 
 @dataclass(frozen=True, slots=True)
+class RolloutEdgeReport:
+    """One actual continuation edge, without retaining its mutable tree nodes."""
+
+    parent_node_id: str | None
+    action: BranchKey
+    child_node_id: str | None
+    materialized: bool
+    created_node: bool
+
+
+@dataclass(frozen=True, slots=True)
 class RolloutPathReport:
     """Summary of one materialized rollout trajectory.
 
     ``total_edge_count`` counts materialized edges only:
     ``initial_edge_count + extra_edge_count``. Traversed already-opened edges are
-    reported separately in ``traversal_count``.
+    reported separately in ``traversal_count``. Selective paths additionally
+    identify the original parent/action and their batch-local allocation event.
+    ``continuation_executed`` means at least one post-initial edge was opened or
+    traversed; terminal initial children can complete with this flag false.
+    Endpoint status is captured before batch evaluation and backup.
     """
 
     start_node_id: str | None
@@ -52,11 +69,41 @@ class RolloutPathReport:
     end_was_existing_node: bool | None = None
     end_was_created_node: bool | None = None
     no_legal_actions_but_not_terminal: bool | None = None
+    parent_node_id: str | None = None
+    initial_action: BranchKey | None = None
+    allocation_index: int | None = None
+    continuation_executed: bool | None = None
+    continuation_edges: tuple[RolloutEdgeReport, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class RolloutAllocationReport:
+    """One parent allocation, indexed within its enclosing expansion report.
+
+    ``selected_actions`` is execution order. Consumers attach their own search,
+    step and policy identity when retaining reports beyond this batch.
+    ``initial_budget_exhausted`` records incomplete initial openings separately
+    from allocated path outcomes, including when no path was allocated.
+    """
+
+    parent_node_id: str | None
+    candidate_actions: tuple[BranchKey, ...]
+    selected_actions: tuple[BranchKey, ...]
+    requested_initial_count: int
+    initial_budget_exhausted: bool
 
 
 @dataclass(frozen=True, slots=True)
 class RolloutExpansionReport:
-    """Summary of one rollout expansion batch."""
+    """Summary of one rollout expansion batch.
+
+    In selective mode ``path_count`` counts allocated outcomes while
+    ``initial_edge_count`` counts all actual initial openings. Allocation indices
+    are local to this report; consumers provide persistent event/policy identity.
+    Selective ``stop_reason_counts`` counts only ``path_reports``, summing to
+    ``path_count``. Initial budget interruptions live in ``allocation_reports``.
+    Legacy counts retain the additional stop when an initial opening is blocked.
+    """
 
     path_count: int = 0
     initial_edge_count: int = 0
@@ -68,6 +115,7 @@ class RolloutExpansionReport:
     max_extra_depth_reached: int = 0
     stop_reason_counts: dict[str, int] = field(default_factory=_new_stop_reason_counts)
     path_reports: tuple[RolloutPathReport, ...] = ()
+    allocation_reports: tuple[RolloutAllocationReport, ...] = ()
 
 
 @dataclass(slots=True)
@@ -138,6 +186,8 @@ class RolloutExpansionReportBuilder:
 
 
 __all__ = [
+    "RolloutAllocationReport",
+    "RolloutEdgeReport",
     "RolloutExpansionReport",
     "RolloutExpansionReportBuilder",
     "RolloutPathReport",

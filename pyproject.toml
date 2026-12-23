@@ -203,6 +203,7 @@ exempt-modules = [
   "anemone.objectives",
   "anemone.progress_monitor.progress_monitor",
   "anemone.recommender_rule",
+  "anemone.rollouts",
   "anemone.search_factory",
   "collections.abc",
   "random",

@@ -90,6 +90,7 @@ if TYPE_CHECKING:
     from anemone.hooks.search_hooks import SearchHooks
     from anemone.node_evaluation.direct.protocols import MasterStateValueEvaluator
     from anemone.node_evaluation.tree.factory import NodeTreeEvaluationFactory
+    from anemone.rollouts import RolloutActionSelector, RolloutAllocator
 
     from ._protocols import IncrementalStateCheckpointCodec
 
@@ -115,6 +116,8 @@ def load_search_from_checkpoint_payload[
     hooks: SearchHooks | None = None,
     restore_memory_phase_logger: RestoreMemoryPhaseLogger | None = None,
     state_cache_capacity: int = DEFAULT_STATE_CACHE_CAPACITY,
+    rollout_action_selector: RolloutActionSelector[AlgorithmNode[StateT]] | None = None,
+    rollout_allocator: RolloutAllocator[AlgorithmNode[StateT]] | None = None,
 ) -> TreeExploration[AlgorithmNode[StateT]]:
     """Restore a live search runtime from one in-memory checkpoint payload.
 
@@ -160,6 +163,8 @@ def load_search_from_checkpoint_payload[
                 node_tree_evaluation_factory or NodeTreeMinmaxEvaluationFactory()
             ),
             hooks=hooks,
+            rollout_action_selector=rollout_action_selector,
+            rollout_allocator=rollout_allocator,
         )
     with _log_restore_phase("create_state_resolver", **common_metadata):
         state_resolver = _create_state_resolver(
