@@ -13,19 +13,29 @@ Import the public operations and immutable types from `anemone.prepared_evaluato
 
 ```python
 source = freeze_evaluator_source(
-    checkpoint, codec_type=InlineMorpionCodec, identity=source_identity,
-    recipe=recipe, limits=limits,
+    checkpoint,
+    codec_type=InlineMorpionCodec,
+    identity=source_identity,
+    recipe=recipe,
+    limits=limits,
 )
 prepared = prepare_evaluator_context(
-    source, evaluator=candidate, evaluation_identity=candidate_identity,
-    limits=limits, validate_direct_certificate=readonly_certificate_validator,
+    source,
+    evaluator=candidate,
+    evaluation_identity=candidate_identity,
+    limits=limits,
+    validate_direct_certificate=readonly_certificate_validator,
 )
 # Hold exclusive quiescent ownership throughout staging and installation.
 # activation_search was cold-restored through the existing native loader from
 # the exact same committed checkpoint, under the incumbent evaluator.
 plan = stage_evaluator_context(
-    activation_search, current_source=source, prepared=prepared,
-    evaluator=candidate, evaluation_identity=candidate_identity, limits=limits,
+    activation_search,
+    current_source=source,
+    prepared=prepared,
+    evaluator=candidate,
+    evaluation_identity=candidate_identity,
+    limits=limits,
 )
 report = plan.install()
 ```
