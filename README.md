@@ -19,8 +19,13 @@ The main architectural split is:
 
 Anemone requires Python **3.14 or higher**. CPU release validation uses
 standard CPython **3.14.10** (GIL enabled, `PYTHON_JIT=0`). Runtime dependencies
-use the published `valanga==0.3.0`; test extras use `atomheart==0.3.0` and
-`parsley-coco==0.2.0`. The neural extra requires Coral 0.2.x.
+use the published `valanga==0.3.0`; the current development test extras use
+`atomheart==0.3.2` and `parsley-coco==0.3.0`. The neural extra requires Coral 0.2.x.
+
+For a nested CLI override, Parsley 0.3 uses the nested schema and skips the
+parent default factory. Supply the required selector type separately. The
+[Linoo CLI test](tests/test_linoo_argument_contract.py) shows how to pass
+just the typed discriminator while leaving the policy to the command line.
 
 Run `tox --workdir /path/to/private/anemone-tox` for complete validation.
 `requirements/validation-py314.txt` selects verified public foundation wheels
