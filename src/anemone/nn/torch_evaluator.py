@@ -1,7 +1,7 @@
 """Torch-based value evaluator for efficient batch evaluations."""
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from valanga import State
 from valanga.evaluations import Certainty, EvalItem, Value
@@ -17,10 +17,6 @@ if TYPE_CHECKING:
 
     from torch import Tensor
     from torch.nn import Module
-
-
-class _ModuleCompiler(Protocol):
-    def script(self, obj: Module, /) -> Module: ...
 
 
 class _OutputValueConverter(Protocol):
@@ -59,7 +55,6 @@ class TorchMasterNNStateEvaluator(MasterStateValueEvaluator):
     over: OverEventDetector
     state_evaluator: _TorchStateEvaluator
     device: str = "cpu"
-    script: bool = True
     _torch: ModuleType = field(init=False, repr=False)
     _model: Module = field(init=False, repr=False)
 
@@ -73,9 +68,7 @@ class TorchMasterNNStateEvaluator(MasterStateValueEvaluator):
 
         self._torch = torch
 
-        model = self.state_evaluator.net
-        compiler = cast("_ModuleCompiler", torch.jit)
-        self._model = compiler.script(model) if self.script else model
+        self._model = self.state_evaluator.net
         self._model.eval()
 
     def value_white(self, state: State) -> float:
@@ -114,6 +107,7 @@ class TorchMasterNNStateEvaluator(MasterStateValueEvaluator):
 
         x_batch = torch.stack(xs, dim=0)
 
+        self._model.eval()
         with torch.no_grad():
             out = self._model(x_batch)
 

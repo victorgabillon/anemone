@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "algorhino-anemone"
-version = "0.7.0"
+version = "0.8.0"
 description = "anemone searches trees"
 keywords = ["tree", "search"]
 classifiers = [
@@ -69,8 +69,8 @@ dev = [
 ]
 
 nn = [
-  "algorhino-coral>=0.2.0,<0.3.0",
-  "torch>=2.14.1",
+  "algorhino-coral>=0.3.0,<0.4.0",
+  "torch>=2.16.0",
 ]
 
 
@@ -279,7 +279,7 @@ ci-bootstrap = ["pip==26.3.1"]
 # Published validation artifacts are selected by URL and SHA-256 in requirements.
 [tool.tox]
 min_version = "4.71.1"
-env_list = ["py314", "lint", "typecheck", "build"]
+env_list = ["py314", "nn", "lint", "typecheck", "build"]
 
 [tool.tox.env_run_base]
 base_python = ["python3.14"]
@@ -293,6 +293,19 @@ extras = ["test", "debug"]
 deps = ["-r{toxinidir}/requirements/validation-py314.txt"]
 commands = [["python", "scripts/ci_test_metrics.py", "--durations=30", "--cov-branch", "--cov-report=term", "--cov-report=json:{envtmpdir}/coverage.json", "--junitxml={envtmpdir}/pytest.xml", "-o", "cache_dir={envtmpdir}/pytest-cache", "--basetemp={envtmpdir}/pytest", "{posargs}"]]
 set_env = { CI_REPORT_DIR = "{envtmpdir}", COVERAGE_FILE = "{envtmpdir}/.coverage", PYTHON_JIT = "0", OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1" }
+
+[tool.tox.env.nn]
+package = "external"
+description = "Installed optional neural extra on hash-pinned CPU Torch"
+extras = ["nn", "test"]
+deps = [
+  "-r{toxinidir}/requirements/validation-py314.txt",
+  "-r{toxinidir}/requirements/validation-nn-py314.txt",
+]
+commands = [
+  ["python", "-c", "import torch; from coral.neural_networks.nn_state_evaluator import NNBWStateEvaluator; assert torch.__version__ == '2.16.0+cpu'"],
+  ["python", "-m", "pytest", "--no-cov", "-o", "addopts=", "--import-mode=importlib", "--junitxml={envtmpdir}/nn.xml", "tests/test_torch_evaluator.py"],
+]
 
 [tool.tox.env.lint]
 description = "Ruff, formatting and strict pylint"

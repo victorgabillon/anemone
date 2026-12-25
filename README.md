@@ -20,7 +20,9 @@ The main architectural split is:
 Anemone requires Python **3.14 or higher**. CPU release validation uses
 standard CPython **3.14.10** (GIL enabled, `PYTHON_JIT=0`). Runtime dependencies
 use the published `valanga==0.3.0`; the current development test extras use
-`atomheart==0.3.2` and `parsley-coco==0.3.0`. The neural extra requires Coral 0.2.x.
+`atomheart==0.3.2` and `parsley-coco==0.3.0`. The 0.8.0 development candidate
+requires Coral 0.3.x and Torch >= 2.16.0 for the optional neural extra; these
+candidates are not published yet.
 
 For a nested CLI override, Parsley 0.3 uses the nested schema and skips the
 parent default factory. Supply the required selector type separately. The
@@ -138,3 +140,15 @@ print(result.branch_recommendation.recommended_name)
 - [Node selector README](src/anemone/node_selector/README.md)
 - [Nodes README](src/anemone/nodes/README.md)
 - [Search factory README](src/anemone/search_factory/README.md)
+
+## Optional neural validation
+
+`TorchMasterNNStateEvaluator` uses the supplied eager module directly. Its
+`script` option is removed. Batch conversion, value interpretation and the
+original parameters remain shared with the consumer; no compiler is introduced.
+`tox -e nn` explicitly exercises the installed `nn` extra using the hash-pinned
+CPU Torch artifact. This environment is also included in default CI, so the
+optional path cannot be inferred healthy from the core-only suite.
+Coral 0.3.0 must be qualified and published before Anemone's candidate can run
+that public-dependency CI gate. Historical environments and search recovery
+producer checks are unchanged.
