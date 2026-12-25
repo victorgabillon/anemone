@@ -11,14 +11,14 @@ from valanga import Color
 
 from anemone import create_search_with_tree_eval_factory
 from anemone.checkpoints import (
+    CheckpointRestoreError,
+    ShardedCheckpointManifestError,
     build_search_checkpoint_payload,
     checkpoint_payload_to_jsonable,
-    CheckpointRestoreError,
     load_checkpoint_json_payload,
     load_search_from_checkpoint_payload,
     load_search_from_sharded_checkpoint,
     load_sharded_search_checkpoint,
-    ShardedCheckpointManifestError,
     write_checkpoint_json_payload,
     write_sharded_search_checkpoint,
 )
@@ -128,6 +128,7 @@ def _restore(
 def test_twenty_initial_children_two_continuations_all_evaluated_and_backed_up(
     monkeypatch: Any,
 ) -> None:
+    """Verify twenty initial children two continuations all evaluated and backed up."""
     phases: list[str] = []
     contexts: list[Any] = []
 
@@ -217,6 +218,7 @@ def test_twenty_initial_children_two_continuations_all_evaluated_and_backed_up(
 def test_checkpoint_continuation_and_eviction(
     tmp_path: Any, path: str, allocation: str
 ) -> None:
+    """Verify checkpoint continuation and eviction."""
     args = _args()
     allocator = ZipfRolloutAllocator(
         lambda context: {
@@ -252,6 +254,7 @@ def test_checkpoint_continuation_and_eviction(
 def test_allocation_rng_configuration_mismatch_is_refused(
     tmp_path: Any, path: str, remove_state: bool
 ) -> None:
+    """Verify allocation rng configuration mismatch is refused."""
     args = _args()
     payload = _payload(_runtime(args))
     if remove_state:
@@ -271,6 +274,7 @@ def test_allocation_rng_configuration_mismatch_is_refused(
 def test_missing_selective_continuation_rng_is_rejected(
     tmp_path: Any, monkeypatch: Any, path: str, injected: bool, omit_key: bool
 ) -> None:
+    """Verify missing selective continuation rng is rejected."""
     import anemone.checkpoints.sharded_encode as sharded_encode
 
     args = _args()
@@ -328,6 +332,7 @@ def test_missing_selective_continuation_rng_is_rejected(
 def test_selective_deterministic_continuation_needs_no_rng(
     tmp_path: Any, path: str, injected: bool
 ) -> None:
+    """Verify selective deterministic continuation needs no rng."""
     args = _args()
     overrides = {}
     if injected:
@@ -359,6 +364,7 @@ def test_selective_deterministic_continuation_needs_no_rng(
 
 
 def test_injected_allocator_requires_opt_in() -> None:
+    """Verify injected allocator requires opt in."""
     args = _args()
     args.opening_expansion = replace(
         args.opening_expansion,
@@ -369,6 +375,7 @@ def test_injected_allocator_requires_opt_in() -> None:
 
 
 def test_debug_wrapper_preserves_report_and_allocation_rng() -> None:
+    """Verify debug wrapper preserves report and allocation rng."""
     from anemone.debug.observable.observable_tree_manager import (
         ObservableAlgorithmNodeTreeManager,
     )
@@ -386,6 +393,7 @@ def test_debug_wrapper_preserves_report_and_allocation_rng() -> None:
 
 
 def test_restore_injected_continuation_selector_uses_saved_rng() -> None:
+    """Verify restore injected continuation selector uses saved rng."""
     args = _args()
     live_selector = RandomOpenableActionSelector(Random(71))
     live = _runtime(args, rollout_action_selector=live_selector)

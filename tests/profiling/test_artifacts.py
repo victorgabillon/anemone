@@ -1,7 +1,7 @@
 """Tests for profiling artifact serialization helpers."""
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from anemone.profiling.artifacts import (
     RunArtifacts,
@@ -12,6 +12,9 @@ from anemone.profiling.artifacts import (
     run_result_to_dict,
 )
 from anemone.profiling.storage import load_run_result, save_run_result
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_run_result_round_trip_preserves_fields(tmp_path: Path) -> None:

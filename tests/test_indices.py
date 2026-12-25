@@ -1,4 +1,4 @@
-"""This module contains functions for testing the indices used in the branch selector tree.
+"""Test the indices used in the branch selector tree.
 
 The main functions in this module are:
 - `make_tree_from_file`: Creates a branch and value tree from a YAML file.
@@ -7,6 +7,7 @@ The main functions in this module are:
 - `test_indices`: Runs the index tests for multiple index computation types and tree files.
 """
 
+from collections.abc import Callable
 from enum import Enum
 from math import inf, isclose
 from random import Random
@@ -51,10 +52,6 @@ from anemone.tree_manager.tree_expander import (
     TreeExpansions,
 )
 from anemone.trees.factory import ValueTreeFactory
-from anemone.trees.tree import (
-    Tree,
-)
-from anemone.utils.small_tools import MyPath
 from tests.fake_yaml_game import (
     FakeYamlDynamics,
     FakeYamlState,
@@ -63,26 +60,47 @@ from tests.fake_yaml_game import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from anemone.dynamics.search_dynamics import SearchDynamics
     from anemone.nodes.itree_node import ITreeNode
+    from anemone.trees.tree import (
+        Tree,
+    )
+    from anemone.utils.small_tools import MyPath
 
 
 class StopWhenTreeHasAllYamlNodes(ProgressMonitor[AlgorithmNode[FakeYamlState]]):
+    """Provide StopWhenTreeHasAllYamlNodes test behavior."""
+
     def __init__(self, expected_node_count: int) -> None:
+        """Initialize the test fixture."""
         self.expected_node_count = expected_node_count
 
-    def should_we_continue(self, tree) -> bool:
+    def should_we_continue(self, tree: Tree[AlgorithmNode[FakeYamlState]]) -> bool:
+        """Return whether fewer than the expected YAML nodes exist."""
         n = sum(len(tree.descendants[d]) for d in tree.descendants)
         return n < self.expected_node_count
 
-    def respectful_opening_instructions(self, opening_instructions, tree):
+    def respectful_opening_instructions(
+        self,
+        opening_instructions: OpeningInstructions[AlgorithmNode[FakeYamlState]],
+        tree: Tree[AlgorithmNode[FakeYamlState]],
+    ) -> OpeningInstructions[AlgorithmNode[FakeYamlState]]:
+        """Preserve the supplied opening instructions unchanged."""
         return opening_instructions
 
-    def get_string_of_progress(self, tree) -> str:
+    def get_string_of_progress(self, tree: Tree[AlgorithmNode[FakeYamlState]]) -> str:
+        """Format the current and expected YAML node counts."""
         n = sum(len(tree.descendants[d]) for d in tree.descendants)
         return f"{n}/{self.expected_node_count} nodes"
 
-    def notify_percent_progress(self, tree, notify_percent_function) -> None:
+    def notify_percent_progress(
+        self,
+        tree: Tree[AlgorithmNode[FakeYamlState]],
+        notify_percent_function: Callable[[int], None],
+    ) -> None:
+        """Leave progress notifications unused in this fixture."""
         return
 
 
@@ -111,8 +129,13 @@ def _instructions_open_all_children(
 
 
 class OpenAllInBfsOrder(NodeSelector[AlgorithmNode[FakeYamlState]]):
-    def choose_node_and_branch_to_open(self, tree, latest_tree_expansions):
+    """Provide OpenAllInBfsOrder test behavior."""
+
+    def choose_node_and_branch_to_open(
+        self, tree: Tree[AlgorithmNode[FakeYamlState]], latest_tree_expansions: Any
+    ) -> OpeningInstructions[AlgorithmNode[FakeYamlState]]:
         # BFS by depth
+        """Select the first unopened branch in breadth-first order."""
         for depth in tree.descendants:
             for node in tree.descendants[depth].values():
                 # all branches for this node (0..n-1)
@@ -139,7 +162,9 @@ class TestResult(Enum):
 def build_tree_from_yaml_clean(
     file_path: str, index_computation: IndexComputationType
 ) -> Tree[AlgorithmNode[FakeYamlState]]:
-    yaml_nodes = yaml.safe_load(open(file_path))["nodes"]
+    """Build a search tree from the YAML graph and requested index strategy."""
+    with open(file_path) as stream:
+        yaml_nodes = yaml.safe_load(stream)["nodes"]
     children_by_id, value_by_id = build_yaml_maps(yaml_nodes)
     expected_nodes = len(value_by_id)
 
@@ -211,7 +236,7 @@ def build_tree_from_yaml_clean(
 
 
 def _build_inline_yaml_tree(
-    tmp_path,
+    tmp_path: Path,
     *,
     nodes: list[dict[str, object]],
     index_computation: IndexComputationType,
@@ -241,8 +266,7 @@ def check_from_file(file_path: MyPath, tree: Tree[AlgorithmNode]) -> None:
 
     tree_depth: int
     for tree_depth in tree_nodes:
-        # TODO how are we sure that the hm comes in order?
-        # print('hmv', tree_depth)
+        # TODO: Check that the depth iterator yields ascending depths.
         parent_node: ITreeNode
         for parent_node in tree_nodes[tree_depth].values():
             assert isinstance(parent_node, AlgorithmNode)
@@ -267,6 +291,7 @@ def check_from_file(file_path: MyPath, tree: Tree[AlgorithmNode]) -> None:
 def check_index(
     index_computation: IndexComputationType, tree_file: MyPath
 ) -> TestResult:
+    """Compare computed exploration indices with the retained YAML expectations."""
     tree_path = f"tests/data/trees/{tree_file}/{tree_file}.yaml"
 
     tree = build_tree_from_yaml_clean(tree_path, index_computation)
@@ -328,10 +353,11 @@ def test_indices() -> None:
 
 
 def test_interval_index_tracks_top_two_transitions_without_unrelated_non_top_two_noise(
-    tmp_path,
+    tmp_path: Path,
 ) -> None:
-    """Characterize the interval/local-min-change index under the exact top-2
-    transitions that a future cached-best/cached-second-best refactor could break.
+    """Characterize interval/local-min-change behavior across top-two transitions.
+
+    A future cached-best/cached-second-best refactor could break these cases.
 
     The tree is a root with three leaf children. For the interval strategy on a
     WHITE parent:

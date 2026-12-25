@@ -11,7 +11,6 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 from typing import TYPE_CHECKING, Any
 
-import pytest
 from graphviz.backend.execute import ExecutableNotFound
 
 import anemone.debug.export as debug_export
@@ -23,6 +22,8 @@ from anemone.debug.toy_scenarios import (
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 
 def test_list_registered_scenarios_exposes_expected_names() -> None:

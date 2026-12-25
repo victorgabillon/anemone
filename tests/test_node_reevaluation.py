@@ -48,7 +48,7 @@ class _RecordingYamlEvaluator(MasterStateValueEvaluatorFromYaml):
         self, items: Sequence[EvalItem[ItemStateT]]
     ) -> list[Value]:
         self.batch_history.append(
-            [int(getattr(getattr(item, "state", item), "tag")) for item in items]
+            [int(getattr(item, "state", item).tag) for item in items]
         )
         return super().evaluate_batch_items(items)
 
@@ -58,9 +58,12 @@ class _InvalidationSpySelector:
     invalidations: int = 0
     latest_selection_report: object | None = None
 
-    def choose_node_and_branch_to_open(self, tree, latest_tree_expansions):
+    def choose_node_and_branch_to_open(
+        self, tree: Any, latest_tree_expansions: Any
+    ) -> Any:
         del tree, latest_tree_expansions
-        raise AssertionError("not needed in this test")
+        error_message = "not needed in this test"
+        raise AssertionError(error_message)
 
     def invalidate(self) -> None:
         self.invalidations += 1
@@ -100,7 +103,7 @@ def _build_runtime(
     value_by_id: dict[int, float],
     index_computation: IndexComputationType | None = None,
     evaluator: MasterStateValueEvaluatorFromYaml | None = None,
-):
+) -> Any:
     starting_state = _ConcreteFakeYamlState(
         node_id=0,
         children_by_id=_CHILDREN_BY_ID,
@@ -127,6 +130,7 @@ def _adjusted_score(raw_score: float, *, depth: int) -> float:
 
 
 def test_reevaluate_existing_root_updates_direct_value_and_version() -> None:
+    """Verify reevaluate existing root updates direct value and version."""
     values_a = {
         0: 0.9,
         1: 0.2,
@@ -162,6 +166,7 @@ def test_reevaluate_existing_root_updates_direct_value_and_version() -> None:
 
 
 def test_reevaluate_existing_nodes_updates_root_value_and_best_branch() -> None:
+    """Verify reevaluate existing nodes updates root value and best branch."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -212,6 +217,7 @@ def test_reevaluate_existing_nodes_updates_root_value_and_best_branch() -> None:
 
 
 def test_reevaluate_nodes_invalidates_selector_when_nodes_are_reevaluated() -> None:
+    """Verify reevaluate nodes invalidates selector when nodes are reevaluated."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -242,6 +248,7 @@ def test_reevaluate_nodes_invalidates_selector_when_nodes_are_reevaluated() -> N
 
 
 def test_reevaluate_nodes_refreshes_exploration_indices() -> None:
+    """Verify reevaluate nodes refreshes exploration indices."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -275,6 +282,7 @@ def test_reevaluate_nodes_refreshes_exploration_indices() -> None:
 
 
 def test_reevaluate_nodes_deduplicates_requests_before_batch_evaluation() -> None:
+    """Verify reevaluate nodes deduplicates requests before batch evaluation."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -306,6 +314,7 @@ def test_reevaluate_nodes_deduplicates_requests_before_batch_evaluation() -> Non
 
 
 def test_reevaluate_nodes_skips_terminal_states() -> None:
+    """Verify reevaluate nodes skips terminal states."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -345,6 +354,7 @@ def test_reevaluate_nodes_skips_terminal_states() -> None:
 
 
 def test_reevaluate_terminal_skipped_nodes_does_not_invalidate_selector() -> None:
+    """Verify reevaluate terminal skipped nodes does not invalidate selector."""
     values_a = {
         0: 0.0,
         1: 0.8,
@@ -377,6 +387,7 @@ def test_reevaluate_terminal_skipped_nodes_does_not_invalidate_selector() -> Non
 
 
 def test_reevaluate_nodes_empty_request_is_a_no_op() -> None:
+    """Verify reevaluate nodes empty request is a no op."""
     values_a = {
         0: 0.0,
         1: 0.8,

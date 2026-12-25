@@ -32,6 +32,7 @@ class _FakeOverEvent:
 
 
 def test_exact_value_helper_distinguishes_estimate_forced_terminal() -> None:
+    """Verify exact value helper distinguishes estimate forced terminal."""
     estimate = Value(score=0.1, certainty=Certainty.ESTIMATE)
     forced = Value(score=0.2, certainty=Certainty.FORCED)
     terminal = Value(
@@ -48,6 +49,7 @@ def test_exact_value_helper_distinguishes_estimate_forced_terminal() -> None:
 
 
 def test_terminal_value_helper_only_accepts_true_terminal() -> None:
+    """Verify terminal value helper only accepts true terminal."""
     terminal = Value(
         score=0.0,
         certainty=Certainty.TERMINAL,
@@ -70,6 +72,7 @@ def test_terminal_value_helper_only_accepts_true_terminal() -> None:
 
 
 def test_over_event_helper_tracks_metadata_without_implying_terminality() -> None:
+    """Verify over event helper tracks metadata without implying terminality."""
     forced_without_over = Value(score=0.0, certainty=Certainty.FORCED)
     forced_with_over = Value(
         score=0.0,
@@ -88,6 +91,7 @@ def test_over_event_helper_tracks_metadata_without_implying_terminality() -> Non
 
 
 def test_value_semantics_validation_rejects_invalid_over_event_combinations() -> None:
+    """Verify value semantics validation rejects invalid over event combinations."""
     try:
         validate_value_semantics(
             Value(

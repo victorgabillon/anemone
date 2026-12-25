@@ -6,7 +6,9 @@ from random import Random
 from typing import Any, Never
 
 import pytest
+import valanga
 
+from anemone.dynamics import SearchDynamics
 from anemone.hooks import PriorityCheckFactory, SearchHooks
 from anemone.node_selector.node_selector_types import NodeSelectorType
 from anemone.node_selector.opening_instructions import OpeningInstructor, OpeningType
@@ -21,24 +23,27 @@ class DummyPriorityCheck:
     """Minimal priority-check object for identity assertions in tests."""
 
 
-import valanga
-
-from anemone.dynamics import SearchDynamics
-
-
 class DummyDynamics(SearchDynamics[Any, Any]):
+    """Provide DummyDynamics test behavior."""
+
     __anemone_search_dynamics__ = True
 
     def legal_actions(self, state: Any) -> Never:
-        raise RuntimeError("Not used in this test")
+        """Return the legal actions of the test state."""
+        error_message = "Not used in this test"
+        raise RuntimeError(error_message)
 
     def step(self, state: Any, action: valanga.BranchKey, *, depth: int) -> Never:
-        raise RuntimeError("Not used in this test")
+        """Apply the fixture action and return its transition."""
+        error_message = "Not used in this test"
+        raise RuntimeError(error_message)
 
     def action_name(self, state: Any, action: valanga.BranchKey) -> str:
+        """Return the fixture action name."""
         return str(action)
 
-    def action_from_name(self, state: Any, name: str):
+    def action_from_name(self, state: Any, name: str) -> str:
+        """Return the action encoded by its fixture name."""
         return name
 
 

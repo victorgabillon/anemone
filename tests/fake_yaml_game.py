@@ -1,3 +1,5 @@
+"""Provide YAML-backed game fixtures for search and checkpoint tests."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
 def build_yaml_maps(
     yaml_nodes: list[dict[str, Any]],
 ) -> tuple[dict[int, list[int]], dict[int, float]]:
+    """Build ordered child lists and evaluator values from YAML nodes."""
     children_by_id: dict[int, list[int]] = {}
     value_by_id: dict[int, float] = {}
 
@@ -45,25 +48,30 @@ def build_yaml_maps(
 
 
 class FakeBranchKeyGenerator:
-    """Generates ordinal branch keys 0..n-1.
+    """Generate ordinal branch keys 0..n-1.
+
     This matches your OpeningInstruction(branch=0) usage.
     """
 
     sort_branch_keys: bool = False
 
     def __init__(self, keys: Sequence[int]) -> None:
+        """Initialize the test fixture."""
         self._keys = list(keys)
         self._i = 0
 
     @property
     def all_generated_keys(self) -> Sequence[int] | None:
+        """Return the branch keys supplied to this fixture."""
         return self._keys
 
     def __iter__(self) -> Iterator[int]:
+        """Reset and return the test iterator."""
         self._i = 0
         return self
 
     def __next__(self) -> int:
+        """Return the next test branch key."""
         if self._i >= len(self._keys):
             raise StopIteration
         k = self._keys[self._i]
@@ -71,12 +79,15 @@ class FakeBranchKeyGenerator:
         return k
 
     def more_than_one(self) -> bool:
+        """Return whether the fixture contains multiple branch keys."""
         return len(self._keys) > 1
 
     def get_all(self) -> Sequence[int]:
+        """Return a copy of the complete fixture branch-key sequence."""
         return list(self._keys)
 
     def copy_with_reset(self) -> Self:
+        """Copy the branch keys with iteration reset to the first key."""
         return FakeBranchKeyGenerator(self._keys)
 
 
@@ -94,24 +105,31 @@ class FakeYamlState(State):
     @property
     def tag(self) -> StateTag:
         # TreeManager uses state.tag for dedup at depth
+        """Return the fixture tag."""
         return int(self.node_id)
 
     @property
     def branch_keys(self) -> FakeBranchKeyGenerator:
+        """Return the fixture branch keys."""
         children = self.children_by_id.get(self.node_id, [])
         return FakeBranchKeyGenerator(range(len(children)))
 
     def branch_name_from_key(self, key: BranchKey) -> str:
+        """Render a child edge, falling back to the supplied branch key."""
         try:
             child_id = self._child_id_from_branch(key)
-            return f"{self.node_id}->{child_id}"
+            display_name = f"{self.node_id}->{child_id}"
         except Exception:
             return f"{self.node_id}->{key}"
+        else:
+            return display_name
 
     def is_game_over(self) -> bool:
+        """Return whether the YAML node has no children."""
         return len(self.children_by_id.get(self.node_id, [])) == 0
 
     def copy(self, stack: bool, deep_copy_legal_moves: bool = True) -> Self:
+        """Copy the fixture state while sharing its graph mapping."""
         return FakeYamlState(
             node_id=self.node_id,
             children_by_id=self.children_by_id,
@@ -120,6 +138,7 @@ class FakeYamlState(State):
 
     def step(self, branch_key: BranchKey) -> StateModifications | None:
         """Mutate in place to satisfy ValangaStateTransition.
+
         Branch key is ordinal 0..n-1 -> picks the corresponding child in YAML order.
         """
         child_id = self._child_id_from_branch(branch_key)
@@ -130,20 +149,21 @@ class FakeYamlState(State):
     def _child_id_from_branch(self, branch_key: BranchKey) -> int:
         children = self.children_by_id.get(self.node_id, [])
         if not children:
-            raise ValueError(
+            error_message = (
                 f"Node {self.node_id} has no children; cannot step({branch_key})."
             )
+            raise ValueError(error_message)
 
         if not isinstance(branch_key, int):
-            raise TypeError(
-                f"branch_key must be int ordinal, got {type(branch_key)}: {branch_key!r}"
-            )
+            error_message = f"branch_key must be int ordinal, got {type(branch_key)}: {branch_key!r}"
+            raise TypeError(error_message)
 
         if branch_key < 0 or branch_key >= len(children):
-            raise ValueError(
+            error_message = (
                 f"Invalid branch {branch_key} for node {self.node_id}. "
                 f"Expected 0..{len(children) - 1} (children ids={children})."
             )
+            raise ValueError(error_message)
 
         return children[branch_key]
 
@@ -154,6 +174,7 @@ class NeverOverDetector(OverEventDetector):
     def check_obvious_over_events(
         self, state: State
     ) -> tuple[OverEvent | None, float | None]:
+        """Report no obvious terminal outcome in the YAML fixture."""
         return None, None
 
 
@@ -165,6 +186,7 @@ class MasterStateValueEvaluatorFromYaml(MasterStateValueEvaluator):
     def evaluate_batch_items[ItemStateT: State](
         self, items: Sequence[EvalItem[ItemStateT]]
     ) -> list[Value]:
+        """Evaluate the test state with the configured fixture values."""
         scores = self.value_white_batch_items(items)
         return [
             Value(score=float(score), certainty=Certainty.ESTIMATE, over_event=None)
@@ -172,6 +194,7 @@ class MasterStateValueEvaluatorFromYaml(MasterStateValueEvaluator):
         ]
 
     def evaluate(self, state: State) -> Value:
+        """Evaluate the test state with the configured fixture values."""
         return Value(
             score=self.value_white(state),
             certainty=Certainty.ESTIMATE,
@@ -179,18 +202,22 @@ class MasterStateValueEvaluatorFromYaml(MasterStateValueEvaluator):
         )
 
     def __init__(self, value_by_id: dict[int, float]) -> None:
+        """Initialize the test fixture."""
         self._value_by_id = value_by_id
         self.over = NeverOverDetector()
 
     def value_white(self, state: State) -> float:
+        """Return the configured YAML evaluator score for this node."""
         node_id = int(state.tag)
         try:
             return float(self._value_by_id[node_id])
         except KeyError as e:
-            raise KeyError(f"No YAML value for node id={node_id}") from e
+            error_message = f"No YAML value for node id={node_id}"
+            raise KeyError(error_message) from e
 
     def value_white_batch_items(self, items: Sequence[Any]) -> list[float]:
         # NodeDirectEvaluator in your code passes nodes, despite the EvalItem type hint.
+        """Return configured scores for the batch of fixture states."""
         out: list[float] = []
         for it in items:
             st = getattr(it, "state", it)
@@ -210,12 +237,14 @@ class FakeYamlDynamics(SearchDynamics[FakeYamlState, Any]):
         self, state: FakeYamlState
     ) -> valanga.BranchKeyGeneratorP[BranchKey]:
         # FakeYamlState.branch_keys already returns a BranchKey generator over ordinals.
+        """Return the legal actions of the test state."""
         return state.branch_keys
 
     def step(
         self, state: FakeYamlState, action: BranchKey, *, depth: int
     ) -> valanga.Transition[FakeYamlState]:
         # depth is intentionally ignored for this fake game
+        """Apply the fixture action and return its transition."""
         del depth
 
         # Compute next state without mutating input state
@@ -239,6 +268,7 @@ class FakeYamlDynamics(SearchDynamics[FakeYamlState, Any]):
 
     def action_name(self, state: FakeYamlState, action: BranchKey) -> str:
         # Reuse your existing naming logic (node_id->child_id)
+        """Return the fixture action name."""
         return state.branch_name_from_key(action)
 
     def action_from_name(self, state: FakeYamlState, name: str) -> BranchKey:
@@ -259,9 +289,8 @@ class FakeYamlDynamics(SearchDynamics[FakeYamlState, Any]):
             # If left is present and doesn't match current node, be strict:
             # This prevents confusing cross-state parsing.
             if left and int(left) != int(state.node_id):
-                raise ValueError(
-                    f"Move name {name!r} does not apply to state node_id={state.node_id}"
-                )
+                error_message = f"Move name {name!r} does not apply to state node_id={state.node_id}"
+                raise ValueError(error_message)
 
             child_id = int(right)
         else:
@@ -271,9 +300,10 @@ class FakeYamlDynamics(SearchDynamics[FakeYamlState, Any]):
         try:
             ordinal = children.index(child_id)
         except ValueError as e:
-            raise ValueError(
+            error_message = (
                 f"State node_id={state.node_id} has no child_id={child_id} "
                 f"(children={children}); cannot parse action_from_name({name!r})."
-            ) from e
+            )
+            raise ValueError(error_message) from e
 
         return ordinal

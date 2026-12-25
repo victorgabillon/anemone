@@ -5,7 +5,7 @@
 from dataclasses import dataclass, field
 from random import Random
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from valanga.evaluations import Certainty, Value
 
@@ -16,9 +16,11 @@ from anemone.node_selector.opening_instructions import (
 )
 from anemone.objectives import SingleAgentMaxObjective
 from anemone.tree_exploration import TreeExploration
-from anemone.tree_manager import OpeningExpansionBudget
 from anemone.tree_manager.tree_expander import TreeExpansion, TreeExpansions
 from tests.structural_node_helpers import make_structural_tree_node
+
+if TYPE_CHECKING:
+    from anemone.tree_manager import OpeningExpansionBudget
 
 
 def _fake_root() -> Any:

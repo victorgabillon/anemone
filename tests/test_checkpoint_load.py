@@ -201,7 +201,8 @@ class _SelectiveDeltaCheckpointCodec(_FakeIncrementalStateCheckpointCodec):
     ) -> object:
         """Reject configured parent-child pairs and delegate all others."""
         if (parent_state.node_id, child_state.node_id) in self.invalid_pairs:
-            raise ValueError("delta rejected for this state parent")
+            error_message = "delta rejected for this state parent"
+            raise ValueError(error_message)
         return super().dump_delta_from_parent(
             parent_state=parent_state,
             child_state=child_state,
@@ -364,17 +365,15 @@ class _TupleBranchState(State):
     def _child_id_from_branch(self, branch_key: BranchKey) -> int:
         """Resolve a tuple branch label to its configured child node id."""
         if not isinstance(branch_key, tuple):
-            raise TypeError(
-                f"branch_key must be a tuple label, got {type(branch_key)}: {branch_key!r}"
-            )
+            error_message = f"branch_key must be a tuple label, got {type(branch_key)}: {branch_key!r}"
+            raise TypeError(error_message)
 
         for candidate_branch, child_id in self.children_by_id.get(self.node_id, []):
             if candidate_branch == branch_key:
                 return child_id
 
-        raise ValueError(
-            f"Invalid tuple branch {branch_key!r} for node {self.node_id}."
-        )
+        error_message = f"Invalid tuple branch {branch_key!r} for node {self.node_id}."
+        raise ValueError(error_message)
 
 
 class _TupleBranchDynamics:
@@ -416,7 +415,8 @@ class _TupleBranchDynamics:
         for branch, _child_id in _TUPLE_BRANCH_CHILDREN_BY_ID[0]:
             if repr(branch) == name or f"0->{branch!r}" == name:
                 return branch
-        raise ValueError(f"Unknown tuple branch name {name!r}.")
+        error_message = f"Unknown tuple branch name {name!r}."
+        raise ValueError(error_message)
 
 
 class _TupleBranchStateCheckpointCodec:

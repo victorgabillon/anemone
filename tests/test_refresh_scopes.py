@@ -119,7 +119,7 @@ def _build_runtime(
     *,
     children_by_id: dict[int, list[int]],
     value_by_id: dict[int, float],
-):
+) -> Any:
     starting_state = _ConcreteFakeYamlState(
         node_id=0,
         children_by_id=children_by_id,
@@ -164,6 +164,7 @@ def _pv_node_ids(runtime: Any) -> list[int]:
 
 
 def test_reevaluate_root_children_selects_only_root_children() -> None:
+    """Verify reevaluate root children selects only root children."""
     runtime = _build_runtime(
         children_by_id=_PV_CHILDREN_BY_ID,
         value_by_id=_PV_VALUES_A,
@@ -190,6 +191,7 @@ def test_reevaluate_root_children_selects_only_root_children() -> None:
 
 
 def test_reevaluate_pv_selects_only_current_principal_variation() -> None:
+    """Verify reevaluate pv selects only current principal variation."""
     runtime = _build_runtime(
         children_by_id=_PV_CHILDREN_BY_ID,
         value_by_id=_PV_VALUES_A,
@@ -218,6 +220,7 @@ def test_reevaluate_pv_selects_only_current_principal_variation() -> None:
 
 
 def test_reevaluate_frontier_without_limit_selects_all_frontier_nodes() -> None:
+    """Verify reevaluate frontier without limit selects all frontier nodes."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -240,6 +243,7 @@ def test_reevaluate_frontier_without_limit_selects_all_frontier_nodes() -> None:
 
 
 def test_reevaluate_frontier_respects_k_in_deterministic_order() -> None:
+    """Verify reevaluate frontier respects k in deterministic order."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -264,6 +268,7 @@ def test_reevaluate_frontier_respects_k_in_deterministic_order() -> None:
 
 
 def test_reevaluate_frontier_with_zero_limit_is_a_no_op() -> None:
+    """Verify reevaluate frontier with zero limit is a no op."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -280,6 +285,7 @@ def test_reevaluate_frontier_with_zero_limit_is_a_no_op() -> None:
 
 
 def test_reevaluate_frontier_with_negative_limit_raises() -> None:
+    """Verify reevaluate frontier with negative limit raises."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -291,6 +297,7 @@ def test_reevaluate_frontier_with_negative_limit_raises() -> None:
 
 
 def test_reevaluate_leaves_selects_current_structural_leaves() -> None:
+    """Verify reevaluate leaves selects current structural leaves."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -313,6 +320,7 @@ def test_reevaluate_leaves_selects_current_structural_leaves() -> None:
 
 
 def test_refresh_with_evaluator_root_children_swaps_and_reevaluates() -> None:
+    """Verify refresh with evaluator root children swaps and reevaluates."""
     runtime = _build_runtime(
         children_by_id=_PV_CHILDREN_BY_ID,
         value_by_id=_PV_VALUES_A,
@@ -371,6 +379,7 @@ def test_refresh_with_evaluator_root_children_swaps_and_reevaluates() -> None:
 
 
 def test_refresh_with_evaluator_defaults_to_frontier_scope() -> None:
+    """Verify refresh with evaluator defaults to frontier scope."""
     runtime_default = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -397,6 +406,7 @@ def test_refresh_with_evaluator_defaults_to_frontier_scope() -> None:
 
 
 def test_refresh_with_evaluator_rejects_invalid_scope() -> None:
+    """Verify refresh with evaluator rejects invalid scope."""
     runtime = _build_runtime(
         children_by_id=_FRONTIER_CHILDREN_BY_ID,
         value_by_id=_FRONTIER_VALUES_A,
@@ -415,6 +425,7 @@ def test_refresh_with_evaluator_rejects_invalid_scope() -> None:
 
 
 def test_reevaluate_root_children_is_no_op_when_root_has_no_children() -> None:
+    """Verify reevaluate root children is no op when root has no children."""
     runtime = _build_runtime(children_by_id={0: []}, value_by_id={0: 0.5})
 
     report = runtime.reevaluate_root_children()
@@ -426,6 +437,7 @@ def test_reevaluate_root_children_is_no_op_when_root_has_no_children() -> None:
 
 
 def test_refresh_with_evaluator_pv_and_root_children_deduplicates_union() -> None:
+    """Verify refresh with evaluator pv and root children deduplicates union."""
     runtime = _build_runtime(
         children_by_id=_PV_CHILDREN_BY_ID,
         value_by_id=_PV_VALUES_A,
@@ -455,6 +467,7 @@ def test_refresh_with_evaluator_pv_and_root_children_deduplicates_union() -> Non
 def test_refresh_with_evaluator_all_scope_reevaluates_all_current_nonterminal_nodes() -> (
     None
 ):
+    """Verify refresh with evaluator all scope reevaluates all current nonterminal nodes."""
     runtime = _build_runtime(
         children_by_id=_PV_CHILDREN_BY_ID,
         value_by_id=_PV_VALUES_A,

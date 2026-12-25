@@ -1,6 +1,7 @@
 """Focused tests for evaluator hot-swap and provenance on search runtimes."""
 
 from random import Random
+from typing import Any
 
 import pytest
 from valanga import Color
@@ -84,7 +85,7 @@ def _build_args() -> SearchArgs:
 
 def _build_runtime(
     value_by_id: dict[int, float],
-):
+) -> Any:
     starting_state = _ConcreteFakeYamlState(
         node_id=0,
         children_by_id=_CHILDREN_BY_ID,
@@ -101,7 +102,7 @@ def _build_runtime(
     )
 
 
-def _node_at(runtime, *, depth: int, node_id: int):
+def _node_at(runtime: Any, *, depth: int, node_id: int) -> Any:
     return runtime.tree.descendants.node_at(tree_depth=depth, state_tag=node_id)
 
 
@@ -110,6 +111,7 @@ def _adjusted_score(raw_score: float, *, depth: int) -> float:
 
 
 def test_evaluator_version_starts_at_zero() -> None:
+    """Verify evaluator version starts at zero."""
     runtime = _build_runtime(_VALUES_A)
 
     assert runtime.evaluator_version == 0
@@ -117,6 +119,7 @@ def test_evaluator_version_starts_at_zero() -> None:
 
 
 def test_set_evaluator_increments_version() -> None:
+    """Verify set evaluator increments version."""
     runtime = _build_runtime(_VALUES_A)
 
     runtime.set_evaluator(MasterStateValueEvaluatorFromYaml(_VALUES_B))
@@ -127,6 +130,7 @@ def test_set_evaluator_increments_version() -> None:
 
 
 def test_future_expansions_use_the_new_evaluator() -> None:
+    """Verify future expansions use the new evaluator."""
     runtime = _build_runtime(_VALUES_A)
 
     runtime.step()
@@ -165,6 +169,7 @@ def test_future_expansions_use_the_new_evaluator() -> None:
 
 
 def test_newly_evaluated_nodes_are_stamped_with_the_current_version() -> None:
+    """Verify newly evaluated nodes are stamped with the current version."""
     runtime = _build_runtime(_VALUES_A)
 
     runtime.step()
@@ -183,6 +188,7 @@ def test_newly_evaluated_nodes_are_stamped_with_the_current_version() -> None:
 
 
 def test_set_evaluator_alone_does_not_modify_existing_nodes() -> None:
+    """Verify set evaluator alone does not modify existing nodes."""
     runtime = _build_runtime(_VALUES_A)
 
     runtime.step()

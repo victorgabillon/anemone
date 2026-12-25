@@ -320,6 +320,7 @@ def test_deterministic_and_one_ply_have_no_rollout_rng(
     kind: RolloutActionSelectorKind | None,
     path: str,
 ) -> None:
+    """Verify deterministic and one ply have no rollout rng."""
     args = _args(kind or RolloutActionSelectorKind.NO_ROLLOUT)
     if kind is None:
         args.opening_expansion = OpeningExpansionConfig()
@@ -346,6 +347,7 @@ def test_export_does_not_change_uninterrupted_search(
 
 
 def test_saved_rollout_state_requires_random_selector(tmp_path: Path) -> None:
+    """Verify saved rollout state requires random selector."""
     live = _runtime(_args(_RANDOM_KINDS[0]))
     with pytest.raises(ValueError, match="live selector has no RNG"):
         _restore(
@@ -360,6 +362,7 @@ def test_saved_rollout_state_requires_random_selector(tmp_path: Path) -> None:
 def test_export_reads_live_executor_not_manager_override(
     kind: RolloutActionSelectorKind,
 ) -> None:
+    """Verify export reads live executor not manager override."""
     live = _runtime(_args(kind))
     live.step()
     actual_selector = _selector(live)

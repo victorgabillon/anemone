@@ -106,6 +106,7 @@ def _minimax_parent(
 
 
 def test_single_agent_solved_non_terminal_parent_becomes_forced() -> None:
+    """Verify single agent solved non terminal parent becomes forced."""
     child_a = _single_leaf(
         1,
         Value(
@@ -138,6 +139,7 @@ def test_single_agent_solved_non_terminal_parent_becomes_forced() -> None:
 
 
 def test_minimax_partial_winning_child_makes_parent_forced_not_terminal() -> None:
+    """Verify minimax partial winning child makes parent forced not terminal."""
     winning_child = _minimax_leaf(
         1,
         Value(
@@ -171,6 +173,7 @@ def test_minimax_partial_winning_child_makes_parent_forced_not_terminal() -> Non
 
 
 def test_minimax_all_terminal_children_make_parent_forced_with_best_outcome() -> None:
+    """Verify minimax all terminal children make parent forced with best outcome."""
     draw_child = _minimax_leaf(
         1,
         Value(
@@ -206,6 +209,7 @@ def test_minimax_all_terminal_children_make_parent_forced_with_best_outcome() ->
 
 
 def test_minimax_partial_information_keeps_parent_estimate() -> None:
+    """Verify minimax partial information keeps parent estimate."""
     loss_child = _minimax_leaf(
         1,
         Value(
@@ -240,6 +244,7 @@ def test_minimax_partial_information_keeps_parent_estimate() -> None:
 def test_minimax_partial_draw_child_keeps_parent_estimate_and_live_branch_open() -> (
     None
 ):
+    """Verify minimax partial draw child keeps parent estimate and live branch open."""
     draw_child = _minimax_leaf(
         1,
         Value(

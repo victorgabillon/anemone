@@ -1,7 +1,7 @@
 """Tests for profiling runner and CLI behavior."""
 
 from importlib.util import find_spec
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -11,6 +11,9 @@ from anemone.profiling.component_summary import load_component_summary
 from anemone.profiling.runner import run_scenario
 from anemone.profiling.scenarios import ProfilingScenario
 from anemone.profiling.storage import load_run_result
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_run_scenario_writes_success_artifact_for_smoke_scenario(

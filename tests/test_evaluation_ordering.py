@@ -33,9 +33,8 @@ class _NoIsOverOverEvent:
     draw: bool = False
 
     def is_over(self) -> bool:
-        raise AssertionError(
-            "search/decision ordering should not call over_event.is_over"
-        )
+        error_message = "search/decision ordering should not call over_event.is_over"
+        raise AssertionError(error_message)
 
     def is_draw(self) -> bool:
         return self.draw
@@ -48,6 +47,7 @@ class _NoIsOverOverEvent:
 
 
 def test_semantic_compare_win_beats_high_estimate() -> None:
+    """Verify semantic compare win beats high estimate."""
     ordering = EvaluationOrdering(win_score=1.0, draw_score=0.0, loss_score=-1.0)
     win = Value(
         score=-10.0,
@@ -59,6 +59,7 @@ def test_semantic_compare_win_beats_high_estimate() -> None:
 
 
 def test_semantic_compare_loss_loses_to_estimate() -> None:
+    """Verify semantic compare loss loses to estimate."""
     ordering = EvaluationOrdering()
     loss = Value(
         score=10.0,
@@ -70,6 +71,7 @@ def test_semantic_compare_loss_loses_to_estimate() -> None:
 
 
 def test_semantic_compare_draw_vs_estimate_uses_draw_score_for_both_sides() -> None:
+    """Verify semantic compare draw vs estimate uses draw score for both sides."""
     ordering = EvaluationOrdering(win_score=1.0, draw_score=0.0, loss_score=-1.0)
     draw = Value(
         score=99.0,
@@ -97,6 +99,7 @@ def test_semantic_compare_draw_vs_estimate_uses_draw_score_for_both_sides() -> N
 
 
 def test_search_sort_key_is_projection_based_bish() -> None:
+    """Verify search sort key is projection based bish."""
     ordering = EvaluationOrdering(win_score=1.0, draw_score=0.0, loss_score=-1.0)
     win = Value(
         score=-100.0,
@@ -121,6 +124,7 @@ def test_search_sort_key_is_projection_based_bish() -> None:
 
 
 def test_ordering_does_not_use_over_event_is_over() -> None:
+    """Verify ordering does not use over event is over."""
     ordering = EvaluationOrdering()
     forced_win = Value(
         score=-42.0,
@@ -134,6 +138,7 @@ def test_ordering_does_not_use_over_event_is_over() -> None:
 
 
 def test_semantic_compare_same_exact_win_uses_score_tie_break_for_white() -> None:
+    """Verify semantic compare same exact win uses score tie break for white."""
     ordering = EvaluationOrdering()
     smaller_win = Value(
         score=2.0,
@@ -157,6 +162,7 @@ def test_semantic_compare_same_exact_win_uses_score_tie_break_for_white() -> Non
 
 
 def test_semantic_compare_same_exact_loss_uses_score_tie_break_for_black() -> None:
+    """Verify semantic compare same exact loss uses score tie break for black."""
     ordering = EvaluationOrdering()
     smaller_loss = Value(
         score=2.0,
@@ -180,11 +186,12 @@ def test_semantic_compare_same_exact_loss_uses_score_tie_break_for_black() -> No
 
 
 def test_ordering_rejects_unsupported_side_to_move_types() -> None:
+    """Verify ordering rejects unsupported side to move types."""
     ordering = EvaluationOrdering()
     estimate = Value(score=0.5, certainty=Certainty.ESTIMATE)
 
-    with pytest.raises(TypeError, match="side_to_move must be a valanga.Color"):
+    with pytest.raises(TypeError, match=r"side_to_move must be a valanga.Color"):
         ordering.semantic_compare(estimate, estimate, side_to_move="solo")
 
-    with pytest.raises(TypeError, match="side_to_move must be a valanga.Color"):
+    with pytest.raises(TypeError, match=r"side_to_move must be a valanga.Color"):
         ordering.search_sort_key(estimate, side_to_move="solo")

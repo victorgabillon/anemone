@@ -1,9 +1,12 @@
 """Tests for profiling run-id and directory helpers."""
 
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from anemone.profiling.storage import make_run_dir, make_run_id
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_make_run_id_sanitizes_scenario_name() -> None:

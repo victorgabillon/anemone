@@ -36,6 +36,7 @@ def _build_parent_eval(
 
 
 def test_no_children_values_keeps_direct_value_and_empty_pv() -> None:
+    """Verify no children values keeps direct value and empty pv."""
     parent_eval = _build_parent_eval(
         turn=Color.WHITE,
         children={},
@@ -55,6 +56,7 @@ def test_no_children_values_keeps_direct_value_and_empty_pv() -> None:
 
 
 def test_partial_expansion_keeps_tree_value_but_effective_can_use_direct() -> None:
+    """Verify partial expansion keeps tree value but effective can use direct."""
     children = {
         0: FakeChildNode(10, FakeChildEvaluation(value_white=0.2)),
         1: FakeChildNode(11, FakeChildEvaluation(value_white=0.1)),
@@ -87,6 +89,7 @@ def test_partial_expansion_keeps_tree_value_but_effective_can_use_direct() -> No
 
 
 def test_partial_expansion_tracks_child_improvements_in_backed_up_value() -> None:
+    """Verify partial expansion tracks child improvements in backed up value."""
     children = {
         0: FakeChildNode(10, FakeChildEvaluation(value_white=0.2)),
         1: FakeChildNode(11, FakeChildEvaluation(value_white=0.1)),

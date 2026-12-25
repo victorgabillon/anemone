@@ -117,6 +117,7 @@ def _best_branch(eval_like: NodeTreeEvaluation[Any]) -> Any:
 
 
 def test_canonical_value_semantics_align_across_families() -> None:
+    """Verify canonical value semantics align across families."""
     adversarial = NodeMinmaxEvaluation(tree_node=_adversarial_tree_node())
     single_agent = NodeMaxEvaluation(tree_node=_single_agent_tree_node())
 
@@ -139,6 +140,7 @@ def test_canonical_value_semantics_align_across_families() -> None:
 
 
 def test_exact_value_and_terminality_semantics_align_across_families() -> None:
+    """Verify exact value and terminality semantics align across families."""
     terminal_value = Value(
         score=1.0,
         certainty=Certainty.FORCED,
@@ -158,6 +160,7 @@ def test_exact_value_and_terminality_semantics_align_across_families() -> None:
 
 
 def test_default_construction_is_intentional_in_both_families() -> None:
+    """Verify default construction is intentional in both families."""
     adversarial_factory = NodeTreeMinmaxEvaluationFactory()
     single_agent_factory = NodeMaxEvaluationFactory()
 
@@ -171,6 +174,7 @@ def test_default_construction_is_intentional_in_both_families() -> None:
 
 
 def test_family_specific_objective_semantics_remain_distinct() -> None:
+    """Verify family specific objective semantics remain distinct."""
     adversarial_objective = AdversarialZeroSumObjective()
     single_agent_objective = SingleAgentMaxObjective()
     left = Value(score=0.2, certainty=Certainty.ESTIMATE)
@@ -195,6 +199,7 @@ def test_family_specific_objective_semantics_remain_distinct() -> None:
 
 
 def test_branch_ordering_key_preserves_legacy_field_ordering() -> None:
+    """Verify branch ordering key preserves legacy field ordering."""
     lower_primary = BranchOrderingKey(
         primary_score=0.4,
         tactical_tiebreak=99,
@@ -235,6 +240,7 @@ def test_branch_ordering_key_preserves_legacy_field_ordering() -> None:
 
 
 def test_generic_tree_evaluation_protocol_aligns_across_families() -> None:
+    """Verify generic tree evaluation protocol aligns across families."""
     adversarial = NodeMinmaxEvaluation(tree_node=_adversarial_tree_node())
     single_agent = NodeMaxEvaluation(tree_node=_single_agent_tree_node())
 
@@ -247,6 +253,7 @@ def test_generic_tree_evaluation_protocol_aligns_across_families() -> None:
 
 
 def test_families_share_concrete_tree_evaluation_state_base() -> None:
+    """Verify families share concrete tree evaluation state base."""
     adversarial = NodeMinmaxEvaluation(tree_node=_adversarial_tree_node())
     single_agent = NodeMaxEvaluation(tree_node=_single_agent_tree_node())
 
@@ -255,6 +262,7 @@ def test_families_share_concrete_tree_evaluation_state_base() -> None:
 
 
 def test_families_inherit_shared_exact_outcome_polarity() -> None:
+    """Verify families inherit shared exact outcome polarity."""
     adversarial = NodeMinmaxEvaluation(tree_node=_adversarial_tree_node())
     single_agent = NodeMaxEvaluation(tree_node=_single_agent_tree_node())
     favorable_value = Value(score=0.0, certainty=Certainty.FORCED)
@@ -315,6 +323,7 @@ def test_families_inherit_shared_exact_outcome_polarity() -> None:
 
 
 def test_shared_tree_evaluation_base_owns_generic_best_equivalence_dispatch() -> None:
+    """Verify shared tree evaluation base owns generic best equivalence dispatch."""
     generic_eval = _HookDrivenEvaluation(
         tree_node=make_structural_tree_node(
             node_id=3,
@@ -366,6 +375,7 @@ def test_shared_tree_evaluation_base_owns_generic_best_equivalence_dispatch() ->
 def test_shared_frontier_candidate_helper_preserves_order_and_appends_children() -> (
     None
 ):
+    """Verify shared frontier candidate helper preserves order and appends children."""
     generic_eval = _HookDrivenEvaluation(
         tree_node=make_structural_tree_node(
             node_id=4,
@@ -381,6 +391,7 @@ def test_shared_frontier_candidate_helper_preserves_order_and_appends_children()
 
 
 def test_decision_ordered_capability_aligns_across_families() -> None:
+    """Verify decision ordered capability aligns across families."""
     adversarial = NodeMinmaxEvaluation(tree_node=_adversarial_tree_node())
     single_agent = NodeMaxEvaluation(tree_node=_single_agent_tree_node())
 

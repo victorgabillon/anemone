@@ -35,6 +35,7 @@ def _build_parent_eval(
 
 
 def test_backup_value_equals_a_child_value_and_pv_starts_with_best_branch() -> None:
+    """Verify backup value equals a child value and pv starts with best branch."""
     children = {
         0: FakeChildNode(
             10,
@@ -58,6 +59,7 @@ def test_backup_value_equals_a_child_value_and_pv_starts_with_best_branch() -> N
 
 
 def test_backup_respects_turn_white_max_black_min() -> None:
+    """Verify backup respects turn white max black min."""
     children = {
         0: FakeChildNode(10, FakeChildEvaluation(value_white=0.1)),
         1: FakeChildNode(11, FakeChildEvaluation(value_white=0.9)),
@@ -81,6 +83,7 @@ def test_backup_respects_turn_white_max_black_min() -> None:
 
 
 def test_backup_tie_break_is_deterministic() -> None:
+    """Verify backup tie break is deterministic."""
     children = {
         1: FakeChildNode(20, FakeChildEvaluation(value_white=0.1)),
         0: FakeChildNode(10, FakeChildEvaluation(value_white=0.1)),
@@ -101,6 +104,7 @@ def test_backup_tie_break_is_deterministic() -> None:
 
 
 def test_setting_estimate_value_sets_canonical_value_views() -> None:
+    """Verify setting estimate value sets canonical value views."""
     parent_tree_node = make_structural_tree_node(
         node_id=0,
         state=SimpleNamespace(turn=Color.WHITE),
@@ -117,6 +121,7 @@ def test_setting_estimate_value_sets_canonical_value_views() -> None:
 
 
 def test_setting_estimate_value_populates_direct_value_guardrail() -> None:
+    """Verify setting estimate value populates direct value guardrail."""
     parent_tree_node = make_structural_tree_node(
         node_id=0,
         state=SimpleNamespace(turn=Color.WHITE),
@@ -134,6 +139,7 @@ def test_setting_estimate_value_populates_direct_value_guardrail() -> None:
 
 
 def test_setting_estimate_value_keeps_leaf_minmax_in_sync_with_direct_value() -> None:
+    """Verify setting estimate value keeps leaf minmax in sync with direct value."""
     parent_tree_node = SimpleNamespace(
         id=0,
         state=SimpleNamespace(turn=Color.WHITE),

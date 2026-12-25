@@ -164,6 +164,7 @@ def _assert_minimax_ordering(
 
 
 def test_estimate_children_respect_side_to_move_ordering() -> None:
+    """Verify estimate children respect side to move ordering."""
     white_parent = _make_parent(
         turn=Color.WHITE,
         children={
@@ -200,6 +201,7 @@ def test_estimate_children_respect_side_to_move_ordering() -> None:
 def test_partial_expansion_white_keeps_tree_value_but_effective_can_use_direct() -> (
     None
 ):
+    """Verify partial expansion white keeps tree value but effective can use direct."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_leaf(1, Value(score=0.2, certainty=Certainty.ESTIMATE))},
@@ -219,6 +221,7 @@ def test_partial_expansion_white_keeps_tree_value_but_effective_can_use_direct()
 
 
 def test_partial_expansion_prefers_child_for_black_when_child_is_better() -> None:
+    """Verify partial expansion prefers child for black when child is better."""
     parent = _make_parent(
         turn=Color.BLACK,
         children={0: _make_leaf(1, Value(score=0.2, certainty=Certainty.ESTIMATE))},
@@ -238,6 +241,7 @@ def test_partial_expansion_prefers_child_for_black_when_child_is_better() -> Non
 def test_partial_expansion_black_keeps_tree_value_but_effective_can_use_direct() -> (
     None
 ):
+    """Verify partial expansion black keeps tree value but effective can use direct."""
     parent = _make_parent(
         turn=Color.BLACK,
         children={0: _make_leaf(1, Value(score=0.7, certainty=Certainty.ESTIMATE))},
@@ -275,6 +279,7 @@ def test_fully_open_black_node_uses_tree_even_when_direct_is_better() -> None:
 
 
 def test_explicit_minimax_backup_uses_injected_aggregation_policy() -> None:
+    """Verify explicit minimax backup uses injected aggregation policy."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_leaf(1, Value(score=0.9, certainty=Certainty.ESTIMATE))},
@@ -297,6 +302,7 @@ def test_explicit_minimax_backup_uses_injected_aggregation_policy() -> None:
 
 
 def test_explicit_minimax_backup_uses_injected_proof_policy() -> None:
+    """Verify explicit minimax backup uses injected proof policy."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_leaf(1, Value(score=0.9, certainty=Certainty.ESTIMATE))},
@@ -325,6 +331,7 @@ def test_explicit_minimax_backup_uses_injected_proof_policy() -> None:
 
 
 def test_semantic_compare_terminal_vs_estimate_is_exposed() -> None:
+    """Verify semantic compare terminal vs estimate is exposed."""
     forced_win = Value(
         score=-10.0,
         certainty=Certainty.FORCED,
@@ -342,6 +349,7 @@ def test_semantic_compare_terminal_vs_estimate_is_exposed() -> None:
 
 
 def test_search_ordering_remains_projection_based_for_large_estimate() -> None:
+    """Verify search ordering remains projection based for large estimate."""
     forced_win = Value(
         score=-10.0,
         certainty=Certainty.FORCED,
@@ -368,6 +376,7 @@ def test_search_ordering_remains_projection_based_for_large_estimate() -> None:
 def test_minimax_best_equivalent_branches_use_family_semantics_not_id_tie_break() -> (
     None
 ):
+    """Verify minimax best equivalent branches use family semantics not id tie break."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={
@@ -396,6 +405,7 @@ def test_minimax_best_equivalent_branches_use_family_semantics_not_id_tie_break(
 
 
 def test_minimax_equal_respects_pv_tie_break_without_using_node_id() -> None:
+    """Verify minimax equal respects pv tie break without using node id."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={
@@ -426,6 +436,7 @@ def test_minimax_equal_respects_pv_tie_break_without_using_node_id() -> None:
 
 
 def test_backup_result_value_changed_tracks_score_certainty_and_over_event() -> None:
+    """Verify backup result value changed tracks score certainty and over event."""
     assert has_value_changed(
         value_before=Value(score=0.1, certainty=Certainty.ESTIMATE),
         value_after=Value(score=0.2, certainty=Certainty.ESTIMATE),
@@ -445,6 +456,7 @@ def test_backup_result_value_changed_tracks_score_certainty_and_over_event() -> 
 
 
 def test_direct_eval_change_without_minmax_change_reports_no_value_change() -> None:
+    """Verify direct eval change without minmax change reports no value change."""
     child_value = Value(score=0.7, certainty=Certainty.ESTIMATE)
     parent = _make_parent(
         turn=Color.WHITE,
@@ -472,6 +484,7 @@ def test_direct_eval_change_without_minmax_change_reports_no_value_change() -> N
 
 
 def test_partial_expansion_pv_does_not_depend_on_float_field() -> None:
+    """Verify partial expansion pv does not depend on float field."""
     child_value = Value(score=0.9, certainty=Certainty.ESTIMATE)
     parent = _make_parent(
         turn=Color.WHITE,
@@ -492,6 +505,7 @@ def test_partial_expansion_pv_does_not_depend_on_float_field() -> None:
 
 
 def test_partial_expansion_unvalued_best_child_clears_pv() -> None:
+    """Verify partial expansion unvalued best child clears pv."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_unvalued_leaf(1)},
@@ -513,6 +527,7 @@ def test_partial_expansion_unvalued_best_child_clears_pv() -> None:
 def test_partial_expansion_does_not_require_direct_value_when_child_value_exists() -> (
     None
 ):
+    """Verify partial expansion does not require direct value when child value exists."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_leaf(1, Value(score=0.4, certainty=Certainty.ESTIMATE))},
@@ -531,6 +546,7 @@ def test_partial_expansion_does_not_require_direct_value_when_child_value_exists
 
 
 def test_terminal_value_syncs_parent_over_event_and_reports_over_changed() -> None:
+    """Verify terminal value syncs parent over event and reports over changed."""
     terminal = Value(
         score=0.2,
         certainty=Certainty.TERMINAL,
@@ -558,6 +574,7 @@ def test_terminal_value_syncs_parent_over_event_and_reports_over_changed() -> No
 
 
 def test_best_branch_tail_update_propagates_without_head_rebuild() -> None:
+    """Verify best branch tail update propagates without head rebuild."""
     child = _make_leaf(1, Value(score=0.8, certainty=Certainty.ESTIMATE))
     child.tree_evaluation.set_best_branch_sequence([9])
 
@@ -595,6 +612,7 @@ def test_best_branch_tail_update_propagates_without_head_rebuild() -> None:
 
 
 def test_backup_delta_reports_all_branches_generated_change() -> None:
+    """Verify backup delta reports all branches generated change."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={0: _make_leaf(1, Value(score=0.3, certainty=Certainty.ESTIMATE))},
@@ -623,6 +641,7 @@ def test_backup_delta_reports_all_branches_generated_change() -> None:
 
 
 def test_best_branch_selection_uses_semantic_compare_terminal_over_estimate() -> None:
+    """Verify best branch selection uses semantic compare terminal over estimate."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={
@@ -649,6 +668,7 @@ def test_best_branch_selection_uses_semantic_compare_terminal_over_estimate() ->
 
 
 def test_branch_ordering_for_search_uses_projection_and_stable_tie_breakers() -> None:
+    """Verify branch ordering for search uses projection and stable tie breakers."""
     child_a = _make_leaf(1, Value(score=0.5, certainty=Certainty.ESTIMATE))
     child_b = _make_leaf(2, Value(score=0.5, certainty=Certainty.ESTIMATE))
 
@@ -670,6 +690,7 @@ def test_branch_ordering_for_search_uses_projection_and_stable_tie_breakers() ->
 
 
 def test_minimax_decision_ordering_refreshes_when_child_value_changes() -> None:
+    """Verify minimax decision ordering refreshes when child value changes."""
     child_a = _make_leaf(1, Value(score=0.2, certainty=Certainty.ESTIMATE))
     child_b = _make_leaf(2, Value(score=0.7, certainty=Certainty.ESTIMATE))
 
@@ -700,6 +721,7 @@ def test_minimax_decision_ordering_refreshes_when_child_value_changes() -> None:
 
 
 def test_non_terminal_estimate_with_over_event_is_rejected() -> None:
+    """Verify non terminal estimate with over event is rejected."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={},
@@ -720,6 +742,7 @@ def test_non_terminal_estimate_with_over_event_is_rejected() -> None:
 
 
 def test_best_branch_prefers_estimate_over_forced_loss() -> None:
+    """Verify best branch prefers estimate over forced loss."""
     forced_loss = Value(
         score=10.0,
         certainty=Certainty.FORCED,
@@ -743,6 +766,7 @@ def test_best_branch_prefers_estimate_over_forced_loss() -> None:
 
 
 def test_best_branch_draw_baseline_vs_estimate() -> None:
+    """Verify best branch draw baseline vs estimate."""
     draw_baseline = DEFAULT_EVALUATION_ORDERING.draw_score
     forced_draw = Value(
         score=999.0,
@@ -786,6 +810,7 @@ def test_best_branch_draw_baseline_vs_estimate() -> None:
 
 
 def test_exact_win_child_keeps_winning_over_event_on_forced_parent() -> None:
+    """Verify exact win child keeps winning over event on forced parent."""
     forced_draw = Value(
         score=0.0,
         certainty=Certainty.TERMINAL,
@@ -817,6 +842,7 @@ def test_exact_win_child_keeps_winning_over_event_on_forced_parent() -> None:
 
 
 def test_minimax_best_and_second_best_transition_sequence_with_three_children() -> None:
+    """Verify minimax best and second best transition sequence with three children."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={
@@ -940,6 +966,7 @@ def test_minimax_best_and_second_best_transition_sequence_with_three_children() 
 def test_minimax_exactness_reverses_when_winning_child_loses_and_recovers_proof() -> (
     None
 ):
+    """Verify minimax exactness reverses when winning child loses and recovers proof."""
     parent = _make_parent(
         turn=Color.WHITE,
         children={

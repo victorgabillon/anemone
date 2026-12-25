@@ -1,6 +1,6 @@
 """Tests for component-summary artifact helpers."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from anemone.profiling.component_summary import (
     ComponentSummary,
@@ -8,6 +8,9 @@ from anemone.profiling.component_summary import (
     load_component_summary,
     save_component_summary,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_component_summary_round_trip_preserves_fields(tmp_path: Path) -> None:

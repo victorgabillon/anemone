@@ -7,9 +7,8 @@ import sys
 import time
 from functools import partial
 from heapq import heappush
-from pathlib import Path
 from random import Random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -28,6 +27,9 @@ from tests.scientific_refresh_helpers import reference, snapshot
 from tests.test_checkpoint_load import _ConcreteFakeYamlState
 from tests.test_checkpoint_ordered_continuation import _VALUES, fixture, ordered
 from tests.test_refresh_scopes import _build_args
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def files(path: Path) -> dict[str, str]:

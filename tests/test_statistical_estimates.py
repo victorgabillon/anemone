@@ -35,6 +35,8 @@ from anemone.training_export import TrainingNodeSnapshot, TrainingTreeSnapshot
 
 @dataclass
 class Row:
+    """Provide Row test behavior."""
+
     key: str
     children: tuple[str, ...] = ()
     direct: float | None = None
@@ -43,10 +45,12 @@ class Row:
     terminal: bool = False
 
     def facts(self) -> StatisticalInput:
+        """Return the explicit statistical inputs attached to this test row."""
         return StatisticalInput(self.direct, self.exact, self.full, self.terminal)
 
 
 def compute(rows: Iterable[Row]) -> Mapping[str, StatisticalEstimate]:
+    """Reduce the supplied rows through the production statistical implementation."""
     return recursive_estimates(
         rows,
         node_id=lambda row: row.key,
@@ -56,6 +60,7 @@ def compute(rows: Iterable[Row]) -> Mapping[str, StatisticalEstimate]:
 
 
 def pair(value: StatisticalEstimate) -> tuple[float, float]:
+    """Return pessimistic and optimistic estimate endpoints."""
     return value.pessimistic, value.optimistic
 
 
@@ -64,18 +69,21 @@ def pair(value: StatisticalEstimate) -> tuple[float, float]:
 def test_authoritative_exact_overrides_direct(
     terminal: bool, direct: float | None
 ) -> None:
+    """Verify authoritative exact overrides direct."""
     result = compute([Row("e", direct=direct, exact=7, terminal=terminal)])["e"]
     assert pair(result) == (7, 7)
     assert result.source is StatisticalSource.EXACT_INPUT
 
 
 def test_exact_nonterminal_with_children_and_missing_direct_or_opening() -> None:
+    """Verify exact nonterminal with children and missing direct or opening."""
     rows = [Row("leaf", direct=999), Row("root", ("leaf",), exact=4)]
     assert pair(compute(rows)["root"]) == (4, 4)
 
 
 @pytest.mark.parametrize("full", [False, True, None])
 def test_childless_seed_never_infers_exactness(full: bool | None) -> None:
+    """Verify childless seed never infers exactness."""
     result = compute([Row("n", direct=0, full=full)])["n"]
     assert pair(result) == (0, 0)
     assert result.source is StatisticalSource.DIRECT_SEED
@@ -88,6 +96,7 @@ def test_childless_seed_never_infers_exactness(full: bool | None) -> None:
 def test_hand_calculated_expansion_cases(
     full: bool, direct: float | None, expected: float
 ) -> None:
+    """Verify hand calculated expansion cases."""
     rows = [
         Row("a", exact=100, terminal=True),
         Row("b", direct=80),
@@ -99,6 +108,7 @@ def test_hand_calculated_expansion_cases(
 
 
 def test_recursive_local_mean_is_neither_leaf_mean_nor_mean_of_search_maxima() -> None:
+    """Verify recursive local mean is neither leaf mean nor mean of search maxima."""
     rows = [
         Row("a", direct=0),
         Row("b", direct=100),
@@ -114,6 +124,7 @@ def test_recursive_local_mean_is_neither_leaf_mean_nor_mean_of_search_maxima() -
 
 
 def test_transposition_and_repeated_actions_have_explicit_multiplicity() -> None:
+    """Verify transposition and repeated actions have explicit multiplicity."""
     rows = [
         Row("a", direct=0),
         Row("shared", direct=90),
@@ -128,6 +139,7 @@ def test_transposition_and_repeated_actions_have_explicit_multiplicity() -> None
 
 
 def test_full_transition_reevaluation_and_lower_only_change() -> None:
+    """Verify full transition reevaluation and lower only change."""
     rows = [
         Row("a", direct=100),
         Row("b", direct=80),
@@ -144,6 +156,7 @@ def test_full_transition_reevaluation_and_lower_only_change() -> None:
 
 
 def test_equal_recursive_estimates_are_not_exact() -> None:
+    """Verify equal recursive estimates are not exact."""
     result = compute([Row("a", exact=4), Row("p", ("a",), full=True)])["p"]
     assert pair(result) == (4, 4)
     assert result.source is StatisticalSource.RECURSIVE
@@ -151,6 +164,7 @@ def test_equal_recursive_estimates_are_not_exact() -> None:
 
 @pytest.mark.parametrize("truth", [10, 200])
 def test_both_estimates_can_be_on_same_side_of_truth(truth: float) -> None:
+    """Verify both estimates can be on same side of truth."""
     result = compute(
         [Row("a", direct=100), Row("b", direct=80), Row("p", ("a", "b"), full=True)]
     )["p"]
@@ -158,6 +172,7 @@ def test_both_estimates_can_be_on_same_side_of_truth(truth: float) -> None:
 
 
 def test_affine_edge_coordinates_include_reward_and_discount() -> None:
+    """Verify affine edge coordinates include reward and discount."""
     rows = [
         Row("a", direct=20),
         Row("b", exact=10),
@@ -179,6 +194,7 @@ def test_affine_edge_coordinates_include_reward_and_discount() -> None:
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, True, "1", 10**400])
 def test_invalid_supplied_scalars_fail_even_if_unused(bad: Any) -> None:
+    """Verify invalid supplied scalars fail even if unused."""
     with pytest.raises(ReachableEvidenceError):
         StatisticalInput(direct=bad, exact=3)
     with pytest.raises(ReachableEvidenceError):
@@ -208,12 +224,14 @@ def test_invalid_supplied_scalars_fail_even_if_unused(bad: Any) -> None:
     ],
 )
 def test_missing_or_inconsistent_graph_fails_closed(rows: list[Row]) -> None:
+    """Verify missing or inconsistent graph fails closed."""
     with pytest.raises(ReachableEvidenceError):
         compute(rows)
 
 
 @pytest.mark.parametrize("flag", [0, 1, "false", [], {}])
 def test_flags_are_not_coerced(flag: Any) -> None:
+    """Verify flags are not coerced."""
     with pytest.raises(ReachableEvidenceError):
         StatisticalInput(direct=1, fully_expanded=flag)
     with pytest.raises(ReachableEvidenceError):
@@ -221,6 +239,7 @@ def test_flags_are_not_coerced(flag: Any) -> None:
 
 
 def test_invalid_pair_and_child_are_rejected() -> None:
+    """Verify invalid pair and child are rejected."""
     with pytest.raises(ReachableEvidenceError):
         reduce_statistical(cast("Any", {}), [])
     with pytest.raises(ReachableEvidenceError):
@@ -236,6 +255,7 @@ def test_invalid_pair_and_child_are_rejected() -> None:
     "source", [StatisticalSource.EXACT_INPUT, StatisticalSource.DIRECT_SEED]
 )
 def test_point_sources_require_equal_endpoints(source: StatisticalSource) -> None:
+    """Verify point sources require equal endpoints."""
     with pytest.raises(ReachableEvidenceError, match="require equal endpoints"):
         StatisticalEstimate(80, 120, source)
     assert StatisticalEstimate(80, 80, source).source is source
@@ -245,7 +265,10 @@ def test_point_sources_require_equal_endpoints(source: StatisticalSource) -> Non
     "source,replacement",
     [(a, b) for a in StatisticalSource for b in StatisticalSource if a is not b],
 )
-def test_coordinate_transform_cannot_relabel_source(source, replacement) -> None:
+def test_coordinate_transform_cannot_relabel_source(
+    source: StatisticalSource, replacement: StatisticalSource
+) -> None:
+    """Verify coordinate transform cannot relabel source."""
     rows = [Row("a", direct=1), Row("b", direct=1)]
     rows.append(
         Row(
@@ -272,7 +295,11 @@ def test_coordinate_transform_cannot_relabel_source(source, replacement) -> None
 
 
 def test_transform_result_is_checked_before_custom_reduction() -> None:
-    def consume(local, children):
+    """Verify transform result is checked before custom reduction."""
+
+    def consume(
+        local: StatisticalInput, children: Iterable[StatisticalEstimate]
+    ) -> StatisticalEstimate:
         tuple(children)
         return StatisticalEstimate(1, 1, StatisticalSource.DIRECT_SEED)
 
@@ -288,6 +315,7 @@ def test_transform_result_is_checked_before_custom_reduction() -> None:
 
 
 def test_transform_cannot_return_nonfinite_or_reverse_an_ordered_pair() -> None:
+    """Verify transform cannot return nonfinite or reverse an ordered pair."""
     rows = [Row("a", direct=1), Row("b", direct=3)]
     rows += [Row("p", ("a", "b"), full=True), Row("r", ("p",), full=True)]
     for transform in (
@@ -305,6 +333,7 @@ def test_transform_cannot_return_nonfinite_or_reverse_an_ordered_pair() -> None:
 
 
 def test_order_independence_large_values_and_cancellation() -> None:
+    """Verify order independence large values and cancellation."""
     for values in ((1e308, 1e308, -1e308), (1e300, 1.0, -1e300)):
         expected = float(sum(map(Fraction, values)) / len(values))
         rows = [Row(str(i), direct=v) for i, v in enumerate(values)]
@@ -317,6 +346,7 @@ def test_order_independence_large_values_and_cancellation() -> None:
 
 
 def test_random_dags_against_independent_recursive_fraction_oracle() -> None:
+    """Verify random dags against independent recursive fraction oracle."""
     rng = Random(4001)
     for _ in range(25):
         rows = []
@@ -336,8 +366,10 @@ def test_random_dags_against_independent_recursive_fraction_oracle() -> None:
             )
         by_id = {row.key: row for row in rows}
 
-        def oracle(key: str) -> tuple[Fraction, Fraction]:
-            row = by_id[key]
+        def oracle(
+            key: str, lookup: dict[str, Row] = by_id
+        ) -> tuple[Fraction, Fraction]:
+            row = lookup[key]
             assert row.direct is not None
             direct = Fraction(row.direct)
             if not row.children:
@@ -355,15 +387,16 @@ def test_random_dags_against_independent_recursive_fraction_oracle() -> None:
 
 
 def test_deep_stream_does_not_recurse_and_does_not_retain_nodes() -> None:
+    """Verify deep stream does not recurse and does not retain nodes."""
     leaf = Row("0", direct=7)
     reference = weakref.ref(leaf)
 
-    def rows() -> Iterable[Row]:
-        yield leaf
+    def rows(initial: Row) -> Iterable[Row]:
+        yield initial
         for i in range(1, 2500):
             yield Row(str(i), (str(i - 1),), full=True)
 
-    result = compute(rows())
+    result = compute(rows(leaf))
     del leaf
     gc.collect()
     assert reference() is None
@@ -374,6 +407,7 @@ def test_deep_stream_does_not_recurse_and_does_not_retain_nodes() -> None:
 
 
 def test_each_node_and_edge_extractor_is_consumed_once() -> None:
+    """Verify each node and edge extractor is consumed once."""
     rows = [Row("leaf", direct=7), Row("root", ("leaf", "leaf"), full=True)]
     visits: list[str] = []
     edges: list[str] = []
@@ -399,6 +433,7 @@ def test_each_node_and_edge_extractor_is_consumed_once() -> None:
 
 
 def test_snapshot_requires_explicit_consumer_opening_information() -> None:
+    """Verify snapshot requires explicit consumer opening information."""
     leaf = TrainingNodeSnapshot(
         "leaf", ("root",), (), 1, None, 80, None, 80, "direct_self", None, False, False
     )
@@ -425,11 +460,16 @@ def test_snapshot_requires_explicit_consumer_opening_information() -> None:
 
 
 class ForbiddenState:
+    """Fail if statistical propagation tries to materialize a state."""
+
     def get(self) -> Any:
-        raise AssertionError("Statistical propagation must not materialize states")
+        """Reject accidental state materialization during metadata-only reduction."""
+        error_message = "Statistical propagation must not materialize states"
+        raise AssertionError(error_message)
 
 
 def test_live_metadata_read_only_preserves_search_and_existing_evidence() -> None:
+    """Verify live metadata read only preserves search and existing evidence."""
     nodes = []
     for i, value in enumerate((130, 100, 80)):
         structural = TreeNode[AlgorithmNode[Any], Any](
@@ -512,6 +552,7 @@ def test_live_metadata_read_only_preserves_search_and_existing_evidence() -> Non
 
 
 def test_runtime_annotations_resolve() -> None:
+    """Verify runtime annotations resolve."""
     for target in (
         StatisticalInput,
         StatisticalEstimate,

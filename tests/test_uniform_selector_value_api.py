@@ -1,5 +1,8 @@
+"""Regression tests for uniform selector value api."""
+
 from dataclasses import dataclass
 from types import SimpleNamespace
+from typing import Any
 
 from valanga import Color
 from valanga.evaluations import Certainty, Value
@@ -33,11 +36,12 @@ class _FakeOpeningInstructor:
         return [0]
 
 
-def _instruction_node_ids(opening_instructions) -> list[int]:
+def _instruction_node_ids(opening_instructions: Any) -> list[int]:
     return [instr.node_to_open.id for instr in opening_instructions.values()]
 
 
 def test_uniform_selector_uses_projection_search_ordering() -> None:
+    """Verify uniform selector uses projection search ordering."""
     selector = Uniform(opening_instructor=_FakeOpeningInstructor())
 
     # For WHITE search_sort_key, large positive estimate gets a lower key
@@ -75,6 +79,7 @@ def test_uniform_selector_uses_projection_search_ordering() -> None:
 
 
 def test_uniform_selector_skips_exact_nodes() -> None:
+    """Verify uniform selector skips exact nodes."""
     selector = Uniform(opening_instructor=_FakeOpeningInstructor())
 
     terminal = _FakeNode(
@@ -111,6 +116,7 @@ def test_uniform_selector_skips_exact_nodes() -> None:
 
 
 def test_uniform_selector_uses_root_objective_for_single_agent_turns() -> None:
+    """Verify uniform selector uses root objective for single agent turns."""
     selector = Uniform(opening_instructor=_FakeOpeningInstructor())
 
     worse = _FakeNode(

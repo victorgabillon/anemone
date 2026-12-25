@@ -1,3 +1,5 @@
+"""Regression tests for recommender rule value api."""
+
 from collections.abc import Iterator
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -30,6 +32,7 @@ class _RootNode:
 
 
 def test_softmax_rule_uses_score_not_legacy_float_api() -> None:
+    """Verify softmax rule uses score not legacy float api."""
     rule = SoftmaxRule(type="softmax", temperature=1.0)
     root = _RootNode(
         state=SimpleNamespace(turn=Color.WHITE),

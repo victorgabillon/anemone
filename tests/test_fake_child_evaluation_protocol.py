@@ -11,6 +11,7 @@ from tests.fakes_tree_evaluation import (
 
 
 def test_get_value_candidate_and_getters_return_value() -> None:
+    """Verify get value candidate and getters return value."""
     fake = FakeChildEvaluation(value_white=0.42)
 
     candidate = fake.get_value_candidate()
@@ -21,6 +22,7 @@ def test_get_value_candidate_and_getters_return_value() -> None:
 
 
 def test_fake_child_evaluation_exposes_exactness_and_terminality_separately() -> None:
+    """Verify fake child evaluation exposes exactness and terminality separately."""
     terminal = FakeChildEvaluation(
         value_white=0.0,
         minmax_value=Value(
@@ -47,6 +49,7 @@ def test_fake_child_evaluation_exposes_exactness_and_terminality_separately() ->
 
 
 def test_fake_child_node_is_over_uses_true_terminality() -> None:
+    """Verify fake child node is over uses true terminality."""
     eval_with_raw_over_only = FakeChildEvaluation(
         value_white=0.0,
         over_event=FakeOverEvent(_is_over=True, winner=Color.WHITE),
@@ -68,6 +71,7 @@ def test_fake_child_node_is_over_uses_true_terminality() -> None:
 
 
 def test_fake_child_node_exposes_public_id() -> None:
+    """Verify fake child node exposes public id."""
     fake_node = FakeChildNode(node_id=17, tree_evaluation=FakeChildEvaluation(0.1))
 
     assert fake_node.id == 17

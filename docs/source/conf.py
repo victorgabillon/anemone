@@ -1,3 +1,8 @@
+"""Configure the Anemone Sphinx documentation build."""
+
+import os
+import sys
+
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
@@ -7,7 +12,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "anemone"
-copyright = "2026, victor gabillon"
+copyright = "2026, victor gabillon"  # noqa: A001 - Sphinx requires this public name.
 author = "victor gabillon"
 
 # -- General configuration ---------------------------------------------------
@@ -24,9 +29,6 @@ exclude_patterns = []
 html_theme = "sphinx_rtd_theme"
 html_static_path = []
 
-
-import os
-import sys
 
 sys.path.insert(0, os.path.abspath("../.."))
 

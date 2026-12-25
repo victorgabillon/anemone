@@ -3,9 +3,8 @@
 
 import logging
 from dataclasses import replace
-from pathlib import Path
 from random import Random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from atomheart.games.morpion import initial_state
@@ -36,6 +35,9 @@ from tests.test_checkpoint_load import _build_linoo_args
 from tests.test_checkpoint_ordered_continuation import ordered
 from tests.test_checkpoint_rollout_rng import _decode_json
 from tests.test_linoo_alternating import _signature
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class ConstantEvaluator(Evaluator):
