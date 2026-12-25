@@ -1,5 +1,7 @@
 # anemone
 
+[Documentation](index.rst) · [Build and contribute](docs/README.md)
+
 `anemone` is a Python library for tree search over `valanga` game states. It
 separates structural tree storage, runtime search state, node evaluation,
 exploration indices, and selector/opening logic so different search policies can
@@ -17,12 +19,16 @@ The main architectural split is:
 
 ## Installation
 
+This guide targets the planned **0.8.0** release. Installation commands
+are prospective until that version is published on PyPI; a source checkout
+does not establish publication. Preserve existing scientific environments.
+
 Anemone requires Python **3.14 or higher**. CPU release validation uses
 standard CPython **3.14.10** (GIL enabled, `PYTHON_JIT=0`). Runtime dependencies
 use the published `valanga==0.3.0`; the current development test extras use
-`atomheart==0.3.2` and `parsley-coco==0.3.0`. The 0.8.0 development candidate
-requires Coral 0.3.x and Torch >= 2.16.0 for the optional neural extra; these
-candidates are not published yet.
+`atomheart==0.3.2` and `parsley-coco==0.3.0`. Version 0.8.0 requires
+Coral 0.3.x and Torch >= 2.16.0 only for the optional neural extra.
+Ordinary search does not require either neural dependency.
 
 For a nested CLI override, Parsley 0.3 uses the nested schema and skips the
 parent default factory. Supply the required selector type separately. The
@@ -133,7 +139,7 @@ print(result.branch_recommendation.recommended_name)
   for a snapshot, or `ReachableEvidencePropagator` to update observations
   after each search step.
 - [Preparing and installing an evaluator](docs/prepared_evaluator.md)
-- [Reading sharded runtime checkpoints](docs/source/sharded_runtime_checkpoints.md)
+- [Sharded checkpoint materialization](docs/sharded_checkpoint_materialization.md)
 - [Search iteration architecture](docs/source/search_iteration_architecture.rst)
 - [Node evaluation README](src/anemone/node_evaluation/README.md)
 - [Exploration indices README](src/anemone/indices/README.md)
@@ -149,6 +155,5 @@ original parameters remain shared with the consumer; no compiler is introduced.
 `tox -e nn` explicitly exercises the installed `nn` extra using the hash-pinned
 CPU Torch artifact. This environment is also included in default CI, so the
 optional path cannot be inferred healthy from the core-only suite.
-Coral 0.3.0 must be qualified and published before Anemone's candidate can run
-that public-dependency CI gate. Historical environments and search recovery
-producer checks are unchanged.
+Installed CPU compatibility acceptance covers Torch 2.16.0 and Coral 0.3.0.
+Historical environments and search recovery producer checks are unchanged.

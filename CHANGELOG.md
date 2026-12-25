@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 (unreleased candidate)
+## 0.8.0
 
 - Retire the optional TorchScript switch; batched neural evaluation uses the
   consumer's original eager module and preserves its parameters.
