@@ -1,11 +1,14 @@
 """Tests for external profiler adapter helpers."""
 
 from importlib.util import find_spec
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from anemone.profiling.external_profilers import run_with_external_profiler
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_run_with_external_profiler_cprofile_writes_expected_artifacts(

@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-import pytest
 from graphviz.backend.execute import ExecutableNotFound
 
 import anemone.debug.export as debug_export
@@ -22,6 +21,8 @@ from anemone.debug import (
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 
 FIXED_SNAPSHOT = DebugTreeSnapshot(
@@ -187,9 +188,11 @@ def test_live_debug_session_recorder_keeps_metadata_when_graphviz_is_unavailable
     assert not (session_dir / "snapshots" / "0000_NodeSelected.svg").exists()
     assert (session_dir / "snapshots" / "0000_NodeSelected.snapshot.json").exists()
     assert warning_messages == [
-        "Skipping debug snapshot render for "
-        f"{session_dir / 'snapshots' / '0000_NodeSelected.svg'} because "
-        "Graphviz executable 'dot' is unavailable."
+        (
+            "Skipping debug snapshot render for "
+            f"{session_dir / 'snapshots' / '0000_NodeSelected.svg'} because "
+            "Graphviz executable 'dot' is unavailable."
+        )
     ]
 
 

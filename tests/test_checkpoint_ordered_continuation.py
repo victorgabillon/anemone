@@ -1,8 +1,7 @@
 """First-round-trip ordered DAG and representative/codec-parent separation."""
 # ruff: noqa: D103
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -24,6 +23,9 @@ from tests.test_checkpoint_load import (
 )
 from tests.test_checkpoint_rollout_rng import _decode_json
 from tests.test_refresh_scopes import _build_args
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _GRAPH = {0: [1, 2], 1: [3, 3], 2: [3], 3: [4], 4: []}
 _VALUES = {i: float(i) for i in _GRAPH}

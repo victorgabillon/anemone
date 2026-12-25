@@ -16,8 +16,8 @@ class _FakeNode:
 
     name: str
     tree_depth: int
-    branches_children: dict[int, "_FakeNode | None"] = field(default_factory=dict)
-    parent_nodes: dict["_FakeNode", set[int]] = field(default_factory=dict)
+    branches_children: dict[int, _FakeNode | None] = field(default_factory=dict)
+    parent_nodes: dict[_FakeNode, set[int]] = field(default_factory=dict)
     exploration_index_data: MaxDepthDescendants[Any, Any] | object | None = None
 
     def __post_init__(self) -> None:
@@ -30,7 +30,7 @@ class _FakeNode:
         """Return a stable name to make assertion failures readable."""
         return self.name
 
-    def iter_child_nodes(self) -> Iterator["_FakeNode"]:
+    def iter_child_nodes(self) -> Iterator[_FakeNode]:
         """Iterate non-empty structural child nodes."""
         return (child for child in self.branches_children.values() if child is not None)
 
@@ -47,6 +47,7 @@ def _as_algorithm_node(node: _FakeNode) -> AlgorithmNode[Any]:
 
 
 def test_single_changed_child_recomputes_parent_depth_metadata() -> None:
+    """Verify single changed child recomputes parent depth metadata."""
     leaf = _FakeNode(name="leaf", tree_depth=2)
     parent = _FakeNode(name="parent", tree_depth=1)
     _connect(parent, branch=0, child=leaf)
@@ -60,6 +61,7 @@ def test_single_changed_child_recomputes_parent_depth_metadata() -> None:
 
 
 def test_two_changed_siblings_recompute_parent_once_before_grandparent() -> None:
+    """Verify two changed siblings recompute parent once before grandparent."""
     left = _FakeNode(name="left", tree_depth=2)
     right = _FakeNode(name="right", tree_depth=2)
     parent = _FakeNode(name="parent", tree_depth=1)
@@ -85,6 +87,7 @@ def test_two_changed_siblings_recompute_parent_once_before_grandparent() -> None
 
 
 def test_changed_child_with_two_parents_schedules_both_parents() -> None:
+    """Verify changed child with two parents schedules both parents."""
     shared_child = _FakeNode(name="shared_child", tree_depth=2)
     parent_a = _FakeNode(name="parent_a", tree_depth=1)
     parent_b = _FakeNode(name="parent_b", tree_depth=1)
@@ -112,6 +115,7 @@ def test_changed_child_with_two_parents_schedules_both_parents() -> None:
 
 
 def test_depth_waves_process_deeper_dirty_nodes_before_shallower_ancestors() -> None:
+    """Verify depth waves process deeper dirty nodes before shallower ancestors."""
     leaf = _FakeNode(name="leaf", tree_depth=3)
     lower_parent = _FakeNode(name="lower_parent", tree_depth=2)
     upper_parent = _FakeNode(name="upper_parent", tree_depth=1)
@@ -135,6 +139,7 @@ def test_depth_waves_process_deeper_dirty_nodes_before_shallower_ancestors() -> 
 
 
 def test_default_recompute_uses_full_current_child_snapshot() -> None:
+    """Verify default recompute uses full current child snapshot."""
     changed_child = _FakeNode(name="changed_child", tree_depth=2)
     sibling = _FakeNode(name="sibling", tree_depth=2)
     grandchild = _FakeNode(name="grandchild", tree_depth=3)

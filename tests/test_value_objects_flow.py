@@ -2,13 +2,12 @@
 
 from collections.abc import Sequence
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from valanga import Color, Outcome, OverEvent
 from valanga.evaluations import Certainty, Value
 
 from anemone.node_evaluation.common import ValueCandidate, ValueCandidateSource
-from anemone.node_evaluation.common.node_value_evaluation import NodeValueEvaluation
 from anemone.node_evaluation.direct.node_direct_evaluator import (
     DirectValueInvariantError,
     EvaluationQueries,
@@ -19,6 +18,9 @@ from anemone.node_evaluation.tree.adversarial.node_minmax_evaluation import (
 )
 from anemone.objectives import Objective
 from tests.structural_node_helpers import make_structural_tree_node
+
+if TYPE_CHECKING:
+    from anemone.node_evaluation.common.node_value_evaluation import NodeValueEvaluation
 
 
 class _OverDetector:
@@ -156,6 +158,7 @@ def test_non_terminal_evaluation_sets_direct_value() -> None:
 
 
 def test_non_terminal_batch_evaluation_rejects_estimate_with_over_event() -> None:
+    """Verify non terminal batch evaluation rejects estimate with over event."""
     evaluator = NodeDirectEvaluator(
         master_state_evaluator=_InvalidEstimateWithOverBatchValueEvaluator()
     )
@@ -173,6 +176,7 @@ def test_non_terminal_batch_evaluation_rejects_estimate_with_over_event() -> Non
 
 
 def test_non_terminal_batch_evaluation_rejects_terminal_certainty() -> None:
+    """Verify non terminal batch evaluation rejects terminal certainty."""
     evaluator = NodeDirectEvaluator(
         master_state_evaluator=_InvalidTerminalBatchValueEvaluator()
     )
@@ -236,7 +240,8 @@ def test_add_query_does_not_require_algorithm_node_is_over() -> None:
     node = _make_node(node_id=4, turn=Color.WHITE, base_score=0.0, is_terminal=True)
 
     def _legacy_is_over_should_not_be_called() -> bool:
-        raise AssertionError("add_evaluation_query should use is_terminal()")
+        error_message = "add_evaluation_query should use is_terminal()"
+        raise AssertionError(error_message)
 
     node.is_over = _legacy_is_over_should_not_be_called
     queries = EvaluationQueries()
@@ -294,6 +299,7 @@ def _protocol_score(eval_like: NodeValueEvaluation) -> float:
 
 
 def test_node_tree_evaluation_protocol_exposes_value_api() -> None:
+    """Verify node tree evaluation protocol exposes value api."""
     node = _make_node(node_id=99, turn=Color.WHITE, base_score=0.4, is_terminal=False)
     node.tree_evaluation.direct_value = Value(
         score=0.4, certainty=Certainty.ESTIMATE, over_event=None

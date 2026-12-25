@@ -1,4 +1,4 @@
-# Selective rollout allocation — Anemone P1 / Chipiron P2
+# Selective rollout allocation
 
 This opt-in strategy opens the requested initial batch, allocates distinct actions
 per parent, and runs one continuation per allocated action. The complete batch
@@ -7,7 +7,7 @@ refresh phases. There is no preliminary evaluator pass and no Linoo change.
 
 ## Inspection and architecture
 
-The branch starts at verified main `fce3308f73971b11192b73bf6ca61eb34dcdbed8`
+The original P1 review started at verified main `fce3308f73971b11192b73bf6ca61eb34dcdbed8`
 (tree `35988f04474cda2ade798965f1a1e74b2f5e14a3`). GitHub main was checked on
 2026-12-22; its tree equals released 0.6.0 (`be31840063ba041dd27ff1d37f3c59e7cf2f2a49`).
 The local checkout was clean. Other branches, worktrees, environments and
@@ -17,14 +17,14 @@ Reviewed the executor, selectors, reports, branch-opening service, expansion
 factory, tree manager, `TreeExploration.step`, Linoo/ALL_CHILDREN, state handles,
 and checkpoint RNG paths. Relevant upstream history includes
 [PR 74](https://github.com/victorgabillon/anemone/pull/74) (independent rollout
-RNG recovery), PR 75 (Linoo checkpoint cache freshness), and the still-open
+RNG recovery), PR 75 (Linoo checkpoint cache freshness) and
 [PR 78](https://github.com/victorgabillon/anemone/pull/78) (live checkpoint adoption).
-This implementation does not incorporate the open adoption branch.
+PR 78 was closed without merging. Selective rollout recovery does not require it.
 
-Chipiron's `environments/morpion/bootstrap/runtime/rollout_logging.py` currently
-constructs `RolloutExpansionConfig` and consumes the existing summary/path fields.
-Its existing configurations remain legacy interleaved expansion. No Chipiron
-source or production configuration was changed.
+At the time of the P1 review, Chipiron used interleaved expansion. For a specific
+run, inspect the saved allocation configuration and its producer revision.
+Availability of selective allocation in the library alone cannot establish
+that an experiment collected comparisons.
 
 Responsibilities remain narrow:
 
@@ -58,22 +58,25 @@ original ranks. Existing Zipf routines and their RNG consumption are unchanged.
 ```python
 from anemone.rollouts import RolloutAllocationConfig
 from anemone.tree_manager import (
-    OpeningExpansionConfig, OpeningExpansionKind,
-    RolloutActionSelectorKind, RolloutExpansionConfig,
+    OpeningExpansionConfig,
+    OpeningExpansionKind,
+    RolloutActionSelectorKind,
+    RolloutExpansionConfig,
 )
 
-search_args.opening_expansion = OpeningExpansionConfig(
+opening_expansion = OpeningExpansionConfig(
     kind=OpeningExpansionKind.ROLLOUT,
     rollout=RolloutExpansionConfig(
         max_extra_steps=128,
         action_selector_kind=RolloutActionSelectorKind.RANDOM_LEGAL_PREFER_OPENABLE,
-        random_seed=17,                  # Continuation stream; never reseed per action.
+        random_seed=17,  # Continuation stream; never reseed per action.
         stop_on_existing_node=False,
         allocation=RolloutAllocationConfig(count=2, random_seed=23),
     ),
 )
 ```
 
+Pass `opening_expansion` as the `SearchArgs.opening_expansion` field.
 Keep the consumer's Linoo and ALL_CHILDREN settings. Omitting `allocation` preserves
 legacy interleaving and its RNG stream. Count two is only consumer configuration;
 zero and larger counts are supported. Built-ins select `min(count, candidates)`;
@@ -87,7 +90,7 @@ defaults. Retain incomplete evidence, exclude it from initial actor training,
 and measure the completed-comparison fraction alongside interruption counts and
 usable comparisons per hour.
 Excluding incomplete comparisons can bias training against long trajectories;
-P2 owns that acceptance rule and the later actor's proposed 10% exploration.
+The consumer owns that acceptance rule and any exploration policy.
 
 For ranked allocation, pass `rollout_allocator=ZipfRolloutAllocator(action_scores)`
 to the public search constructor. For actor continuation, independently pass
@@ -206,10 +209,9 @@ fingerprint. It therefore refuses selective configurations/payloads and live
 selective overrides. Existing prepared-evaluator configurations keep working.
 P2 must either use the ordinary evaluator-refresh path or separately qualify a
 prepared-evaluator recipe that captures the new stream; do not bypass admission.
-This is the principal integration limitation of this candidate.
-The supplied review found ordinary `apply_node_value_updates()` reevaluation in
-Chipiron main `51a3f4fe363acea285a7d2c06828b57016c37637`. P2 still needs to confirm
-the actual local bootstrap candidate, including its queued reevaluation changes.
+This is a limitation of prepared-evaluator v1, not of ordinary reevaluation.
+Consumers must verify their own activation and queued-reevaluation paths against
+the exact installed versions; a library release does not qualify an experiment.
 
 The ordinary one-ply executor is unchanged. Legacy rollout expansion retains its
 opening/continuation order, node-creation conditions, selector calls and RNG draws.
@@ -229,95 +231,19 @@ and retain another event alongside earlier observations. Model identity, dataset
 authentication, losses and refresh scheduling stay in Chipiron. No replay worker,
 actor training, neural dependency or evaluator objective change is included here.
 
-## External validation gates
+## Validation and release history
 
-Tests are prepared, not executed by Codex. The small real-tree integration case
-opens 20 initial children, continues two injected actions, asserts no child is
-prematurely evaluated, checks the complete batch reaches evaluation and backup,
-and checks that an **unallocated** child can determine the root's backed-up value.
-Other focused cases cover count boundaries, fixed-rank Zipf, randomized ties, invalid
-outputs, budgets, terminal initial actions, shared children/endpoints, traversals,
-multiple parents, native pre-trimming, opening completeness, legacy order, and
-checkpoint continuation with a zero-capacity decoded-state cache. Tie symmetry is
-checked by exhaustive permutations of four actions for every two-rank draw, with
-no statistical threshold; seed and advanced-state reproducibility are also covered.
-Recovery cases cover typed, JSON, both sharded layouts and both streaming layouts:
-uniform/distinct/tied ranking, absent/null continuation state rejection, allocation
-state/configuration mismatch, deterministic selectors and injected policies.
-Materialized split loading rejects an absent continuation-state key at its existing
-metadata-completeness check; other missing-state cases reach runtime RNG validation.
-Existing legacy fallback tests remain in the focused gate. Budget cases check the
-selective path histogram, zero-path and multiple-parent interruptions, and legacy
-initial-budget stop accounting.
+The 0.7.0 implementation passed 2,131 installed-package tests with no failures or
+skips, plus static and packaging checks; see the [changelog](../CHANGELOG.md).
+Earlier P1 review notes and unsuccessful intermediate qualification attempts remain
+in Git history and their retained external receipts. They are historical evidence,
+not instructions to rerun an already qualified release.
 
-The owner-run `focused-02` gate on commit `940577e4c0ee8d74d45808b4eb44880122ecee93`
-completed with 367 passing tests and three failing assertions. The revised tests
-account for existing nonterminal depth scaling and the earlier split-schema
-rejection described above. Production code is unchanged by these corrections.
-Retain `focused-02` as failure evidence; the revised candidate needs a new focused
-PASS before FULL qualification.
-
-The subsequent owner-run `focused-04` gate on commit
-`22e8a0796844903753115aed56cfe21f1b7d9d68` passed all 370 tests without skips.
-`full-04` passed environment checks, Ruff, formatting and Pylint, then stopped on
-three mypy errors. The manager factory now preserves the concrete state type
-through policy injection and its return type. The allocator's defensive tuple
-check explicitly views the callback result as an object, retaining rejection of
-malformed untyped callbacks without an unreachable typed branch. These changes
-preserve rollout behavior; the new positive type contract checks state preservation.
-Mypy, Pyright and the existing negative type contracts now run in the focused gate
-as well as FULL. Preserve all earlier evidence; the changed source needs a new
-focused PASS before FULL.
-
-`focused-05` on commit `e6f692c02d498211d4f9aa9fcfd24dcb3c9f45e0` passed mypy
-for all 305 checked files. Pyright then flagged the defensive integer check on
-the annotated allocation count. That check now explicitly views the input as an
-object, preserving runtime rejection of non-integers, booleans and negative
-counts. The existing invalid-count tests remain in the focused gate. Negative
-type contracts and pytest were not reached in this run.
-
-Reuse the existing Python 3.14.10 test/tool environments at
-`/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217/{test-env,tool-env}`.
-Their installed package versions and dependency direct URLs were inspected.
-The runner records versions, distribution RECORD hashes and URLs again, and refuses
-version drift. It never installs dependencies, creates environments or calls a downloader.
-These are reused qualified dependencies, not a fresh environment qualification.
-
-There are **two new validation output directories**, one for each gate; allow
-**2 GiB total retention**, with a 2 GiB free-space preflight before each run.
-Focused active-time cap: **300 seconds**. FULL cap: **1,800 seconds**, plus up to
-five seconds to terminate a timed-out process group. These are validation runs,
-not scientific trajectories. Preserve failed evidence and do not rerun successful
-gates without a source change or new concern.
-
-From the clean committed candidate checkout:
-
-```bash
-cd /home/pompote/oldata/victor/anemone
-validation_python=/home/pompote/oldata/victor/audits/anemone-recursive-estimates-20261217/test-env/bin/python
-validation_root=/home/pompote/oldata/victor/audits/anemone-selective-rollout-20261222
-candidate_commit=$(git rev-parse HEAD)
-"$validation_python" -I -B scripts/validate_selective_rollouts.py focused \
-  --commit "$candidate_commit" --output "$validation_root/focused-06"
-printf 'Focused exit code: %s\n' "$?"
-```
-
-Stop here and review `focused-06/RESULT.json`, the type-check logs, `pytest.log`
-and `junit.xml` (if the gate reached pytest).
-Return failures for analysis. Only after an exact-source PASS, run the single FULL
-qualification (all tests on an extracted built wheel, branch coverage, strict
-lint/type contracts, offline wheel/sdist build and strict package metadata):
-
-```bash
-"$validation_python" -I -B scripts/validate_selective_rollouts.py full \
-  --commit "$candidate_commit" --focused "$validation_root/focused-06/RESULT.json" \
-  --output "$validation_root/full-06"
-printf 'FULL exit code: %s\n' "$?"
-```
-
-Success requires process exit zero and `status: PASS`, with the intended commit
-and tree in `RESULT.json`. Commands, elapsed times, individual exit codes, logs,
-JUnit and coverage remain under the output directory. Output paths must be new.
-Missing dependencies stop the gate; request approval before any download.
-No benchmarks or experiments are launched. No push, merge, release or production
-activation is authorized by these commands.
+For changes, start with [allocator cases](../tests/test_selective_rollouts.py),
+[the complete search fixture](../tests/test_selective_rollout_integration.py) and
+[rollout RNG recovery](../tests/test_checkpoint_rollout_rng.py). The repository's
+[Tox configuration](../pyproject.toml) and [CI](../.github/workflows/ci.yaml) define
+broader validation. The existing [qualification runner](../scripts/validate_selective_rollouts.py)
+records exact source, commands, results and package evidence when that gate is
+required. Follow applicable execution policies and use new evidence destinations;
+never overwrite earlier results or modify a frozen validation environment.

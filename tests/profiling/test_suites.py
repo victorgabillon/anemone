@@ -1,8 +1,6 @@
 """Tests for profiling suite registration, execution, and CLI support."""
 
-from pathlib import Path
-
-import pytest
+from typing import TYPE_CHECKING
 
 from anemone.profiling import cli, scenarios, suites
 from anemone.profiling.artifacts import RunStatus
@@ -10,6 +8,11 @@ from anemone.profiling.scenarios import ProfilingScenario
 from anemone.profiling.suite_artifacts import load_suite_run_result
 from anemone.profiling.suite_runner import run_suite
 from anemone.profiling.suites import ProfilingSuite, get_suite, list_suites
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_baseline_suite_is_registered() -> None:

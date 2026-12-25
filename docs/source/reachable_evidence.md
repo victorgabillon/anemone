@@ -235,7 +235,9 @@ A loop managing multiple quantities calls the native step once:
 ```python
 terminal = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
 local_bound = ReachableEvidencePropagator(
-    search, order=ObservationOrder.MAX, local_value=consumer_local_bound,
+    search,
+    order=ObservationOrder.MAX,
+    local_value=consumer_local_bound,
 )
 search.step()
 terminal.update()

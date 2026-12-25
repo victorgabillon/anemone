@@ -39,24 +39,24 @@ class _Node:
     id: int
     state: _State
     tree_depth: int
-    branches_children: dict[int, "_Node | None"] = field(default_factory=dict)
+    branches_children: dict[int, _Node | None] = field(default_factory=dict)
     all_branches_generated: bool = False
     non_opened_branches: set[int] = field(default_factory=set)
-    parent_nodes: dict["_Node", set[int]] = field(default_factory=dict)
+    parent_nodes: dict[_Node, set[int]] = field(default_factory=dict)
 
-    def add_parent(self, branch_key: int, new_parent_node: "_Node") -> None:
+    def add_parent(self, branch_key: int, new_parent_node: _Node) -> None:
         """Record an incoming edge."""
         self.parent_nodes.setdefault(new_parent_node, set()).add(branch_key)
 
-    def iter_child_links(self) -> Iterator[tuple[int, "_Node | None"]]:
+    def iter_child_links(self) -> Iterator[tuple[int, _Node | None]]:
         """Iterate structural child links."""
         return iter(self.branches_children.items())
 
-    def child_for_branch(self, branch: int) -> "_Node | None":
+    def child_for_branch(self, branch: int) -> _Node | None:
         """Return one linked child."""
         return self.branches_children.get(branch)
 
-    def set_child_for_branch(self, branch: int, child: "_Node | None") -> None:
+    def set_child_for_branch(self, branch: int, child: _Node | None) -> None:
         """Set one linked child."""
         self.branches_children[branch] = child
 

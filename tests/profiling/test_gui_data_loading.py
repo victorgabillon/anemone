@@ -1,8 +1,7 @@
 """Tests for profiling GUI artifact-loading helpers."""
 
 from pathlib import Path
-
-import pytest
+from typing import TYPE_CHECKING
 
 from anemone.profiling.gui.data_loading import (
     discover_runs,
@@ -15,6 +14,9 @@ from anemone.profiling.gui.data_loading import (
 )
 from anemone.profiling.runner import run_scenario
 from anemone.profiling.suite_runner import run_suite
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_load_run_and_extract_component_summary(tmp_path: Path) -> None:

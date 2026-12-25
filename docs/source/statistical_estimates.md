@@ -30,7 +30,9 @@ Construction requires equal endpoints for `EXACT_INPUT` and `DIRECT_SEED`.
 
 ```python
 from anemone.evidence import (
-    StatisticalInput, recursive_estimates, snapshot_nodes_bottom_up,
+    StatisticalInput,
+    recursive_estimates,
+    snapshot_nodes_bottom_up,
 )
 
 # These facts must be authenticated against the SAME snapshot identity.
@@ -129,6 +131,7 @@ that node's player's perspective. Then use the same MAX reducer at every node:
 
 ```python
 from anemone.evidence import StatisticalEstimate
+
 
 def to_parent(parent, child_id, child):
     # players is authenticated metadata from the same frozen graph.

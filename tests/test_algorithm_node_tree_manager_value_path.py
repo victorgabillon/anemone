@@ -25,10 +25,10 @@ class _FakeNode:
     tree_depth: int
     state: Any = field(default_factory=SimpleNamespace)
     tree_evaluation: Any = field(default_factory=SimpleNamespace)
-    branches_children: dict[int, "_FakeNode | None"] = field(default_factory=dict)
-    parent_nodes: dict["_FakeNode", set[int]] = field(default_factory=dict)
+    branches_children: dict[int, _FakeNode | None] = field(default_factory=dict)
+    parent_nodes: dict[_FakeNode, set[int]] = field(default_factory=dict)
 
-    def iter_child_links(self) -> Iterator[tuple[int, "_FakeNode | None"]]:
+    def iter_child_links(self) -> Iterator[tuple[int, _FakeNode | None]]:
         """Iterate structural child links."""
         return iter(self.branches_children.items())
 
@@ -151,6 +151,7 @@ def _algorithm_node(node_id: int, *, tree_depth: int) -> AlgorithmNode[Any]:
 
 
 def test_update_backward_routes_expansion_children_through_value_propagator() -> None:
+    """Verify update backward routes expansion children through value propagator."""
     root = _FakeNode(id=1, tree_depth=0)
     created_child = _FakeNode(id=2, tree_depth=1)
     existing_child = _FakeNode(id=3, tree_depth=1)
@@ -184,6 +185,7 @@ def test_update_backward_routes_expansion_children_through_value_propagator() ->
 
 
 def test_evaluate_expansions_only_stages_newly_created_nodes() -> None:
+    """Verify evaluate expansions only stages newly created nodes."""
     root = _FakeNode(id=1, tree_depth=0)
     created_child = _algorithm_node(2, tree_depth=1)
     existing_child = _algorithm_node(3, tree_depth=1)
@@ -224,6 +226,7 @@ def test_evaluate_expansions_only_stages_newly_created_nodes() -> None:
 def test_propagate_depth_index_routes_expansion_children_through_depth_propagator() -> (
     None
 ):
+    """Verify propagate depth index routes expansion children through depth propagator."""
     root = _FakeNode(id=1, tree_depth=0)
     created_child = _FakeNode(id=2, tree_depth=1)
     existing_child = _FakeNode(id=3, tree_depth=1)
@@ -262,6 +265,7 @@ def test_propagate_depth_index_routes_expansion_children_through_depth_propagato
 def test_refresh_exploration_indices_remains_a_separate_explicit_step(
     monkeypatch: Any,
 ) -> None:
+    """Verify refresh exploration indices remains a separate explicit step."""
     value_propagator = _SpyValuePropagator()
     manager = _build_manager(value_propagator=value_propagator)
     recorded_calls: list[tuple[object, object]] = []
@@ -286,6 +290,7 @@ def test_refresh_exploration_indices_remains_a_separate_explicit_step(
 def test_reevaluate_nodes_routes_changed_nodes_through_local_propagation_and_refresh(
     monkeypatch: Any,
 ) -> None:
+    """Verify reevaluate nodes routes changed nodes through local propagation and refresh."""
     changed_child = _algorithm_node(2, tree_depth=1)
     unchanged_child = _algorithm_node(3, tree_depth=1)
     value_propagator = _SpyValuePropagator()

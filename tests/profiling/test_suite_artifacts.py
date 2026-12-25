@@ -1,6 +1,6 @@
 """Tests for suite-level profiling artifacts."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from anemone.profiling.artifacts import RunStatus
 from anemone.profiling.suite_artifacts import (
@@ -10,6 +10,9 @@ from anemone.profiling.suite_artifacts import (
     load_suite_run_result,
     save_suite_run_result,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_suite_run_result_round_trips_through_json(tmp_path: Path) -> None:

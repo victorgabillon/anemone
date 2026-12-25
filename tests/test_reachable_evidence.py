@@ -66,6 +66,7 @@ def _compute(
 
 @pytest.mark.parametrize("order", list(ObservationOrder))
 def test_single_terminal_and_explicit_absence(order: ObservationOrder) -> None:
+    """Verify single terminal and explicit absence."""
     result = _compute([_Row("leaf", value=0.0), _Row("unknown")], order)
     assert result["leaf"] == ReachableObservation(0.0, "leaf")
     assert result["unknown"] is None
@@ -80,6 +81,7 @@ def test_single_terminal_and_explicit_absence(order: ObservationOrder) -> None:
 def test_multiple_terminals_and_shared_descendant(
     order: ObservationOrder, expected: float
 ) -> None:
+    """Verify multiple terminals and shared descendant."""
     rows = [
         _Row("low", value=65.0),
         _Row("high", value=80.0),
@@ -97,6 +99,7 @@ def test_multiple_terminals_and_shared_descendant(
 def test_ties_include_local_node_and_ignore_input_order(
     order: ObservationOrder,
 ) -> None:
+    """Verify ties include local node and ignore input order."""
     for children in [("z", "a"), ("a", "z")]:
         result = _compute(
             [_Row("z", value=75.0), _Row("a", value=75.0), _Row("root", children)],
@@ -110,6 +113,7 @@ def test_ties_include_local_node_and_ignore_input_order(
 
 
 def test_minimax_witness_is_not_a_guaranteed_outcome() -> None:
+    """Verify minimax witness is not a guaranteed outcome."""
     rows = [
         _Row("win", value=1.0),
         _Row("loss", value=-1.0),
@@ -163,6 +167,7 @@ def test_generic_reuse_peak_memory_and_two_quantities_in_one_pass() -> None:
     ],
 )
 def test_invalid_graph_input_is_rejected(rows: list[_Row]) -> None:
+    """Verify invalid graph input is rejected."""
     with pytest.raises(ReachableEvidenceError):
         _compute(rows)
 
@@ -171,17 +176,20 @@ def test_invalid_graph_input_is_rejected(rows: list[_Row]) -> None:
     "score", [float("nan"), float("inf"), -float("inf"), True, 10**400, "75"]
 )
 def test_invalid_observation_is_rejected(score: float) -> None:
+    """Verify invalid observation is rejected."""
     with pytest.raises(ReachableEvidenceError):
         _compute([_Row("node", value=score)])
 
 
 def test_order_must_be_explicit_even_for_empty_input() -> None:
+    """Verify order must be explicit even for empty input."""
     with pytest.raises(ReachableEvidenceError):
         _compute([], cast("ObservationOrder", "max"))
 
 
 @pytest.mark.parametrize("order", list(ObservationOrder))
 def test_against_independent_reachability_oracle(order: ObservationOrder) -> None:
+    """Verify against independent reachability oracle."""
     random = Random(1729)
     for _ in range(10):
         rows = [
@@ -215,6 +223,7 @@ def test_against_independent_reachability_oracle(order: ObservationOrder) -> Non
 
 
 def test_result_does_not_retain_nodes_and_is_read_only() -> None:
+    """Verify result does not retain nodes and is read only."""
     row = _Row("node", value=12.0)
     ref = weakref.ref(row)
     result = _compute(iter([row]))
@@ -229,7 +238,8 @@ class _ForbiddenStateHandle:
     """Make any accidental lazy-state access fail the test immediately."""
 
     def get(self) -> Any:
-        raise AssertionError("Evidence must not materialize positions")
+        error_message = "Evidence must not materialize positions"
+        raise AssertionError(error_message)
 
 
 def _node(node_id: int, depth: int, value: Value) -> AlgorithmNode[Any]:
@@ -314,6 +324,7 @@ def _search_facts(nodes: list[AlgorithmNode[Any]]) -> tuple[object, ...]:
 
 
 def test_masked_terminal_improves_without_changing_estimate_or_pv() -> None:
+    """Verify masked terminal improves without changing estimate or pv."""
     root = _node(0, 0, Value(0.0, Certainty.ESTIMATE))
     optimistic = _node(1, 1, Value(90.0, Certainty.ESTIMATE))
     branch = _node(2, 1, Value(0.0, Certainty.ESTIMATE))
@@ -346,6 +357,7 @@ def _scalar(value: object | None) -> float | None:
 
 
 def test_real_live_and_exported_metadata_agree_without_state_access() -> None:
+    """Verify real live and exported metadata agree without state access."""
     root = _node(0, 0, Value(90.0, Certainty.ESTIMATE))
     leaf = _node(1, 1, _terminal(75.0))
     _connect(root, leaf)
@@ -381,6 +393,7 @@ def test_real_live_and_exported_metadata_agree_without_state_access() -> None:
 
 
 def test_forced_nonterminal_is_not_a_terminal_witness() -> None:
+    """Verify forced nonterminal is not a terminal witness."""
     exact = _node(0, 0, Value(80.0, Certainty.FORCED))
     assert _live(_tree([exact]))["0"] is None
     assert exact.tree_evaluation.has_exact_value()
@@ -388,6 +401,7 @@ def test_forced_nonterminal_is_not_a_terminal_witness() -> None:
 
 @pytest.mark.parametrize("defect", ["child", "backup", "event"])
 def test_inconsistent_live_terminal_facts_are_rejected(defect: str) -> None:
+    """Verify inconsistent live terminal facts are rejected."""
     terminal = _node(0, 0, _terminal(75.0))
     if defect == "child":
         _connect(terminal, _node(1, 1, _terminal(76.0)))
@@ -411,6 +425,7 @@ def test_inconsistent_live_terminal_facts_are_rejected(defect: str) -> None:
     ],
 )
 def test_inconsistent_exported_terminal_facts_are_rejected(field: str) -> None:
+    """Verify inconsistent exported terminal facts are rejected."""
     node = build_training_node_snapshot(
         _node(0, 0, _terminal(75.0)),
         direct_value_extractor=_scalar,
@@ -430,6 +445,7 @@ def test_inconsistent_exported_terminal_facts_are_rejected(field: str) -> None:
 
 
 def test_existing_shared_subtree_becomes_reachable_without_a_new_terminal() -> None:
+    """Verify existing shared subtree becomes reachable without a new terminal."""
     leaf = _node(3, 2, _terminal(75.0))
     root = _node(0, 0, Value(90.0, Certainty.ESTIMATE))
     left = _node(1, 1, Value(90.0, Certainty.ESTIMATE))
@@ -447,6 +463,7 @@ def test_existing_shared_subtree_becomes_reachable_without_a_new_terminal() -> N
 
 @pytest.mark.parametrize("defect", ["bucket", "edge"])
 def test_live_depth_inconsistency_is_rejected(defect: str) -> None:
+    """Verify live depth inconsistency is rejected."""
     root = _node(0, 0, Value(0.0, Certainty.ESTIMATE))
     leaf = _node(1, 1, _terminal(75.0))
     _connect(root, leaf)
@@ -467,4 +484,5 @@ def test_live_depth_inconsistency_is_rejected(defect: str) -> None:
     [best_reachable, reduce_reachable, live_nodes_bottom_up, snapshot_terminal_score],
 )
 def test_public_annotations_are_resolvable(target: object) -> None:
+    """Verify public annotations are resolvable."""
     assert get_type_hints(target)

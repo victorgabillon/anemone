@@ -54,6 +54,10 @@ The canonical public entry point is `anemone.factory.create_search`.
 - Use `TreeAndValueBranchSelector` only when you want the higher-level
   one-shot recommendation wrapper instead of driving the runtime directly.
 
+The following wiring sketch requires the domain-specific collaborators listed
+in its comments. For a complete executable search fixture, see the
+[selective rollout integration test](tests/test_selective_rollout_integration.py).
+
 ```python
 from random import Random
 
@@ -112,6 +116,10 @@ print(result.branch_recommendation.recommended_name)
 - Exploration-index payloads are refreshed for the next iteration.
 
 ## Documentation
+
+- [Selective rollout allocation](docs/selective_rollouts.md) covers allocation,
+  continuation, shared budgets and checkpoint recovery.
+- [Contributor guidance](AGENTS.md) maps search changes to regression tests.
 
 - [Reachable observations](docs/source/reachable_evidence.md) shows how to find
   the highest or lowest observed score and its source. Use `best_reachable`

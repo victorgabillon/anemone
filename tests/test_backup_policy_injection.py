@@ -67,10 +67,10 @@ class _FakeNode:
 
     tree_depth: int
     tree_evaluation: _FakeTreeEvaluation
-    branches_children: dict[int, "_FakeNode | None"] = field(default_factory=dict)
-    parent_nodes: dict["_FakeNode", set[int]] = field(default_factory=dict)
+    branches_children: dict[int, _FakeNode | None] = field(default_factory=dict)
+    parent_nodes: dict[_FakeNode, set[int]] = field(default_factory=dict)
 
-    def iter_child_links(self) -> Iterator[tuple[int, "_FakeNode | None"]]:
+    def iter_child_links(self) -> Iterator[tuple[int, _FakeNode | None]]:
         """Iterate structural child links."""
         return iter(self.branches_children.items())
 

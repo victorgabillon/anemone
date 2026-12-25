@@ -108,6 +108,7 @@ def _exact_leaf(
 
 
 def test_adversarial_objective_matches_existing_ordering_adapter() -> None:
+    """Verify adversarial objective matches existing ordering adapter."""
     ordering = EvaluationOrdering(win_score=1.0, draw_score=0.0, loss_score=-1.0)
     objective = AdversarialZeroSumObjective(evaluation_ordering=ordering)
     win = Value(
@@ -139,6 +140,7 @@ def test_adversarial_objective_matches_existing_ordering_adapter() -> None:
 
 
 def test_adversarial_objective_interpretation_depends_on_turn() -> None:
+    """Verify adversarial objective interpretation depends on turn."""
     objective = AdversarialZeroSumObjective()
     lower = Value(score=0.2, certainty=Certainty.ESTIMATE)
     higher = Value(score=0.8, certainty=Certainty.ESTIMATE)
@@ -148,6 +150,7 @@ def test_adversarial_objective_interpretation_depends_on_turn() -> None:
 
 
 def test_adversarial_objective_terminal_order_matches_existing_behavior() -> None:
+    """Verify adversarial objective terminal order matches existing behavior."""
     objective = AdversarialZeroSumObjective()
     win = Value(
         score=-5.0,
@@ -171,18 +174,20 @@ def test_adversarial_objective_terminal_order_matches_existing_behavior() -> Non
 
 
 def test_adversarial_objective_rejects_unsupported_turn_types() -> None:
+    """Verify adversarial objective rejects unsupported turn types."""
     objective = AdversarialZeroSumObjective()
     estimate = Value(score=0.5, certainty=Certainty.ESTIMATE)
     state = SimpleNamespace(turn="solo")
 
     with pytest.raises(
         TypeError,
-        match="AdversarialZeroSumObjective requires state.turn to be a valanga.Color",
+        match=r"AdversarialZeroSumObjective requires state.turn to be a valanga.Color",
     ):
         objective.evaluate_value(estimate, state)
 
 
 def test_minimax_best_branch_uses_injected_objective() -> None:
+    """Verify minimax best branch uses injected objective."""
     parent_tree_node = make_structural_tree_node(
         node_id=0,
         state=_state(Color.WHITE),
@@ -205,6 +210,7 @@ def test_minimax_best_branch_uses_injected_objective() -> None:
 
 
 def test_minimax_branch_order_prefers_shorter_exact_win_lines() -> None:
+    """Verify minimax branch order prefers shorter exact win lines."""
     parent_tree_node = make_structural_tree_node(
         node_id=0,
         state=_state(Color.WHITE),
@@ -234,6 +240,7 @@ def test_minimax_branch_order_prefers_shorter_exact_win_lines() -> None:
 
 
 def test_minimax_branch_order_prefers_longer_exact_loss_lines() -> None:
+    """Verify minimax branch order prefers longer exact loss lines."""
     parent_tree_node = make_structural_tree_node(
         node_id=0,
         state=_state(Color.WHITE),

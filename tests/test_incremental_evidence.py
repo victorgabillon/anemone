@@ -2,8 +2,7 @@
 
 import gc
 import weakref
-from pathlib import Path
-from typing import Any, get_type_hints
+from typing import TYPE_CHECKING, Any, get_type_hints
 
 import pytest
 from valanga.evaluations import Certainty, Value
@@ -29,6 +28,9 @@ from tests.test_reachable_evidence import (
     _terminal,
     _tree,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def shell(nodes: list[Any]) -> Any:
@@ -97,6 +99,7 @@ def parity(
 def test_every_wave_diamond_connection_only_ties_and_multiple_depths(
     order: Any,
 ) -> None:
+    """Verify every wave diamond connection only ties and multiple depths."""
     root = _node(0, 0, Value(90.0, Certainty.ESTIMATE))
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=order)
@@ -125,6 +128,7 @@ def test_every_wave_diamond_connection_only_ties_and_multiple_depths(
 
 
 def test_masked_terminal_wave_ignores_unchanged_value_and_pv() -> None:
+    """Verify masked terminal wave ignores unchanged value and pv."""
     root, optimistic, branch = [
         _node(i, depth, Value(score, Certainty.ESTIMATE))
         for i, depth, score in [(0, 0, 0), (1, 1, 90), (2, 1, 0)]
@@ -158,6 +162,7 @@ def test_masked_terminal_wave_ignores_unchanged_value_and_pv() -> None:
 def test_generic_local_observations_can_be_removed_or_worsened_explicitly(
     order: Any,
 ) -> None:
+    """Verify generic local observations can be removed or worsened explicitly."""
     root, child = [_node(i, i, Value(0.0, Certainty.ESTIMATE)) for i in range(2)]
     _connect(root, child)
     search = shell([root, child])
@@ -180,6 +185,7 @@ def test_generic_local_observations_can_be_removed_or_worsened_explicitly(
     "value", [_terminal(0), Value(12, Certainty.FORCED), Value(0, Certainty.ESTIMATE)]
 )
 def test_root_and_absent_evidence(value: Any) -> None:
+    """Verify root and absent evidence."""
     root = _node(0, 0, value)
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
@@ -188,6 +194,7 @@ def test_root_and_absent_evidence(value: Any) -> None:
 
 
 def test_no_observation_stops_before_grandparent() -> None:
+    """Verify no observation stops before grandparent."""
     root, parent = [_node(i, i, Value(0, Certainty.ESTIMATE)) for i in range(2)]
     _connect(root, parent)
     search = shell([root, parent])
@@ -199,6 +206,7 @@ def test_no_observation_stops_before_grandparent() -> None:
 
 
 def test_two_independent_quantities_share_one_native_expansion() -> None:
+    """Verify two independent quantities share one native expansion."""
     root = _node(0, 0, Value(0, Certainty.ESTIMATE))
     search = shell([root])
     terminal = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
@@ -223,6 +231,7 @@ def test_two_independent_quantities_share_one_native_expansion() -> None:
     "problem", ["skipped-wave", "reused-id", "nan", "cycle", "missing-parent"]
 )
 def test_invalid_update_refuses_all_subsequent_reads(problem: str) -> None:
+    """Verify invalid update refuses all subsequent reads."""
     root = _node(0, 0, Value(0, Certainty.ESTIMATE))
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
@@ -245,6 +254,7 @@ def test_invalid_update_refuses_all_subsequent_reads(problem: str) -> None:
 
 
 def test_runtime_identity_rollback_and_invalid_installation() -> None:
+    """Verify runtime identity rollback and invalid installation."""
     root = _node(0, 0, _terminal(1))
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
@@ -264,6 +274,7 @@ def test_runtime_identity_rollback_and_invalid_installation() -> None:
 
 
 def test_propagator_does_not_keep_runtime_or_nodes_alive() -> None:
+    """Verify propagator does not keep runtime or nodes alive."""
     root = _node(0, 0, _terminal(1))
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
@@ -276,12 +287,14 @@ def test_propagator_does_not_keep_runtime_or_nodes_alive() -> None:
 
 
 def test_step_failure_invalidates_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify step failure invalidates evidence."""
     root = _node(0, 0, Value(0, Certainty.ESTIMATE))
     search = shell([root])
     evidence = ReachableEvidencePropagator(search, order=ObservationOrder.MAX)
 
     def broken() -> None:
-        raise RuntimeError("interrupted expansion")
+        error_message = "interrupted expansion"
+        raise RuntimeError(error_message)
 
     monkeypatch.setattr(search, "step", broken)
     with pytest.raises(RuntimeError, match="interrupted"):
@@ -293,6 +306,7 @@ def test_step_failure_invalidates_evidence(monkeypatch: pytest.MonkeyPatch) -> N
 def test_fixed_budget_real_search_and_cold_restore_parity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Verify fixed budget real search and cold restore parity."""
     from anemone.checkpoints import (
         build_search_checkpoint_payload,
         checkpoint_payload_to_jsonable,
@@ -347,7 +361,8 @@ def test_fixed_budget_real_search_and_cold_restore_parity(
     )
 
     def forbid_state(_handle: Any) -> Any:
-        raise AssertionError("Evidence reconstructed a checkpoint position")
+        error_message = "Evidence reconstructed a checkpoint position"
+        raise AssertionError(error_message)
 
     with monkeypatch.context() as patch:
         patch.setattr(CheckpointBackedStateHandle, "get", forbid_state)
@@ -359,6 +374,7 @@ def test_fixed_budget_real_search_and_cold_restore_parity(
 
 
 def test_native_prepared_install_keeps_evidence_and_scientific_contents() -> None:
+    """Verify native prepared install keeps evidence and scientific contents."""
     from anemone.checkpoints import build_search_checkpoint_payload
     from tests.test_prepared_evaluator import Codec, native_bytes, prepared_case, stage
 
@@ -381,6 +397,7 @@ def test_native_prepared_install_keeps_evidence_and_scientific_contents() -> Non
 
 
 def test_public_incremental_annotations_resolve() -> None:
+    """Verify public incremental annotations resolve."""
     for method in (
         ReachableEvidencePropagator.__init__,
         ReachableEvidencePropagator.for_node,
@@ -394,6 +411,7 @@ def test_public_incremental_annotations_resolve() -> None:
 def test_nonempty_terminal_evidence_survives_prepared_install(
     tmp_path: Path, layout: str
 ) -> None:
+    """Verify nonempty terminal evidence survives prepared install."""
     from anemone.checkpoints import (
         load_search_from_sharded_checkpoint,
         load_sharded_search_checkpoint,

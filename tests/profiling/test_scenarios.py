@@ -1,12 +1,15 @@
 """Tests for deterministic profiling scenario registration and execution."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from anemone.profiling.runner import run_scenario
 from anemone.profiling.scenarios import get_scenario, list_scenarios
 from anemone.profiling.storage import load_run_result
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_list_scenarios_includes_deterministic_benchmark_scenarios() -> None:

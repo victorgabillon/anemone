@@ -60,6 +60,7 @@ def _case(
 @pytest.mark.parametrize("size", [0, 1, 2, 5, 20])
 @pytest.mark.parametrize("count", [0, 1, 2, 6])
 def test_open_all_then_continue_subset(size: int, count: int) -> None:
+    """Verify open all then continue subset."""
     root, tree, executor, opened = _case(size, count=count)
     expansions = executor.expand(
         tree=tree, opening_instructions=_instructions(root, list(range(size)))
@@ -95,6 +96,7 @@ def test_open_all_then_continue_subset(size: int, count: int) -> None:
 
 
 def test_uniform_uses_sampling_without_replacement() -> None:
+    """Verify uniform uses sampling without replacement."""
     context = RolloutAllocationContext(None, tuple(range(20)), 2)
     assert uniform_rollout_allocation(context, Random(41)) == tuple(
         Random(41).sample(range(20), 2)
@@ -103,6 +105,7 @@ def test_uniform_uses_sampling_without_replacement() -> None:
 
 
 def test_zipf_fixed_ranks_and_no_shuffle_for_distinct_scores() -> None:
+    """Verify zipf fixed ranks and no shuffle for distinct scores."""
     calls: list[Any] = []
     draws: list[tuple[float, ...]] = []
 
@@ -125,6 +128,7 @@ def test_zipf_fixed_ranks_and_no_shuffle_for_distinct_scores() -> None:
 
 
 def test_zipf_shuffles_only_equal_score_groups() -> None:
+    """Verify zipf shuffles only equal score groups."""
     groups: list[tuple[str, ...]] = []
 
     class ReverseTiesRng(Random):
@@ -147,6 +151,7 @@ def test_equal_score_zipf_is_exchangeable_for_every_two_rank_draw() -> None:
     # Exhaust all tie permutations for each possible ordered pair of sampled
     # ranks. Every pair of action labels must occur equally often, regardless of
     # the Zipf probability of that rank draw. No Monte Carlo threshold is needed.
+    """Verify equal score zipf is exchangeable for every two rank draw."""
     context = RolloutAllocationContext(None, (0, 1, 2, 3), 2)
     allocator = ZipfRolloutAllocator(lambda _: dict.fromkeys(range(4), 1.0))
 
@@ -178,6 +183,7 @@ def test_equal_score_zipf_is_exchangeable_for_every_two_rank_draw() -> None:
 
 
 def test_zipf_ties_reproduce_seed_and_advanced_rng_state() -> None:
+    """Verify zipf ties reproduce seed and advanced rng state."""
     context = RolloutAllocationContext(None, tuple(range(7)), 2)
     allocator = ZipfRolloutAllocator(
         lambda _: {action: float(action // 3) for action in range(7)}
@@ -197,6 +203,7 @@ def test_zipf_ties_reproduce_seed_and_advanced_rng_state() -> None:
     "scores", [{0: float("nan"), 1: 2}, {0: 1}, {0: 1, 1: 2, 2: 3}]
 )
 def test_bad_zipf_scores_are_rejected(scores: Any) -> None:
+    """Verify bad zipf scores are rejected."""
     with pytest.raises(ValueError, match="scores"):
         ZipfRolloutAllocator(lambda _: scores)(
             RolloutAllocationContext(None, (0, 1), 2), Random(0)
@@ -205,6 +212,7 @@ def test_bad_zipf_scores_are_rejected(scores: Any) -> None:
 
 @pytest.mark.parametrize("selected", [(0, 0), (999,), (0, 1, 2), [0], None])
 def test_invalid_allocator_never_runs_continuations(selected: Any) -> None:
+    """Verify invalid allocator never runs continuations."""
     root, tree, executor, opened = _case()
     executor.rollout_allocator = lambda context, rng: selected
     with pytest.raises((TypeError, ValueError)):
@@ -218,6 +226,7 @@ def test_invalid_allocator_never_runs_continuations(selected: Any) -> None:
 
 @pytest.mark.parametrize("budget_limit", [0, 1, 3, 4, 5, 6])
 def test_budget_limits_initials_and_continuations(budget_limit: int) -> None:
+    """Verify budget limits initials and continuations."""
     root, tree, executor, _ = _case()
     budget = OpeningExpansionBudget(budget_limit)
     executor.expand(
@@ -247,6 +256,7 @@ def test_budget_limits_initials_and_continuations(budget_limit: int) -> None:
 
 
 def test_initial_budget_interruption_without_allocated_paths_is_separate() -> None:
+    """Verify initial budget interruption without allocated paths is separate."""
     root, tree, executor, _ = _case(count=0)
     other = _Node(id=99, state=_State("other"), tree_depth=0)
     executor.dynamics.legal_by_tag["other"] = [0]
@@ -272,6 +282,7 @@ def test_initial_budget_interruption_without_allocated_paths_is_separate() -> No
 
 @pytest.mark.parametrize("budget_limit", [0, 1, 2])
 def test_legacy_initial_budget_stop_accounting_is_preserved(budget_limit: int) -> None:
+    """Verify legacy initial budget stop accounting is preserved."""
     root, tree, selective, _ = _case(2)
     legacy = replace(selective, allocation_config=None)
     legacy.expand(
@@ -292,6 +303,7 @@ def test_legacy_initial_budget_stop_accounting_is_preserved(budget_limit: int) -
 
 
 def test_execution_order_is_reproducible_and_not_allocator_rank_order() -> None:
+    """Verify execution order is reproducible and not allocator rank order."""
     first_actions = set()
     for seed in range(12):
         signatures = []
@@ -311,6 +323,7 @@ def test_execution_order_is_reproducible_and_not_allocator_rank_order() -> None:
 
 @pytest.mark.parametrize("steps", [0, 1, None])
 def test_terminal_initial_is_a_completed_zero_step_outcome(steps: int | None) -> None:
+    """Verify terminal initial is a completed zero step outcome."""
     root, tree, executor, _ = _case(
         1,
         steps=steps,
@@ -330,6 +343,7 @@ def test_terminal_initial_is_a_completed_zero_step_outcome(steps: int | None) ->
 
 
 def test_terminal_at_exact_depth_limit_is_reported() -> None:
+    """Verify terminal at exact depth limit is reported."""
     root, tree, executor, _ = _case(
         1, node_factory=_NodeFactory(terminal_tags={"root:0:0"})
     )
@@ -340,6 +354,7 @@ def test_terminal_at_exact_depth_limit_is_reported() -> None:
 
 
 def test_distinct_actions_to_one_child_keep_separate_identity() -> None:
+    """Verify distinct actions to one child keep separate identity."""
     root, tree, executor, _ = _case(2)
     original_step = executor.dynamics.step
     executor.dynamics.step = lambda state, action, **kwargs: original_step(
@@ -357,6 +372,7 @@ def test_distinct_actions_to_one_child_keep_separate_identity() -> None:
 
 
 def test_second_continuation_observes_first_continuations_graph() -> None:
+    """Verify second continuation observes first continuations graph."""
     root, tree, executor, _ = _case(
         2, selector=FirstLegalPreferOpenableActionSelector()
     )
@@ -378,6 +394,7 @@ def test_second_continuation_observes_first_continuations_graph() -> None:
 
 
 def test_collision_during_continuation_preserves_stop_semantics() -> None:
+    """Verify collision during continuation preserves stop semantics."""
     root, tree, executor, _ = _case(2, steps=2)
     executor.dynamics.step = lambda state, action, **kwargs: SimpleNamespace(
         next_state=_State(f"root:{action}" if state.tag == "root" else "shared"),
@@ -394,6 +411,7 @@ def test_collision_during_continuation_preserves_stop_semantics() -> None:
 
 
 def test_multiple_parents_have_distinct_events() -> None:
+    """Verify multiple parents have distinct events."""
     root, tree, executor, opened = _case(2, count=1)
     other = _Node(id=99, state=_State("other"), tree_depth=0)
     executor.dynamics.legal_by_tag.update({"other": [0], "other:0": [0]})
@@ -409,6 +427,7 @@ def test_multiple_parents_have_distinct_events() -> None:
 
 
 def test_previously_opened_actions_are_not_reopened() -> None:
+    """Verify previously opened actions are not reopened."""
     root, tree, executor, _ = _case(2)
     root.branches_children[0] = _Node(id=99, state=_State("old"), tree_depth=1)
     executor.expand(tree=tree, opening_instructions=_instructions(root, [1]))
@@ -421,6 +440,7 @@ def test_previously_opened_actions_are_not_reopened() -> None:
 
 
 def test_legacy_order_and_rng_do_not_allocate() -> None:
+    """Verify legacy order and rng do not allocate."""
     root, tree, selective, opened = _case(2)
     legacy = RolloutOpeningExpansionExecutor(
         selective.branch_opening_service,
@@ -437,11 +457,13 @@ def test_legacy_order_and_rng_do_not_allocate() -> None:
 
 @pytest.mark.parametrize("count", [-1, True, 1.5])
 def test_invalid_allocation_count(count: Any) -> None:
+    """Verify invalid allocation count."""
     with pytest.raises(ValueError, match="nonnegative integer"):
         RolloutAllocationConfig(count=count)
 
 
 def test_native_limiter_keeps_only_requested_candidates() -> None:
+    """Verify native limiter keeps only requested candidates."""
     from anemone.progress_monitor.progress_monitor import TreeBranchLimit
 
     root, tree, executor, _ = _case(4)
@@ -460,6 +482,7 @@ def test_native_limiter_keeps_only_requested_candidates() -> None:
 
 
 def test_all_parent_allocations_are_validated_before_any_continuation() -> None:
+    """Verify all parent allocations are validated before any continuation."""
     root, tree, executor, opened = _case(2)
     other = _Node(id=99, state=_State("other"), tree_depth=0)
     executor.dynamics.legal_by_tag["other"] = [0]
@@ -474,6 +497,7 @@ def test_all_parent_allocations_are_validated_before_any_continuation() -> None:
 
 
 def test_duplicate_initial_requests_fail_before_opening() -> None:
+    """Verify duplicate initial requests fail before opening."""
     root, tree, executor, opened = _case(1)
     batch = _instructions(root, [0])
     batch[(999, 0)] = batch[(0, 0)]

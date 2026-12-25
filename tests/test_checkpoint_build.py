@@ -96,8 +96,9 @@ class _FakeIncrementalStateCheckpointCodec:
         }
 
     def load_anchor_ref(self, anchor_ref: object) -> _ConcreteFakeYamlState:
-        """Exporter tests do not restore anchors."""
-        raise AssertionError(f"Exporter tests should not load anchors: {anchor_ref!r}")
+        """Reject anchor restoration in exporter tests."""
+        error_message = f"Exporter tests should not load anchors: {anchor_ref!r}"
+        raise AssertionError(error_message)
 
     def load_child_from_delta(
         self,
@@ -106,11 +107,12 @@ class _FakeIncrementalStateCheckpointCodec:
         delta_ref: object,
         branch_from_parent: object | None = None,
     ) -> _ConcreteFakeYamlState:
-        """Exporter tests do not restore deltas."""
-        raise AssertionError(
+        """Reject delta restoration in exporter tests."""
+        error_message = (
             "Exporter tests should not load deltas: "
             f"{parent_state.node_id=} {branch_from_parent=!r} {delta_ref!r}"
         )
+        raise AssertionError(error_message)
 
     def dump_state_summary(
         self, state: _ConcreteFakeYamlState
@@ -164,7 +166,8 @@ class _SelectiveDeltaCheckpointCodec(_FakeIncrementalStateCheckpointCodec):
     ) -> object:
         """Reject configured parent-child pairs and delegate all others."""
         if (parent_state.node_id, child_state.node_id) in self.invalid_pairs:
-            raise ValueError("delta rejected for this state parent")
+            error_message = "delta rejected for this state parent"
+            raise ValueError(error_message)
         return super().dump_delta_from_parent(
             parent_state=parent_state,
             child_state=child_state,
@@ -204,7 +207,9 @@ class _CheckpointStateSpySelector:
     refresh_calls: int = 0
     build_calls: int = 0
 
-    def choose_node_and_branch_to_open(self, tree, latest_tree_expansions):
+    def choose_node_and_branch_to_open(
+        self, tree: Any, latest_tree_expansions: Any
+    ) -> Any:
         _ = tree
         _ = latest_tree_expansions
         raise AssertionError
@@ -215,21 +220,23 @@ class _CheckpointStateSpySelector:
     def refresh_state_for_checkpoint(
         self,
         *,
-        tree,
-        objective,
-        latest_tree_expansions,
+        tree: Any,
+        objective: Any,
+        latest_tree_expansions: Any,
     ) -> None:
         _ = tree
         _ = objective
         _ = latest_tree_expansions
         self.refresh_calls += 1
 
-    def build_checkpoint_payload(self, objective):
+    def build_checkpoint_payload(self, objective: Any) -> dict[str, object]:
         _ = objective
         self.build_calls += 1
         return self.payload
 
-    def restore_from_checkpoint_payload(self, *, tree, objective, payload) -> bool:
+    def restore_from_checkpoint_payload(
+        self, *, tree: Any, objective: Any, payload: Any
+    ) -> bool:
         _ = tree
         _ = objective
         _ = payload
@@ -621,8 +628,10 @@ def test_checkpoint_build_logs_aggregate_metrics_without_traceback_spam(
     _build_payload(runtime, state_codec=codec)
 
     assert debug_messages == [
-        "delta candidate rejected child=3 "
-        f"parent={representative_parent_id} branch=0 err=ValueError"
+        (
+            "delta candidate rejected child=3 "
+            f"parent={representative_parent_id} branch=0 err=ValueError"
+        )
     ]
     assert info_messages[0] == (
         "[checkpoint-metrics] delta_attempts=4 delta_rejected=1 "
@@ -654,8 +663,7 @@ def test_checkpoint_build_warns_once_when_anchor_fallback_rate_is_high(
     _build_payload(runtime, state_codec=codec)
 
     assert warning_messages == [
-        "Checkpoint anchor fallback rate is high: anchor_fallbacks=1 "
-        "delta_nodes=3. This may indicate representative-parent/state-parent mismatch inefficiency."
+        "Checkpoint anchor fallback rate is high: anchor_fallbacks=1 delta_nodes=3. This may indicate representative-parent/state-parent mismatch inefficiency."
     ]
 
 

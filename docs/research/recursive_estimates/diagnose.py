@@ -13,6 +13,10 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 from statistics import median
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 from anemone.evidence import StatisticalInput, recursive_estimates
 from anemone.evidence import reachable as candidate_reachable
@@ -25,17 +29,20 @@ G34 = Path(
 G34_SHA256 = "3af87136bebdc0bb6270f58645d00ebd03bab65c2d1f0cb9b9dfa1d636346dfa"
 
 
-def sha(path):
+def sha(path: Path) -> str:
+    """Hash the exact input bytes without changing the historical artifact."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def require(condition, message):
+def require(condition: bool, message: str) -> None:
+    """Refuse a diagnostic whose scientific input contract does not hold."""
     if not condition:
         raise ValueError(message)
 
 
-def g34_rows():
+def g34_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Read the authenticated G34 bridge without reconstructing its graph."""
     # This bridge was authenticated by the unchanged historical reader. A
     # pinned hash reuses that authentication; this does not restore a runtime
     # with a different producer or reinterpret opaque state references.
@@ -93,7 +100,8 @@ def g34_rows():
     }
 
 
-def synthetic_rows(count):
+def synthetic_rows(count: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Construct the declared synthetic reduction input and metadata."""
     require(count >= 4, "At least four nodes required")
     rows = []
     for i in range(count):
@@ -113,19 +121,22 @@ def synthetic_rows(count):
     return rows, {"state_materializations": 0}
 
 
-def fingerprint(records):
+def fingerprint(records: Iterable[object]) -> str:
+    """Hash the ordered JSON records used by both compared implementations."""
     result = hashlib.sha256()
     for record in records:
         result.update(json.dumps(record, allow_nan=False).encode() + b"\n")
     return result.hexdigest()
 
 
-def compare_reachable(rows, allocations, output):
+def compare_reachable(
+    rows: list[dict[str, Any]], allocations: bool, output: Path
+) -> dict[str, Any]:
     """Measure the exact main implementation and candidate on shared frozen input."""
     source = Path(__file__).resolve().parents[3]
     relative = "src/anemone/evidence/reachable.py"
 
-    def git(*args):
+    def git(*args: str) -> bytes:
         return subprocess.check_output(["git", "-C", str(source), *args])
 
     baseline_path = output / "main_reachable.py"
@@ -145,7 +156,7 @@ def compare_reachable(rows, allocations, output):
     for i, row in enumerate(rows):
         row["observation"] = None if i % 7 == 0 else row["facts"].direct
 
-    def input_hash():
+    def input_hash() -> str:
         return fingerprint(
             (row["node_id"], row["child_ids"], row["observation"]) for row in rows
         )
@@ -225,7 +236,8 @@ def compare_reachable(rows, allocations, output):
     }
 
 
-def main():
+def main() -> None:
+    """Run only the explicitly selected owner-authorized diagnostic."""
     parser = argparse.ArgumentParser()
     parser.add_argument("kind", choices=("synthetic", "reachable", "g34"))
     parser.add_argument("--nodes", type=int, default=10000)

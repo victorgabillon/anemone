@@ -6,11 +6,14 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 SOURCE = Path(__file__).resolve().parents[3]
 RUNTIME = Path(
@@ -23,21 +26,25 @@ TOOL_SITE = Path(
 )
 
 
-def git(*args):
+def git(*args: str) -> str:
+    """Read the source identity and tracked membership through Git."""
     return subprocess.check_output(["git", "-C", str(SOURCE), *args], text=True).strip()
 
 
-def require(condition, message):
+def require(condition: bool, message: str) -> None:
+    """Stop on any failed validation or preservation precondition."""
     if not condition:
         raise RuntimeError(message)
 
 
-def digest(path):
+def digest(path: Path) -> str:
+    """Hash retained evidence without altering its contents."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def main():
+def main() -> None:
+    """Record the selected external validation while retaining all evidence."""
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("focused", "full", "measure", "g34"))
     parser.add_argument("--output", type=Path, required=True)
@@ -81,10 +88,10 @@ def main():
         PYTHONPATH=str(SOURCE / "src") + os.pathsep + str(SOURCE),
     )
 
-    def save():
+    def save() -> None:
         (output / "RESULT.json").write_text(json.dumps(result, indent=2) + "\n")
 
-    def run(name, command):
+    def run(name: str, command: Sequence[str | Path]) -> None:
         record = {"name": name, "argv": list(map(str, command)), "exit_code": None}
         result["commands"].append(record)
         save()
@@ -108,7 +115,12 @@ def main():
         save()
         require(completed.returncode == 0, f"{name} failed; see {log}")
 
-    def module(python, name, *arguments, paths=None):
+    def module(
+        python: str | Path,
+        name: str,
+        *arguments: str | int | Path,
+        paths: list[str] | None = None,
+    ) -> list[str]:
         roots = paths or [str(SOURCE / "src"), str(SOURCE)]
         bootstrap = f"import runpy,sys; sys.path[:0]={roots!r}; runpy.run_module({name!r},run_name='__main__')"
         return [str(python), "-I", "-B", "-c", bootstrap, *map(str, arguments)]
