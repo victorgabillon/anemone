@@ -18,7 +18,7 @@ dependencies = [
     "graphviz",
     "rich",
     "sortedcollections>=2.1.0",
-    "PyYAML>=6.0",
+    "PyYAML>=6.0.5",
   "orjson",
   "zstandard",
 ]
@@ -75,7 +75,7 @@ nn = [
 
 
 profiling-viz = [
-   "streamlit>=1.44.0",
+   "streamlit>=1.69.0",
   "snakeviz",
   "gprof2dot",
 ]
