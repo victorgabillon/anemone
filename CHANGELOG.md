@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Retire the optional TorchScript switch; batched neural evaluation uses the
+  consumer's original eager module and preserves its parameters.
+- Target Torch 2.16 and Coral 0.3; add an explicit installed `nn` CI gate.
+- Core search behavior and historical recovery identities are unchanged.
+
 ## 0.7.0
 
 ### Added
