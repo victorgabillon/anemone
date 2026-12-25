@@ -34,8 +34,9 @@ jobs:
       - name: Verify standard CPython and install build tools
         run: |
           python -c 'import sys; assert sys.version_info[:3] == (3, 14, 10); assert sys._is_gil_enabled(); assert not sys._jit.is_enabled()'
-          python -m pip install --upgrade pip==26.2.2
-          python -m pip install tox==4.67.2 build==1.6.1
+          python -I scripts/ci_pins.py > "$RUNNER_TEMP/tool-pins.txt"
+          python -m pip install --upgrade -c "$RUNNER_TEMP/tool-pins.txt" pip
+          python -m pip install -c "$RUNNER_TEMP/tool-pins.txt" tox build
       - name: Check release source and version
         if: startsWith(github.ref, 'refs/tags/')
         run: |
