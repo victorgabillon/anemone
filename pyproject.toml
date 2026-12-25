@@ -70,7 +70,7 @@ dev = [
 
 nn = [
   "algorhino-coral>=0.2.0,<0.3.0",
-  "torch>=2.14.1",
+  "torch>=2.16.0",
 ]
 
 
