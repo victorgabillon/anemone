@@ -305,8 +305,8 @@ deps = [
 ]
 set_env = { PYTHONPATH = "{toxinidir}/src", PYTHON_JIT = "0" }
 commands = [
-  ["python", "-m", "ruff", "check", "src", "scripts", "tests/typing", "tests/test_public_runtime_annotations.py"],
-  ["python", "-m", "ruff", "format", "--check", "src", "tests", "scripts"],
+  ["python", "-m", "ruff", "check", "--no-fix", "."],
+  ["python", "-m", "ruff", "format", "--check", "."],
   ["python", "-m", "pylint", "src/anemone"],
 ]
 

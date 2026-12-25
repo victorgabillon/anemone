@@ -1,0 +1,63 @@
+# Routine proposals are monthly; security fixes are independent and require
+# repository-level enablement. No automerge or dependency upgrades are implied.
+# Review duplicated Tox, workflow and hook pins together (see AGENTS.md).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 4
+    # Keep exact pins exact rather than widening scientific contracts.
+    versioning-strategy: increase
+    # Hash-qualified validation baselines need an explicit coordinated review.
+    exclude-paths:
+      - requirements/validation-py314.txt
+    groups:
+      scientific-runtime:
+        applies-to: version-updates
+        patterns: [torch, "torch-*", numpy, pandas, scipy]
+      morpion-libraries:
+        applies-to: version-updates
+        patterns: [valanga, atomheart, parsley-coco, algorhino-anemone, algorhino-coral]
+      development:
+        applies-to: version-updates
+        patterns:
+          - ruff
+          - pylint
+          - mypy
+          - pyright
+          - "types-*"
+          - tox
+          - "pytest*"
+          - coverage
+          - build
+          - setuptools
+          - wheel
+          - pip
+          - pre-commit
+          - black
+          - twine
+          - "sphinx*"
+          - myst-parser
+      other-runtime:
+        applies-to: version-updates
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns: ["*"]
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      hooks:
+        applies-to: version-updates
+        patterns: ["*"]
