@@ -15,6 +15,7 @@ class RolloutStopReason(StrEnum):
     NO_LEGAL_ACTIONS = "no_legal_actions"
     EXISTING_NODE = "existing_node"
     BRANCH_BUDGET_EXHAUSTED = "branch_budget_exhausted"
+    RESOURCE_INTERRUPTED = "resource_interrupted"
 
 
 def _new_stop_reason_counts() -> dict[str, int]:
@@ -36,6 +37,19 @@ class RolloutEdgeReport:
     child_node_id: str | None
     materialized: bool
     created_node: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RolloutHorizonObservation:
+    """Passive state observation after exactly 64 extra decisions, not a limit.
+
+    The enclosing path supplies the eventual endpoint and completion status.
+    Nothing here retains a mutable node, trajectory, random draw or value update.
+    """
+
+    node_id: str | None
+    depth: int | None
+    is_terminal: bool | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +88,9 @@ class RolloutPathReport:
     allocation_index: int | None = None
     continuation_executed: bool | None = None
     continuation_edges: tuple[RolloutEdgeReport, ...] = ()
+    created_node_count: int | None = None
+    resource_stop_reason: str | None = None
+    k64_observation: RolloutHorizonObservation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +207,7 @@ __all__ = [
     "RolloutEdgeReport",
     "RolloutExpansionReport",
     "RolloutExpansionReportBuilder",
+    "RolloutHorizonObservation",
     "RolloutPathReport",
     "RolloutStopReason",
 ]

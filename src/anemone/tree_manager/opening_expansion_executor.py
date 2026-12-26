@@ -56,18 +56,22 @@ class OnePlyOpeningExpansionExecutor[
         """Expand instructions and sync each touched parent exactly once."""
         tree_expansions: TreeExpansions[FamilyT] = TreeExpansions()
         touched_parent_nodes_by_id: dict[int, FamilyT] = {}
+        if budget is not None and budget.require_complete_initial_batch:
+            budget.admit_initial_batch(len(opening_instructions))
 
         opening_instruction: OpeningInstruction[FamilyT]
         for opening_instruction in opening_instructions.values():
             if not reserve_branch_opening(budget):
                 break
             parent_node = opening_instruction.node_to_open
-            self.branch_opening_service.open_branch(
+            expansion = self.branch_opening_service.open_branch(
                 tree=tree,
                 parent_node=parent_node,
                 branch=opening_instruction.branch,
                 tree_expansions=tree_expansions,
             )
+            if budget is not None:
+                budget.record_node_creation(created=expansion.creation_child_node)
             touched_parent_nodes_by_id[parent_node.id] = parent_node
 
         for parent_node in touched_parent_nodes_by_id.values():

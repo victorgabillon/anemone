@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+- Opt-in complete initial-batch admission and cooperative continuation resource
+  stops on the existing native step, preserving evaluation and all-parent backup.
+- Compact per-path creation counts, resource reasons and passive K64 observations;
+  continuation traces can be omitted without changing allocation or RNG draws.
+- Decision-time Linoo candidate provenance. Existing depth/rank laws, finite
+  recipes and checkpoint RNG formats are unchanged. Consumer publication and
+  resource-reservation acceptance remain separate from library support.
+
 ## 0.8.0
 
 - Retire the optional TorchScript switch; batched neural evaluation uses the

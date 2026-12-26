@@ -8,6 +8,7 @@ from anemone.nodes.algorithm_node import AlgorithmNode
 from anemone.nodes.state_handles import MaterializedStateHandle, StateHandle
 from anemone.tree_manager import (
     AlgorithmNodeTreeManager,
+    OpeningExpansionBudget,
     create_algorithm_node_tree_manager,
 )
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from anemone.nodes.itree_node import ITreeNode
     from anemone.nodes.tree_node import TreeNode
     from anemone.rollouts import RolloutActionSelector, RolloutAllocator
+    from anemone.tree_exploration import TreeExploration, TreeGrowthStepReport
 
 
 @dataclass(frozen=True)
@@ -90,3 +92,17 @@ def rollout_manager_relationship(
     )
     assert_type(manager, AlgorithmNodeTreeManager[AlgorithmNode[Position]])
     return manager
+
+
+def resource_limited_step(
+    runtime: TreeExploration[AlgorithmNode[Position]],
+) -> TreeGrowthStepReport:
+    """Keep the typed native runtime while supplying generic resource controls."""
+    budget = OpeningExpansionBudget(
+        remaining_new_nodes=100,
+        require_complete_initial_batch=True,
+        resource_stop=lambda: None,
+        retain_continuation_edges=False,
+        observe_k64=True,
+    )
+    return runtime.step(expansion_budget=budget)

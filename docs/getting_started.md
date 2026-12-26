@@ -1,15 +1,15 @@
 # Installation and quickstart
 
-This guide targets the planned **0.8.0** release. Installation commands
-are prospective until that version is published on PyPI; a source checkout
-does not establish publication. Preserve existing scientific environments.
+This source guide targets **0.9.0**. Verify that the selected version is
+available on PyPI before installation; a source checkout does not establish
+publication. Preserve existing scientific environments.
 
 The Python requirement and runtime dependencies are declared in
 [project metadata](../pyproject.toml). Examples target Python 3.14; a higher version is not automatically qualified.
 Select a released version deliberately; a development checkout can differ from PyPI.
 
 ```bash
-python -m pip install algorhino-anemone==0.8.0
+python -m pip install algorhino-anemone==0.9.0
 ```
 
 This command is installation guidance, not part of building these docs.
@@ -24,7 +24,7 @@ Neural, profiling and GUI integrations are optional; the core documentation buil
 imports none of them. See [selective rollouts](selective_rollouts.md) before treating
 requested actions or interrupted continuations as achieved training returns.
 
-## Optional neural evaluation in 0.8.0
+## Optional neural evaluation
 
 Ordinary search does not require Torch or Coral. The `nn` extra requires
 Coral >=0.3.0,<0.4.0 and Torch >=2.16.0. Select the intended Torch backend

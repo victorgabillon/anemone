@@ -92,6 +92,7 @@ class LinooSelectionReport:
     depth_selection_subpolicy: LinooDepthSelectionPolicy | None = None
     depth_selection_step: int | None = None
     depth_selection_step_parity: Literal["odd", "even"] | None = None
+    selected_node_candidate_source: str | None = None
 
     def format_depth_table(self) -> str:
         """Return an aligned text table for Linoo depth diagnostics."""
