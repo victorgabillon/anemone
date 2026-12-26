@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 from random import Random
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from anemone.node_selector.composed.composed_node_selector import ComposedNodeSelector
+from anemone.node_selector.priority_check.no_priority_check import NoPriorityCheck
 from anemone.rollouts import (
     FirstLegalPreferOpenableActionSelector,
     RandomLegalPreferOpenableActionSelector,
@@ -41,6 +44,20 @@ if TYPE_CHECKING:
 
 def _budget(**kwargs: Any) -> OpeningExpansionBudget:
     return OpeningExpansionBudget(require_complete_initial_batch=True, **kwargs)
+
+
+@pytest.mark.parametrize("support", ["missing", None, 1])
+def test_unsupported_rollback_refuses_without_selection(support: object) -> None:
+    """Absent and malformed optional methods retain the same explicit refusal."""
+    base: Any = SimpleNamespace()
+    if support != "missing":
+        base.prepare_selection_rollback = support
+    selector: ComposedNodeSelector[Any] = ComposedNodeSelector(
+        priority_check=NoPriorityCheck(), base=base
+    )
+    with pytest.raises(TypeError, match="requires a reversible no-priority selector"):
+        selector.prepare_selection_rollback()
+    assert selector.latest_selection_report is None
 
 
 @pytest.mark.parametrize("field", ["remaining_branch_openings", "remaining_new_nodes"])

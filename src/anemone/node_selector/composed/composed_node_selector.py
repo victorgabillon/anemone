@@ -1,6 +1,7 @@
 """Composed node selector with optional priority override and base fallback."""
 
 from dataclasses import dataclass, field
+from operator import call
 from typing import TYPE_CHECKING, Any, cast
 
 from anemone.node_selector.node_selector import (
@@ -78,8 +79,7 @@ class ComposedNodeSelector[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]](
         ):
             message = "Complete admission requires a reversible no-priority selector"
             raise TypeError(message)
-        prepare_rollback = cast("Callable[[], Callable[[], None]]", prepare)
-        undo = prepare_rollback()
+        undo = cast("Callable[[], None]", call(prepare))
         report = self.latest_selection_report
 
         def rollback() -> None:
