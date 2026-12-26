@@ -198,8 +198,8 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     def _require_valid_runtime(self) -> None:
         """Refuse reuse after an unexpected partially applied installation."""
         if self._prepared_evaluator_invalidated:
-            from anemone.prepared_evaluator.contracts import (
-                RuntimeInvalidated,  # pylint: disable=import-outside-toplevel
+            from anemone.prepared_evaluator.contracts import (  # pylint: disable=import-outside-toplevel
+                RuntimeInvalidated,
             )
 
             message = "private runtime invalidated; discard/reload"

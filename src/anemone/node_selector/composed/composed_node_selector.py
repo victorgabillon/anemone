@@ -78,7 +78,8 @@ class ComposedNodeSelector[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]](
         ):
             message = "Complete admission requires a reversible no-priority selector"
             raise TypeError(message)
-        undo = cast("Callable[[], None]", prepare())
+        prepare_rollback = cast("Callable[[], Callable[[], None]]", prepare)
+        undo = prepare_rollback()
         report = self.latest_selection_report
 
         def rollback() -> None:
