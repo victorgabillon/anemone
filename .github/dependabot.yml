@@ -40,6 +40,7 @@ updates:
           - twine
           - "sphinx*"
           - myst-parser
+          - furo
       other-runtime:
         applies-to: version-updates
         patterns: ["*"]

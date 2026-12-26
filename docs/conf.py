@@ -27,6 +27,13 @@ include_patterns = [
     "index.rst",
     "docs/getting_started.md",
     "docs/concepts.md",
+    "docs/values.md",
+    "docs/graphs.md",
+    "docs/exploration.md",
+    "docs/rollouts.md",
+    "docs/integrating.md",
+    "docs/configuration.md",
+    "docs/recovery.md",
     "docs/api.rst",
     "docs/ecosystem.md",
     "docs/history.md",
@@ -46,15 +53,30 @@ include_patterns = [
 ]
 exclude_patterns = ["**/_build/**", "**/.tox/**", "**/.venv/**"]
 myst_heading_anchors = 4
-html_theme = "sphinx_rtd_theme"
+html_theme = "furo"
 html_title = f"{project} {release}"
 html_show_copyright = False
-html_theme_options = {"navigation_depth": 3}
+html_theme_options = {
+    "sidebar_hide_name": False,
+    "light_css_variables": {
+        "color-brand-primary": "#21644e",
+        "color-brand-content": "#21644e",
+    },
+    "dark_css_variables": {
+        "color-brand-primary": "#a1d9bd",
+        "color-brand-content": "#a1d9bd",
+    },
+}
+html_static_path = ["_static"]
+html_css_files = ["anemone.css"]
+html_js_files = ["copy-code.js"]
+pygments_style = "friendly"
+pygments_dark_style = "monokai"
 
 source_revision = (
     os.environ.get("READTHEDOCS_GIT_COMMIT_HASH")
     or os.environ.get("GITHUB_SHA")
-    or "cfde0d6d930b963ef80d87cdbd7778ae543070b6"
+    or "main"
 )
 extlinks = {
     "source": (

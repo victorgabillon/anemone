@@ -1,0 +1,40 @@
+/* Small, theme-independent reading improvements; no frontend build step. */
+:root { --anemone-accent: #21644e; }
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+h1, h2, h3 { letter-spacing: -.025em; }
+h1 { line-height: 1.16; }
+p, li { line-height: 1.65; }
+article { overflow-wrap: anywhere; }
+.entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+.entry-card { border: 1px solid #9aafa7; border-radius: .6rem; padding: 1rem 1.2rem; }
+.entry-card p:last-child { margin-bottom: 0; }
+.entry-card strong { color: var(--color-foreground-primary, inherit); }
+figure { margin: 1.5rem 0 2rem; }
+figure img { width: 100%; height: auto; border-radius: .6rem; }
+figcaption { font-size: .92em; line-height: 1.5; margin-top: .75rem; }
+pre { font-size: .84rem; line-height: 1.55; }
+div.highlight { position: relative; }
+.copy-code { position: absolute; right: .35rem; top: .35rem; border: 1px solid #6c8179; border-radius: .3rem; padding: .2rem .5rem; color: #162e2c; background: #f7faf9; cursor: pointer; font: inherit; font-size: .72rem; }
+.copy-code:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid #986300; outline-offset: 3px; }
+.copy-code + pre { padding-top: 2rem; }
+table { display: block; overflow-x: auto; max-width: 100%; }
+th { white-space: normal; }
+@media (max-width: 600px) { .entry-grid { grid-template-columns: 1fr; } h1 { font-size: 2rem; } .entry-card { padding: .8rem 1rem; } }
+
+/* Keep theme resets from removing card padding; retain horizontal code scrolling. */
+.entry-grid > .entry-card { padding: 1rem 1.2rem; }
+.wy-nav-content, .rst-content, .rst-content div[class^="highlight"] { min-width: 0; max-width: 100%; }
+.rst-content .wy-table-responsive table td { white-space: normal; }
+article figure { max-width: 680px; }
+@media (max-width: 600px) {
+  figure img { min-width: 500px; }
+  figure { overflow-x: auto; }
+  figure figcaption { min-width: 0; }
+  .entry-grid > .entry-card { padding: .8rem 1rem; }
+}
+
+body[data-theme="dark"] figure img, html[data-theme="dark"] figure img { color-scheme: dark; }
+body[data-theme="light"] figure img, html[data-theme="light"] figure img { color-scheme: light; }
+@media (max-width: 600px) {
+  figure::before { content: "Diagram: scroll sideways to see every branch."; display: block; font-size: .8rem; margin-bottom: .5rem; }
+}

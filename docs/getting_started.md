@@ -1,37 +1,133 @@
-# Installation and quickstart
+(installation-and-quickstart)=
+(optional-neural-evaluation)=
 
-This source guide targets **0.9.0**. Verify that the selected version is
-available on PyPI before installation; a source checkout does not establish
-publication. Preserve existing scientific environments.
+# Your first search
 
-The Python requirement and runtime dependencies are declared in
-[project metadata](../pyproject.toml). Examples target Python 3.14; a higher version is not automatically qualified.
-Select a released version deliberately; a development checkout can differ from PyPI.
+In ten minutes, search a seven-position decision tree and see why a promising
+prediction can lead to the wrong action. You need Python 3.14+ and Anemone 0.9.0.
+No Torch, neural checkpoint, GUI, Graphviz executable or other game package is needed.
+
+## Install
+
+In your chosen Python environment:
 
 ```bash
-python -m pip install algorhino-anemone==0.9.0
+python -m pip install 'algorhino-anemone==0.9.0'
 ```
 
-This command is installation guidance, not part of building these docs.
-Inspect resolved dependencies and reuse an existing compatible environment where
-possible. Preserve frozen scientific environments and record actual package origins.
+This tutorial targets the published 0.9.0 API. `latest` may describe changes after
+that release; `stable` follows the highest eligible release tag. The distribution
+name differs from the import name, `anemone`.
 
-`SearchArgs` and `create_search` are the public construction vocabulary.
-A runnable search also needs a concrete domain state/dynamics, evaluator,
-selector/opening policy and stopping criterion; there is no universal game-free
-one-line search. Follow the [search iteration guide](source/search_iteration_architecture.rst).
-Neural, profiling and GUI integrations are optional; the core documentation build
-imports none of them. See [selective rollouts](selective_rollouts.md) before treating
-requested actions or interrupted continuations as achieved training returns.
+## The game: trust a prediction, or look further?
 
-## Optional neural evaluation
+You choose **A** or **B**, then one more action. The objective is to maximize the
+terminal reward. A looks better to the evaluator: its prediction is 9, versus 5
+for B. But A's terminal rewards are only 1 and 0; B can reach 6 or 4.
 
-Ordinary search does not require Torch or Coral. The `nn` extra requires
-Coral >=0.3.0,<0.4.0 and Torch >=2.16.0. Select the intended Torch backend
-first in an approved environment; do not let an installer choose an unintended
-GPU stack or modify a frozen scientific runtime.
+```{figure} _static/diagrams/first-search.svg
+:alt: Root actions A and B lead to predictions 9 and 5, respectively. Their terminal children are 1, 0 and 6, 4. B has the best achievable reward, 6.
 
-`TorchMasterNNStateEvaluator` uses the original eager module, with one forward
-per batch. Remove the `script` argument, including `script=False`. The consumer
-retains weights and optimizer ownership; explicitly select training mode after
-evaluation before training. Historical scientific recovery identities remain strict.
+Predictions are estimates. Terminal rewards are outcomes supplied by the game.
+```
+
+The companion uses Anemone's public `ToyScenarioSpec`, `ToyDynamics`, `ToyState`
+and `ToyStateValueEvaluator` adapters. These define a small domain; **selection,
+opening, evaluation and backup run through the production search engine**.
+The adapters do not start a debugger or implement a second search engine.
+
+```{literalinclude} examples/first_search.py
+:language: python
+:start-after: begin-game
+:end-before: end-game
+```
+
+`children` maps each legal action label to its next position. `heuristic_value`
+supplies an estimate at a nonterminal position. `terminal_value` declares an actual
+terminal reward, including zero. The evaluator's terminal detector returns that
+reward explicitly; a heuristic alone would not establish a terminal score.
+
+## Configure the search
+
+```{literalinclude} examples/first_search.py
+:language: python
+:start-after: begin-configuration
+:end-before: end-configuration
+:dedent: 4
+```
+
+The configuration has four decisions:
+
+- **Uniform selection** visits eligible depth layers; it is not random uniform
+  sampling. The no-op priority check adds no priority override.
+- **ALL_CHILDREN** requests all unopened actions at the selected positions,
+  subject to the budget.
+- **Branch limit** counts materialized edges. Two edges reveal A and B; six
+  reveal this entire tree.
+- **AlmostEqualLogistic** chooses among the best equivalent actions, uniformly
+  on a tie. Despite its legacy name and retained `temperature` parameter, it
+  does not apply softmax here. Our best action is unique in both runs.
+
+## Build and run
+
+```{literalinclude} examples/first_search.py
+:language: python
+:start-after: begin-execution
+:end-before: end-execution
+:dedent: 4
+```
+
+`NodeMaxEvaluationFactory()` explicitly selects **single-agent maximization**.
+The default `create_search` constructor instead uses adversarial evaluation.
+The toy state's `Color.WHITE` satisfies its state interface; the explicit max
+objective does not alternate between maximizing and minimizing.
+
+The same seeded `Random` instance drives search and final recommendation. No
+state representation is required by this evaluator, so its factory is `None`.
+The returned recommendation includes an action name and the **root value**;
+that value is not a separate measurement of the sampled action's return.
+
+Download the complete {download}`first_search.py <examples/first_search.py>`
+(including imports), save it in your working directory, and run:
+
+```bash
+python first_search.py
+```
+
+The script prints these result lines, alongside Anemone's informational best-line
+logging:
+
+```text
+budget=2: action=A, root value=9.0
+budget=6: action=B, root value=6.0
+```
+
+## Change one parameter and interpret the result
+
+The script calls `run(2)` and `run(6)` on separate fresh runtimes. With two edges,
+search compares predictions and recommends A. With six, it knows all terminal
+returns and recommends B. The root value **decreases from 9 to 6**: search has
+corrected an optimistic prediction, not made the game worse.
+
+Values are printed to one decimal place. Internally Anemone applies a very small
+depth-dependent scaling to nonterminal predictions; terminal rewards are not
+scaled. See [values and evidence](values.md) for the exact convention.
+
+Try changing B's terminal reward from 6 to 0 in `GAME`. A fresh full search then
+chooses B's other continuation, worth 4. Changing both B rewards below 1 makes A
+the best root action. Do not compare these edited games as repeated runs of one
+unchanged scientific task.
+
+## Where next?
+
+Understand [one search iteration](concepts.md), inspect
+[configuration choices](configuration.md), or replace the toy adapters with
+[your own game and evaluator](integrating.md). The [API reference](api.rst)
+shows the public construction signatures and runtime operations.
+
+## Compatibility and optional integrations
+
+Ordinary search uses Valanga's contracts. Neural evaluation is optional and has
+separate Coral/PyTorch requirements; choose the appropriate backend before
+installing the `nn` extra. The browser debugger and system Graphviz are also
+optional. See [ecosystem boundaries](ecosystem.md) and [debugging](debug_gui.md).
