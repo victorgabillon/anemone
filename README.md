@@ -1,61 +1,79 @@
-# anemone
+# Anemone
 
-[Documentation](index.rst) · [Build and contribute](docs/README.md)
+Anemone is a Python library for searching game trees and directed acyclic graphs
+(DAGs). Give it game rules and an evaluator, then choose where to spend the search
+budget. Different paths can share a position, so search can work with
+transpositions as well as a tree.
 
-`anemone` is a Python library for tree search over `valanga` game states. It
-separates structural tree storage, runtime search state, node evaluation,
-exploration indices, and selector/opening logic so different search policies can
-share one coherent runtime.
+Use it to experiment with search policies while keeping game rules outside the
+search implementation. The public entry point is
+[`anemone.factory.create_search`](https://github.com/victorgabillon/anemone/blob/main/src/anemone/factory.py).
 
-## Overview
+[Getting started](#a-small-search-example) ·
+[Documentation](https://algorhino-anemone.readthedocs.io/en/stable/) ·
+[PyPI](https://pypi.org/project/algorhino-anemone/) ·
+[Build and contribute](https://github.com/victorgabillon/anemone/blob/main/docs/README.md)
 
-The main architectural split is:
-
-- structure: `TreeNode` and `ITreeNode`
-- runtime: `AlgorithmNode` and `TreeExploration`
-- evaluation: direct evaluation plus backed-up tree evaluation
-- exploration: per-node exploration-index payloads and tree-wide recomputation
-- selection: selectors and opening instructions that decide what to expand next
+[![PyPI](https://img.shields.io/pypi/v/algorhino-anemone)](https://pypi.org/project/algorhino-anemone/)
+[![CI](https://github.com/victorgabillon/anemone/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/victorgabillon/anemone/actions/workflows/ci.yaml?query=branch%3Amain)
+[![Documentation: stable](https://img.shields.io/badge/docs-stable-blue)](https://algorhino-anemone.readthedocs.io/en/stable/)
+[![Python compatibility](https://img.shields.io/badge/Python-3.14%2B-blue)](https://pypi.org/project/algorhino-anemone/)
 
 ## Installation
 
-This guide targets the planned **0.8.0** release. Installation commands
-are prospective until that version is published on PyPI; a source checkout
-does not establish publication. Preserve existing scientific environments.
-
-Anemone requires Python **3.14 or higher**. CPU release validation uses
-standard CPython **3.14.10** (GIL enabled, `PYTHON_JIT=0`). Runtime dependencies
-use the published `valanga==0.3.0`; the current development test extras use
-`atomheart==0.3.2` and `parsley-coco==0.3.0`. Version 0.8.0 requires
-Coral 0.3.x and Torch >= 2.16.0 only for the optional neural extra.
-Ordinary search does not require either neural dependency.
-
-For a nested CLI override, Parsley 0.3 uses the nested schema and skips the
-parent default factory. Supply the required selector type separately. The
-[Linoo CLI test](tests/test_linoo_argument_contract.py) shows how to pass
-just the typed discriminator while leaving the policy to the command line.
-
-Run `tox --workdir /path/to/private/anemone-tox` for complete validation.
-`requirements/validation-py314.txt` selects verified public foundation wheels
-by URL and SHA-256 for both local tox and CI.
-
-Published distribution names:
+Requires **Python 3.14+**. Install `algorhino-anemone`; import `anemone`.
+Ordinary search uses Valanga's game contracts and does not require PyTorch or Coral.
 
 ```bash
-pip install algorhino-anemone
+python -m pip install algorhino-anemone
 ```
 
-Optional extras:
+For neural evaluation, first choose a compatible PyTorch backend in your intended
+environment, then install the optional extra:
 
 ```bash
-pip install algorhino-anemone[nn]
-pip install algorhino-anemone[debug]
+python -m pip install 'algorhino-anemone[nn]'
 ```
 
-Debug snapshot export and the debug browser's SVG rendering also require the
-system Graphviz executable (`dot`).
+The neural extra requires Coral 0.3.x and PyTorch 2.16.0 or newer.
+Graph visualization needs the system Graphviz executable, `dot`. The `debug`
+extra is available as `python -m pip install 'algorhino-anemone[debug]'`.
+See [project metadata](https://github.com/victorgabillon/anemone/blob/main/pyproject.toml) for all extras and the
+[changelog](https://github.com/victorgabillon/anemone/blob/main/CHANGELOG.md) for release-specific requirements.
 
-See the [changelog](CHANGELOG.md) for versioned features and fixes.
+## A small search example
+
+Suppose a single-player game has two legal moves. Exploring move A reaches a
+terminal score of 3; exploring move B reaches 7. A search using the single-agent
+max-value backup can propagate 7 to the parent and recommend B. Before both
+outcomes are explored, an evaluator supplies estimates for unexplored positions.
+Those estimates and the known terminal scores have different evidence behind them.
+
+For runnable domain wiring, start with the
+[small deterministic graph fixture](https://github.com/victorgabillon/anemone/blob/main/tests/test_selective_rollout_integration.py).
+It opens 20 initial choices, continues two and checks that every new position
+still contributes to evaluation and backup. The [wiring sketch below](#getting-started)
+shows which collaborators your own game must supply; it is not a standalone program.
+
+## From a position to a recommendation
+
+1. **Select** a node or branch to explore.
+2. **Open** the requested legal branches, creating nodes or linking existing ones.
+3. **Continue**, if rollouts are enabled, by following a continuation policy.
+4. **Evaluate** newly created positions and propagate values toward their ancestors.
+5. Update search priorities and repeat until the stopping criterion is met.
+   A recommendation rule then chooses the returned branch.
+
+Node selection decides where to begin. Opening decides which initial branches to
+materialize. Rollout continuation decides what to do after an initial edge. These
+are separate choices: a rollout strategy does not replace the node selector.
+
+With optional **selective allocation**, the runtime opens the initial batch first,
+selects distinct actions per parent, and continues only those selected actions.
+All new nodes still enter evaluation and backup. Initial and continuation edges
+share the materialized-branch budget, so a requested rollout can be interrupted.
+Requested actions, completed paths and achieved returns are different evidence.
+See [selective rollouts](https://github.com/victorgabillon/anemone/blob/main/docs/selective_rollouts.md) for configuration and recovery.
 
 ## Getting started
 
@@ -64,12 +82,12 @@ The canonical public entry point is `anemone.factory.create_search`.
 - Use `anemone.factory` to build a runnable search runtime.
 - Treat `anemone._runtime_assembly` and `anemone.search_factory` as internal
   wiring layers behind that API.
-- Use `TreeAndValueBranchSelector` only when you want the higher-level
+- Use `SearchRecommender` only when you want the higher-level
   one-shot recommendation wrapper instead of driving the runtime directly.
 
-The following wiring sketch requires the domain-specific collaborators listed
+**Wiring sketch, not a standalone executable example.** It requires the domain-specific collaborators listed
 in its comments. For a complete executable search fixture, see the
-[selective rollout integration test](tests/test_selective_rollout_integration.py).
+[selective rollout integration test](https://github.com/victorgabillon/anemone/blob/main/tests/test_selective_rollout_integration.py).
 
 ```python
 from random import Random
@@ -106,6 +124,10 @@ result = runtime.explore(Random(0))
 print(result.branch_recommendation.recommended_name)
 ```
 
+`create_search` uses the default minimax evaluation family. For another backup
+rule, use `create_search_with_tree_eval_factory` with an explicit tree-evaluation
+factory, as the linked single-agent fixture does.
+
 ## Core concepts
 
 - `TreeNode`: the concrete structural node storing state, depth, and links.
@@ -116,44 +138,57 @@ print(result.branch_recommendation.recommended_name)
 - exploration index: optional per-node search-priority data recomputed across
   the tree by a configured strategy.
 
-## How it works
-
-- `create_search(...)` assembles the runtime, direct evaluator, selector
-  factory, tree-evaluation factory, and tree manager.
-- The initial tree is created with a directly evaluated root node.
-- A selector chooses which node or branch to open next.
-- The tree manager expands the structure and creates any new runtime nodes.
-- Direct evaluation fills `direct_value` on newly created nodes.
-- Upward propagation recomputes `backed_up_value`, branch ordering, and
-  principal variation.
-- Exploration-index payloads are refreshed for the next iteration.
+The direct value is an evaluator's immediate answer. The backed-up value comes
+from explored descendants; neither is automatically a terminal return. Exporters
+and learning applications should retain the selected value's source and certainty.
 
 ## Documentation
 
-- [Selective rollout allocation](docs/selective_rollouts.md) covers allocation,
-  continuation, shared budgets and checkpoint recovery.
-- [Contributor guidance](AGENTS.md) maps search changes to regression tests.
+Use the [stable documentation](https://algorhino-anemone.readthedocs.io/en/stable/)
+for the latest published release. The
+[latest documentation](https://algorhino-anemone.readthedocs.io/en/latest/) and
+source links below follow development and may describe unreleased changes.
 
-- [Reachable observations](docs/source/reachable_evidence.md) shows how to find
+- [Selective rollout allocation](https://github.com/victorgabillon/anemone/blob/main/docs/selective_rollouts.md) covers allocation,
+  continuation, shared budgets and checkpoint recovery.
+- [Build and contributor guidance](https://github.com/victorgabillon/anemone/blob/main/docs/README.md); [agent guidance](https://github.com/victorgabillon/anemone/blob/main/AGENTS.md) maps internal changes to regression tests.
+
+- [Reachable observations](https://github.com/victorgabillon/anemone/blob/main/docs/source/reachable_evidence.md) shows how to find
   the highest or lowest observed score and its source. Use `best_reachable`
   for a snapshot, or `ReachableEvidencePropagator` to update observations
   after each search step.
-- [Preparing and installing an evaluator](docs/prepared_evaluator.md)
-- [Sharded checkpoint materialization](docs/sharded_checkpoint_materialization.md)
-- [Search iteration architecture](docs/source/search_iteration_architecture.rst)
-- [Node evaluation README](src/anemone/node_evaluation/README.md)
-- [Exploration indices README](src/anemone/indices/README.md)
-- [Node selector README](src/anemone/node_selector/README.md)
-- [Nodes README](src/anemone/nodes/README.md)
-- [Search factory README](src/anemone/search_factory/README.md)
+- [Preparing and installing an evaluator](https://github.com/victorgabillon/anemone/blob/main/docs/prepared_evaluator.md)
+- [Sharded checkpoint materialization](https://github.com/victorgabillon/anemone/blob/main/docs/sharded_checkpoint_materialization.md)
+- [Search iteration architecture](https://github.com/victorgabillon/anemone/blob/main/docs/source/search_iteration_architecture.rst)
+- [Node evaluation README](https://github.com/victorgabillon/anemone/blob/main/src/anemone/node_evaluation/README.md)
+- [Exploration indices README](https://github.com/victorgabillon/anemone/blob/main/src/anemone/indices/README.md)
+- [Node selector README](https://github.com/victorgabillon/anemone/blob/main/src/anemone/node_selector/README.md)
+- [Nodes README](https://github.com/victorgabillon/anemone/blob/main/src/anemone/nodes/README.md)
+- [Search factory README](https://github.com/victorgabillon/anemone/blob/main/src/anemone/search_factory/README.md)
 
-## Optional neural validation
+## Neural evaluation and recovery
 
-`TorchMasterNNStateEvaluator` uses the supplied eager module directly. Its
-`script` option is removed. Batch conversion, value interpretation and the
-original parameters remain shared with the consumer; no compiler is introduced.
-`tox -e nn` explicitly exercises the installed `nn` extra using the hash-pinned
-CPU Torch artifact. This environment is also included in default CI, so the
-optional path cannot be inferred healthy from the core-only suite.
-Installed CPU compatibility acceptance covers Torch 2.16.0 and Coral 0.3.0.
-Historical environments and search recovery producer checks are unchanged.
+`TorchMasterNNStateEvaluator` uses the supplied eager module and its original
+parameters. Remove the former `script` argument, including `script=False`.
+Evaluation selects evaluation mode; explicitly return to training mode before
+training afterward. Model and optimizer ownership stay with the application.
+See the [neural evaluator guide](https://github.com/victorgabillon/anemone/blob/main/src/anemone/nn/README.md).
+
+Historical search checkpoints retain their producer-identity requirements.
+Installing a newer package does not migrate a scientific run.
+
+## Development
+
+Use the [Tox configuration](https://github.com/victorgabillon/anemone/blob/main/pyproject.toml) for validation scope. Its `nn`
+environment covers the optional neural integration separately from core search;
+core tests alone do not validate neural behavior. Reuse a compatible environment
+and review dependencies before invoking Tox, which may install packages.
+
+For nested CLI configuration through Parsley, supply the required selector type:
+partial nested input uses the nested schema and skips the parent default factory.
+The [Linoo CLI test](https://github.com/victorgabillon/anemone/blob/main/tests/test_linoo_argument_contract.py) shows the contract.
+
+Anemone owns search; [Atomheart](https://github.com/victorgabillon/atomheart)
+supplies example game implementations, [Valanga](https://github.com/victorgabillon/valanga)
+defines shared interfaces, and [Chipiron](https://github.com/victorgabillon/chipiron)
+is one application combining search and learning.
