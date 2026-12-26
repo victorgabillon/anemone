@@ -37,6 +37,7 @@ from .report import (
     RolloutEdgeReport,
     RolloutExpansionReport,
     RolloutExpansionReportBuilder,
+    RolloutHorizonObservation,
     RolloutPathReport,
     RolloutStopReason,
 )
@@ -86,6 +87,7 @@ class _RolloutPathOutcome[NodeT: node.ITreeNode[Any] = node.ITreeNode[Any]]:
     end_legal_action_count: int | None = None
     end_openable_action_count: int | None = None
     end_opened_action_count: int | None = None
+    resource_stop_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +137,12 @@ class RolloutOpeningExpansionExecutor[
         touched_parent_nodes_by_id: dict[int, NodeT] = {}
         report_builder = RolloutExpansionReportBuilder()
 
+        if budget is not None and budget.require_complete_initial_batch:
+            if self.allocation_config is None:
+                message = "Complete initial admission requires selective allocation"
+                raise ValueError(message)
+            budget.admit_initial_batch(len(opening_instructions))
+
         initial_by_parent: dict[int, list[TreeExpansion[NodeT]]] = {}
         requested_by_parent: dict[int, tuple[NodeT, int]] = {}
         if self.allocation_config is not None:
@@ -170,6 +178,10 @@ class RolloutOpeningExpansionExecutor[
                 branch=opening_instruction.branch,
                 tree_expansions=tree_expansions,
             )
+            if budget is not None:
+                budget.record_node_creation(
+                    created=initial_expansion.creation_child_node
+                )
             touched_parent_nodes_by_id[parent_node.id] = parent_node
             report_builder.record_initial_edge(
                 created_node=initial_expansion.creation_child_node
@@ -279,8 +291,13 @@ class RolloutOpeningExpansionExecutor[
     ) -> None:
         """Share continuation execution and outcome capture between strategies."""
         continuation_edges: list[RolloutEdgeReport] | None = (
-            [] if allocation_index is not None else None
+            []
+            if allocation_index is not None
+            and (budget is None or budget.retain_continuation_edges)
+            else None
         )
+        horizon_observations: list[RolloutHorizonObservation] = []
+        created_before = report_builder.created_node_count
         outcome = self._rollout_from_node(
             tree=tree,
             start_node=initial_expansion.child_node,
@@ -290,6 +307,7 @@ class RolloutOpeningExpansionExecutor[
             report_builder=report_builder,
             budget=budget,
             continuation_edges=continuation_edges,
+            horizon_observations=horizon_observations,
         )
         report_builder.record_stop(outcome.stop_reason)
         report = _rollout_path_report(
@@ -303,6 +321,14 @@ class RolloutOpeningExpansionExecutor[
             end_legal_action_count=outcome.end_legal_action_count,
             end_openable_action_count=outcome.end_openable_action_count,
             end_opened_action_count=outcome.end_opened_action_count,
+        )
+        report = replace(
+            report,
+            created_node_count=report_builder.created_node_count
+            - created_before
+            + int(initial_expansion.creation_child_node),
+            resource_stop_reason=outcome.resource_stop_reason,
+            k64_observation=horizon_observations[0] if horizon_observations else None,
         )
         if allocation_index is not None:
             assert initial_expansion.parent_node is not None
@@ -328,6 +354,7 @@ class RolloutOpeningExpansionExecutor[
         report_builder: RolloutExpansionReportBuilder,
         budget: OpeningExpansionBudget | None,
         continuation_edges: list[RolloutEdgeReport] | None,
+        horizon_observations: list[RolloutHorizonObservation],
     ) -> _RolloutPathOutcome[NodeT]:
         """Materialize rollout continuation edges after one initial expansion."""
         current_node = start_node
@@ -366,6 +393,19 @@ class RolloutOpeningExpansionExecutor[
             ):
                 return _RolloutPathOutcome(
                     stop_reason=RolloutStopReason.TERMINAL,
+                    end_node=current_node,
+                    extra_edge_count=extra_edge_count,
+                    traversal_count=traversal_count,
+                    end_created_node=end_created_node,
+                )
+
+            resource_reason = (
+                budget.continuation_stop_reason() if budget is not None else None
+            )
+            if resource_reason is not None:
+                return _RolloutPathOutcome(
+                    stop_reason=RolloutStopReason.RESOURCE_INTERRUPTED,
+                    resource_stop_reason=resource_reason,
                     end_node=current_node,
                     extra_edge_count=extra_edge_count,
                     traversal_count=traversal_count,
@@ -421,12 +461,24 @@ class RolloutOpeningExpansionExecutor[
                     branch=action,
                     tree_expansions=tree_expansions,
                 )
+                if budget is not None:
+                    budget.record_node_creation(
+                        created=rollout_expansion.creation_child_node
+                    )
                 touched_parent_nodes_by_id[current_node.id] = current_node
                 report_builder.record_extra_edge(
                     rollout_depth=rollout_step_index + 1,
                     created_node=rollout_expansion.creation_child_node,
                 )
                 extra_edge_count += 1
+                if (
+                    budget is not None
+                    and budget.observe_k64
+                    and rollout_step_index == 63
+                ):
+                    horizon_observations.append(
+                        _horizon_observation(tree, rollout_expansion.child_node)
+                    )
                 if continuation_edges is not None:
                     continuation_edges.append(
                         RolloutEdgeReport(
@@ -475,6 +527,12 @@ class RolloutOpeningExpansionExecutor[
                     )
                 report_builder.record_traversal()
                 traversal_count += 1
+                if (
+                    budget is not None
+                    and budget.observe_k64
+                    and rollout_step_index == 63
+                ):
+                    horizon_observations.append(_horizon_observation(tree, child_node))
                 current_node = child_node
                 end_created_node = False
                 rollout_step_index += 1
@@ -543,6 +601,17 @@ def _is_terminal_node(node_to_check: node.ITreeNode[Any]) -> bool:
     """Return whether the pre-existing rollout stop API marks the node terminal."""
     terminal = rollout_stop_terminal_status(node_to_check)
     return bool(terminal) if terminal is not None else False
+
+
+def _horizon_observation(
+    tree: trees.Tree[Any], node_to_observe: node.ITreeNode[Any]
+) -> RolloutHorizonObservation:
+    """Capture scalar K64 status without evaluating or changing the trajectory."""
+    return RolloutHorizonObservation(
+        node_id=rollout_node_id(node_to_observe),
+        depth=rollout_node_depth(tree=tree, node_to_check=node_to_observe),
+        is_terminal=report_terminal_status(node_to_observe),
+    )
 
 
 def _rollout_context_counts(

@@ -198,7 +198,9 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     def _require_valid_runtime(self) -> None:
         """Refuse reuse after an unexpected partially applied installation."""
         if self._prepared_evaluator_invalidated:
-            from anemone.prepared_evaluator.contracts import RuntimeInvalidated  # pylint: disable=import-outside-toplevel
+            from anemone.prepared_evaluator.contracts import (
+                RuntimeInvalidated,  # pylint: disable=import-outside-toplevel
+            )
 
             message = "private runtime invalidated; discard/reload"
             raise RuntimeInvalidated(message)
@@ -657,6 +659,7 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     def _expand_opening_instructions(
         self,
         opening_instructions: node_sel.OpeningInstructions[NodeT],
+        budget: tree_man.OpeningExpansionBudget | None = None,
     ) -> tree_man.TreeExpansions[NodeT]:
         """Materialize selected initial openings into a full expansion batch.
 
@@ -667,7 +670,7 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         return self.tree_manager.expand_instructions(
             tree=self.tree,
             opening_instructions=opening_instructions,
-            budget=self._opening_expansion_budget(),
+            budget=self._opening_expansion_budget() if budget is None else budget,
         )
 
     def _opening_expansion_budget(self) -> tree_man.OpeningExpansionBudget:
@@ -698,8 +701,43 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         self.tree_manager.propagate_depth_index(tree_expansions=tree_expansions)
         self.tree_manager.refresh_exploration_indices(tree=self.tree)
 
-    def step(self) -> TreeGrowthStepReport:
-        """Run one search iteration in the canonical runtime order."""
+    def step(
+        self, *, expansion_budget: tree_man.OpeningExpansionBudget | None = None
+    ) -> TreeGrowthStepReport:
+        """Run a native step, optionally with complete admission/resource limits.
+
+        Refusal is pre-mutation and restores selection draws/parity. A resource
+        stop after admission returns normally through evaluation and full backup.
+        Runtime resource callbacks are not checkpoint state and must be rebound
+        by the consumer after cold restore from its original global allowances.
+        """
+        undo: Callable[[], None] | None = None
+        if expansion_budget is not None:
+            native = self._opening_expansion_budget().remaining_branch_openings
+            if native is not None:
+                supplied = expansion_budget.remaining_branch_openings
+                expansion_budget.remaining_branch_openings = (
+                    native if supplied is None else min(native, supplied)
+                )
+            if expansion_budget.require_complete_initial_batch:
+                prepare = getattr(
+                    self.node_selector, "prepare_selection_rollback", None
+                )
+                if not callable(prepare):
+                    message = "Complete admission requires reversible selection"
+                    raise ValueError(message)
+                undo = cast("Callable[[], None]", prepare())
+        try:
+            return self._step(expansion_budget=expansion_budget)
+        except tree_man.InitialExpansionRejectedError:
+            assert undo is not None
+            undo()
+            raise
+
+    def _step(
+        self, *, expansion_budget: tree_man.OpeningExpansionBudget | None
+    ) -> TreeGrowthStepReport:
+        """Execute the canonical phases after optional refusal state capture."""
         self._require_valid_runtime()
         # Search stops once the root value is exact, even if the root state is
         # still non-terminal and some siblings remain unopened.
@@ -717,9 +755,16 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         # 2. Initial limiting: trim selector-proposed openings before expansion.
         # Runtime expansion budgets are enforced later, branch by branch.
         limit_started_at = perf_counter()
-        opening_instructions_subset = self._limit_opening_instructions(
-            opening_instructions
-        )
+        if (
+            expansion_budget is not None
+            and expansion_budget.require_complete_initial_batch
+        ):
+            opening_instructions_subset = opening_instructions
+            expansion_budget.admit_initial_batch(len(opening_instructions))
+        else:
+            opening_instructions_subset = self._limit_opening_instructions(
+                opening_instructions
+            )
         limit_elapsed_s = perf_counter() - limit_started_at
         selected_node_id, selected_depth = _selected_node_summary(
             opening_instructions_subset
@@ -728,7 +773,13 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         # 3. Expansion: materialize the selected openings into tree edges.
         # Depending on the configured executor, this may include rollout edges.
         expand_started_at = perf_counter()
-        tree_expansions = self._expand_opening_instructions(opening_instructions_subset)
+        tree_expansions = (
+            self._expand_opening_instructions(opening_instructions_subset)
+            if expansion_budget is None
+            else self._expand_opening_instructions(
+                opening_instructions_subset, budget=expansion_budget
+            )
+        )
         expand_elapsed_s = perf_counter() - expand_started_at
 
         # 4. Direct evaluation: evaluate all newly created nodes in the batch.

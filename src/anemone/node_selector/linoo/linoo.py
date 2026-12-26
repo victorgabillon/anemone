@@ -205,6 +205,26 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         """Discard the incremental cache while preserving selection parity."""
         self._clear_runtime_state()
 
+    def prepare_selection_rollback(self) -> Callable[[], None]:
+        """Capture small stochastic state before a possibly refused selection.
+
+        Derived frontier caches are invalidated on refusal, not copied per node.
+        Graph values and opening structure must not mutate before admission.
+        """
+        rng_state = self.random_generator.getstate()
+        step_count = self._selection_step_count
+        last_selected = self._last_selected_node_id
+        report = self.latest_selection_report
+
+        def rollback() -> None:
+            self.random_generator.setstate(rng_state)
+            self.invalidate()
+            self._selection_step_count = step_count
+            self._last_selected_node_id = last_selected
+            self.latest_selection_report = report
+
+        return rollback
+
     def refresh_state_for_checkpoint(
         self,
         *,
@@ -1016,13 +1036,13 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
                 selected_depth
             ].opened_count * (selected_depth + 1)
 
+        candidate = self._require_candidate_value(selected_node)
         return LinooSelectionReport(
             selected_depth=selected_depth,
             selected_node_id=selected_node.id,
             selected_node_direct_value=self._direct_value_score_or_none(selected_node),
-            selected_node_candidate_value=(
-                cast("Value", self._require_candidate_value(selected_node).value).score
-            ),
+            selected_node_candidate_value=(cast("Value", candidate.value).score),
+            selected_node_candidate_source=candidate.source.value,
             selected_node_priority=selected_node_priority,
             selected_node_rank=selected_node_rank,
             ranked_candidate_count=ranked_candidate_count,

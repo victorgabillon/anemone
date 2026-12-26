@@ -181,6 +181,72 @@ exposing it through the existing surface. Node IDs are scoped to that search.
 
 ## Recovery and compatibility
 
+### Complete admission and natural continuations
+
+The unreleased native `step(expansion_budget=...)` interface accepts an
+`OpeningExpansionBudget` with `require_complete_initial_batch=True`. It bypasses
+partial initial pre-trimming, intersects the consumer's branch capacity with the
+native limit, and refuses the complete batch before opening anything when it
+cannot fit. The no-priority composed Linoo selector supports refusal rollback:
+search RNG, parity and previous selection report are restored; derived frontier
+caches are invalidated rather than copied. Unsupported selectors are refused.
+Catch `InitialExpansionRejectedError` at the consumer's stop/publication boundary;
+its `reason` distinguishes initial node capacity, branch capacity and resources.
+
+`remaining_new_nodes` is a nonnegative integer (booleans are rejected) and requires
+complete admission. Initial admission conservatively allows one new node per
+requested action; actual charges count creations only. Transpositions and
+existing-edge traversal do not consume new-node slots. At zero remaining nodes,
+continuation conservatively stops even if an existing-edge-only suffix might
+still be traversable. This can leave spare capacity after conservative refusal;
+it must not be reported as proof that the graph exactly reached its node cap.
+
+An optional `resource_stop: Callable[[], str | None]` runs before initial
+admission and before every further continuation decision, including traversal.
+Use a deadline, cancellation flag or cached accounting, never a global scan per
+edge. Actual terminality takes precedence at a reached endpoint. The admitted
+initial batch is atomic with respect to cooperative stops; hard failure still
+requires recovery from the consumer's last authoritative commit.
+
+Set the existing rollout `max_extra_steps=None` for natural-terminal continuation.
+`resource_interrupted` plus `resource_stop_reason` describes an incomplete outcome,
+not an achieved terminal return. The executor returns the entire materialized
+prefix through ordinary evaluation and all-parent backup. A completed step can
+therefore contain an incomplete path. Cold resume starts the next normal selection;
+there is no pending-rollout journal. Consumers must bind resource controls again
+after restore without renewing their original global allowances, reserve time and
+space for finalization, and commit graph, RNGs and observations atomically.
+
+### Compact observations
+
+`retain_continuation_edges=False` omits optional per-edge traces while preserving
+initial action, child, endpoint, allocation and scalar cost/outcome reports.
+`created_node_count` on each path includes its initial child when newly created;
+it excludes unallocated siblings. Aggregate initial/creation counts still cover
+the entire batch. Connected edges can be derived as materialized edges minus
+created nodes; traversals remain separate.
+
+`observe_k64=True` records one `k64_observation` after exactly 64 **extra**
+decisions: node ID, depth and actual terminality. The path's ordinary final fields
+give its eventual outcome and work. A terminal initial consumes its allocation
+with zero decisions and has no K64 observation. A path stopped before 64 also has
+none. This marker never stops play, draws RNG, evaluates a state or changes values.
+It adds one scalar observation per allocated path, not a trajectory copy. The
+same marker can identify terminal-at-64 paths, later terminal discoveries, and
+paths still incomplete at a resource stop. Do not assign a terminal return to the
+last category.
+
+Linoo's report also retains `selected_node_candidate_source` at decision time,
+beside its existing direct/candidate scores, rank, frontier count and ordinal.
+Evaluator identity, prediction origins, publication provenance and domain terminal
+scores remain consumer-owned. Uniform allocation over native candidate actions
+has probability `1 / candidate_count` for count one; transposed child IDs must not
+collapse distinct action candidates. These reports do not require comparative
+actor evidence. The consumer must retain compact singleton outcomes explicitly.
+
+The additions are opt-in. Existing finite-horizon, legacy interleaved and
+comparative trace behavior is preserved when the new controls are omitted.
+
 The optional `allocation_rng_state` field stores the executor-owned allocation,
 tie-breaking and execution-order RNG in typed, JSON, sharded and streaming paths.
 Old checkpoints default it to `None`; old search and rollout RNG behavior remains.

@@ -7,6 +7,7 @@ from anemone.node_selector.node_selector import (
     InvalidatableNodeSelector,
     NodeSelector,
 )
+from anemone.node_selector.priority_check.no_priority_check import NoPriorityCheck
 from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
 
 if TYPE_CHECKING:
@@ -68,6 +69,23 @@ class ComposedNodeSelector[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]](
         if invalidate is None:
             return
         invalidate()  # pylint: disable=not-callable
+
+    def prepare_selection_rollback(self) -> Callable[[], None]:
+        """Forward reversible selection only for the stateless no-priority path."""
+        prepare = getattr(self.base, "prepare_selection_rollback", None)
+        if not isinstance(self.priority_check, NoPriorityCheck) or not callable(
+            prepare
+        ):
+            message = "Complete admission requires a reversible no-priority selector"
+            raise TypeError(message)
+        undo = cast("Callable[[], None]", prepare())
+        report = self.latest_selection_report
+
+        def rollback() -> None:
+            undo()
+            object.__setattr__(self, "latest_selection_report", report)
+
+        return rollback
 
     def refresh_state_for_checkpoint(
         self,

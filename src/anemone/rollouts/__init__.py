@@ -22,6 +22,7 @@ from .report import (
     RolloutAllocationReport,
     RolloutEdgeReport,
     RolloutExpansionReport,
+    RolloutHorizonObservation,
     RolloutPathReport,
     RolloutStopReason,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "RolloutDecisionContext",
     "RolloutEdgeReport",
     "RolloutExpansionReport",
+    "RolloutHorizonObservation",
     "RolloutOpeningExpansionExecutor",
     "RolloutPathReport",
     "RolloutStopReason",
