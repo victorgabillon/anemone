@@ -38,6 +38,15 @@ worth `0.5`; min parent B has another child worth `0.2`.
 - A: `max(0.5, 0.4) = 0.5` becomes `max(0.5, 0.6) = 0.6`.
 - B: `min(0.2, 0.4) = 0.2` remains `min(0.2, 0.6) = 0.2`.
 
+### Try an increase and a decrease
+
+The diagram above shows an increase. Switch the shared value below to see why a
+fall can matter too, and why recomputing a parent need not change its value.
+
+```{raw} html
+:file: _includes/backup.html
+```
+
 Anemone schedules all incoming parents, processes dirty ancestors in descending
 depth waves, and recomputes each against its current child snapshot. Further
 propagation follows parent-relevant value or best-continuation changes. Index

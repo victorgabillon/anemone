@@ -86,6 +86,12 @@ class ToyCodec:
 # end-codec
 
 
+def require(condition: bool, message: str) -> None:
+    """Fail verification even when Python runs with -O."""
+    if not condition:
+        raise RuntimeError(message)
+
+
 def run(directory: Path) -> tuple[str, float]:
     """Compare saved fields and RNG state before and after identical continuation."""
     # begin-checkpoint
@@ -117,21 +123,38 @@ def run(directory: Path) -> tuple[str, float]:
     )
     # end-checkpoint
     # begin-compare
-    assert saved.rng_state is not None
-    assert restored_rng.getstate() == live_rng.getstate()
-    assert checkpoint_payload_to_jsonable(saved) == checkpoint_payload_to_jsonable(
-        build_search_checkpoint_payload(restored, state_codec=codec)
+    require(saved.rng_state is not None, "Checkpoint is missing RNG state")
+    require(restored_rng.getstate() == live_rng.getstate(), "RNG differs on restore")
+    require(
+        checkpoint_payload_to_jsonable(saved)
+        == checkpoint_payload_to_jsonable(
+            build_search_checkpoint_payload(restored, state_codec=codec)
+        ),
+        "Restored fields differ from the saved checkpoint",
     )
     live_result = live.explore(live_rng)
     restored_result = restored.explore(restored_rng)
-    assert checkpoint_payload_to_jsonable(
-        build_search_checkpoint_payload(live, state_codec=codec)
-    ) == checkpoint_payload_to_jsonable(
-        build_search_checkpoint_payload(restored, state_codec=codec)
+    require(
+        checkpoint_payload_to_jsonable(
+            build_search_checkpoint_payload(live, state_codec=codec)
+        )
+        == checkpoint_payload_to_jsonable(
+            build_search_checkpoint_payload(restored, state_codec=codec)
+        ),
+        "Fields differ after continuation",
     )
-    assert restored_rng.getstate() == live_rng.getstate()
-    assert restored_result.branch_recommendation == live_result.branch_recommendation
-    assert (restored.tree.nodes_count, restored.tree.branch_count) == (7, 6)
+    require(
+        restored_rng.getstate() == live_rng.getstate(),
+        "RNG differs after continuation",
+    )
+    require(
+        restored_result.branch_recommendation == live_result.branch_recommendation,
+        "Recommendations differ after continuation",
+    )
+    require(
+        (restored.tree.nodes_count, restored.tree.branch_count) == (7, 6),
+        "Unexpected graph size after continuation",
+    )
     # end-compare
     recommendation = restored_result.branch_recommendation
     return recommendation.recommended_name, recommendation.evaluation.score

@@ -36,10 +36,14 @@ exercises restoration of a stochastic selector's RNG. Uniform would not provide
 that RNG-restoration check. One initial step opens A and B; the remaining four
 terminal edges are explored after the checkpoint.
 
+The excerpts below explain parts of the complete companion; they share its
+imports and local variables and are not separate executable programs.
+
 ### Save, load and supply compatible collaborators
 
 ```{literalinclude} examples/checkpoint_search.py
 :language: python
+:class: code-fragment
 :start-after: begin-checkpoint
 :end-before: end-checkpoint
 :dedent: 4
@@ -59,6 +63,7 @@ known position ID or a legal action label and delegate transitions to `ToyDynami
 
 ```{literalinclude} examples/checkpoint_search.py
 :language: python
+:class: code-fragment
 :start-after: begin-codec
 :end-before: end-codec
 ```
@@ -73,16 +78,21 @@ identities explicitly. See {source}`checkpoint entry points
 
 ```{literalinclude} examples/checkpoint_search.py
 :language: python
+:class: code-fragment
 :start-after: begin-compare
 :end-before: end-compare
 :dedent: 4
 ```
 
+The companion uses explicit `require(...)` checks that raise `RuntimeError` on a
+mismatch. All seven checks remain active under `python -O checkpoint_search.py`;
+the success message is printed only after they pass. `require` is defined in the
+complete file, not supplied by Anemone.
+
 The normalized exported fields compare ordered graph structure, values, selector
 state and RNG state before and after continuation. Timing is excluded. Both the
-uninterrupted and restored runtimes recommend B with root value 6. This small
-regression supports this exact configuration; it does not qualify every custom
-codec, selector or evaluator.
+uninterrupted and restored runtimes recommend B with root value 6. This verifies the exact example configuration. Test your own codec, selector and
+evaluator together before depending on identical continuation.
 
 ## What must travel together
 

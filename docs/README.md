@@ -80,6 +80,23 @@ real Python example. JavaScript only switches visibility and announces changes;
 without it, both states remain readable. Preserve native keyboard buttons, the
 live region and reduced-motion behavior. There is no browser search engine.
 
+The first tutorial has native Sphinx index entries for `first search` and
+`quickstart`, making those queries find the introduction before incidental
+mentions in advanced pages. No custom search engine or scoring script is used.
+
+The second tutorial's `docs/examples/subtraction_game.py` is independent of the
+toy adapters. Its small games are checked against an analytic solution.
+`compare_selectors.py` reuses `first_search.py` and reports a fixed two-step trace,
+not a benchmark. Checkpoint example verification uses explicit exceptions so
+normal and optimized Python both perform all checks.
+
+Context-dependent excerpts carry the `code-fragment` class; complete copyable
+programs carry `copyable`. The copy enhancement adds buttons only to shell
+commands and explicitly complete files. Expected output and API signatures have
+no copy button. Preserve these distinctions when adding a learning example.
+`docs/_includes/backup.html` contains three fixed arithmetic states; it uses the
+existing demo enhancement and remains fully readable without JavaScript.
+
 Equations use MyST's standard `math` directive and role. A small renderer in
 `conf.py` delegates conversion to Docutils' bundled TeX-to-MathML implementation.
 It needs no MathJax, TeX executable, downloaded fonts or CDN. Use its supported

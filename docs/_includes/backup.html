@@ -1,0 +1,34 @@
+<div class="search-demo backup-demo" aria-label="Shared-child backup arithmetic">
+  <p><strong>Change shared child S.</strong> Both parents must be recomputed.</p>
+  <div class="demo-controls" hidden role="group" aria-label="Shared value to back up">
+    <button type="button" data-budget="0.4" aria-pressed="true">S = 0.4 · baseline</button>
+    <button type="button" data-budget="0.6" aria-pressed="false">S = 0.6 · increase</button>
+    <button type="button" data-budget="0.1" aria-pressed="false">S = 0.1 · decrease</button>
+  </div>
+  <section class="demo-state" data-budget="0.4" data-max="0.5" data-min="0.2" aria-label="Baseline backup">
+    <h3>Baseline: shared S = 0.4</h3>
+    <div class="demo-branches">
+      <div class="demo-branch"><h4>A · max</h4><p>max(0.5, 0.4) = <strong>0.5</strong></p></div>
+      <div class="demo-branch"><h4>B · min</h4><p>min(0.2, 0.4) = <strong>0.2</strong></p></div>
+    </div>
+    <p class="demo-explanation">Each parent combines its other child's value with the same shared S.</p>
+  </section>
+  <section class="demo-state" data-budget="0.6" data-max="0.6" data-min="0.2" aria-label="Backup after an increase">
+    <h3>Increase: shared S = 0.6</h3>
+    <div class="demo-branches">
+      <div class="demo-branch"><h4>A · max</h4><p>max(0.5, 0.6) = <strong>0.6</strong></p></div>
+      <div class="demo-branch"><h4>B · min</h4><p>min(0.2, 0.6) = <strong>0.2</strong></p></div>
+    </div>
+    <p class="demo-explanation">Compared with the baseline, A increases from 0.5 to 0.6. B is recomputed but stays 0.2.</p>
+  </section>
+  <section class="demo-state" data-budget="0.1" data-max="0.5" data-min="0.1" aria-label="Backup after a decrease">
+    <h3>Decrease: shared S = 0.1</h3>
+    <div class="demo-branches">
+      <div class="demo-branch"><h4>A · max</h4><p>max(0.5, 0.1) = <strong>0.5</strong></p></div>
+      <div class="demo-branch"><h4>B · min</h4><p>min(0.2, 0.1) = <strong>0.1</strong></p></div>
+    </div>
+    <p class="demo-explanation">Compared with the baseline, B decreases from 0.2 to 0.1. A is recomputed but stays 0.5.</p>
+  </section>
+  <p class="demo-status visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="demo-note">Fixed scalar illustrations of the stated max/min objectives, not a browser search engine. Each change is compared with the 0.4 baseline. These numbers represent estimates, not terminal certificates.</p>
+</div>

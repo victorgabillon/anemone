@@ -10,41 +10,46 @@ Use it to study search policies, explore shared positions in a graph, or build
 a game-playing application without coupling your game rules to the search engine.
 Ordinary search needs neither a neural model nor a GPU.
 
-**Start here:** :doc:`Run your first search <docs/getting_started>` ·
-:doc:`Browse the API <docs/api>`
-
-.. raw:: html
-   :file: docs/_includes/first-search.html
-
 .. container:: entry-grid
 
    .. container:: entry-card
 
-      **Run your first search**
+      **1 · Run a search**
 
-      Follow a small decision tree from legal actions to a real result.
-      `Start the tutorial <docs/getting_started.html>`_.
-
-   .. container:: entry-card
-
-      **Understand the algorithms**
-
-      Separate predictions, search values and evidence.
-      `Understand search <docs/concepts.html>`_.
+      Install, save one file and see a result before reading the implementation.
+      :doc:`First success in about two minutes <docs/getting_started>`.
 
    .. container:: entry-card
 
-      **Bring your own game**
+      **2 · Build your own game**
 
-      Supply state, transitions and evaluation through explicit contracts.
-      `Read the integration guide <docs/integrating.html>`_.
+      Implement a complete two-player subtraction game with state, rules and evaluation.
+      :doc:`Write and run your game <docs/build_your_game>`.
 
    .. container:: entry-card
 
-      **Find an API contract**
+      **3 · Understand the choices**
 
-      Construction, configuration, runtime operations and recovery.
-      `Browse the reference <docs/api.html>`_.
+      Follow values through a graph and compare what four selectors actually explore.
+      :doc:`Understand one iteration <docs/concepts>` ·
+      :doc:`Compare selectors <docs/exploration>`.
+
+   .. container:: entry-card
+
+      **Use the reference**
+
+      Find construction signatures, configuration and checkpoint contracts.
+      :doc:`Public API <docs/api>` · :doc:`Save and restore <docs/recovery>`.
+
+See why looking further changes a recommendation
+------------------------------------------------
+
+Switch between the two search budgets below. These are actual results from the
+:doc:`downloadable first example <docs/getting_started>`: a prediction favors A,
+but exploring the outcomes reveals B's better reward.
+
+.. raw:: html
+   :file: docs/_includes/first-search.html
 
 Install and explore
 -------------------
@@ -66,15 +71,16 @@ matching documentation when reproducing an example.
 `Latest documentation <https://algorhino-anemone.readthedocs.io/en/latest/>`_
 
 ``stable`` follows the highest eligible release tag; ``latest`` follows the
-default branch. A documentation version describes software capabilities, not
-the acceptance of any particular experiment. See :doc:`docs/ecosystem` for
-optional domain, evaluation and application libraries.
+default branch. Use :doc:`docs/ecosystem` to find optional game, evaluation and application
+libraries. The tutorials identify the public package version they use.
 
 .. toctree::
    :caption: Learn
    :maxdepth: 1
+   :hidden:
 
    docs/getting_started
+   docs/build_your_game
    One search iteration <docs/concepts>
    Values and evidence <docs/values>
    Graphs and shared updates <docs/graphs>
@@ -84,6 +90,7 @@ optional domain, evaluation and application libraries.
 .. toctree::
    :caption: Use Anemone
    :maxdepth: 1
+   :hidden:
 
    Your game and evaluator <docs/integrating>
    docs/configuration
@@ -96,6 +103,7 @@ optional domain, evaluation and application libraries.
 .. toctree::
    :caption: Reference and contracts
    :maxdepth: 1
+   :hidden:
 
    Public API <docs/api>
    Selective rollout contract <docs/selective_rollouts>
@@ -109,6 +117,7 @@ optional domain, evaluation and application libraries.
 .. toctree::
    :caption: Develop
    :maxdepth: 1
+   :hidden:
 
    Search architecture <docs/source/search_iteration_architecture>
    Contribute to the docs <docs/README>

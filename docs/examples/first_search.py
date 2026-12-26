@@ -53,6 +53,7 @@ GAME = ToyScenarioSpec(
 # end-game
 
 
+# begin-configuration-function
 def configuration(branch_limit: int) -> SearchArgs:
     """Configure the seven-position example with a materialized-edge budget."""
     # begin-configuration
@@ -74,6 +75,10 @@ def configuration(branch_limit: int) -> SearchArgs:
     # end-configuration
 
 
+# end-configuration-function
+
+
+# begin-execution-function
 def build_search(
     args: SearchArgs, rng: Random
 ) -> SearchRuntime[AlgorithmNode[ToyState]]:
@@ -90,6 +95,9 @@ def build_search(
         node_tree_evaluation_factory=NodeMaxEvaluationFactory(),
     )
     # end-execution
+
+
+# end-execution-function
 
 
 def run(branch_limit: int) -> tuple[str, float]:

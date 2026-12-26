@@ -10,13 +10,14 @@ search implementation. The public entry point is
 [`anemone.factory.create_search`](https://github.com/victorgabillon/anemone/blob/main/src/anemone/factory.py).
 
 [Run your first search](https://algorhino-anemone.readthedocs.io/en/latest/docs/getting_started.html) ·
-[Documentation](https://algorhino-anemone.readthedocs.io/en/stable/) ·
+[Documentation (latest)](https://algorhino-anemone.readthedocs.io/en/latest/) ·
+[Release docs (stable)](https://algorhino-anemone.readthedocs.io/en/stable/) ·
 [PyPI](https://pypi.org/project/algorhino-anemone/) ·
 [Build and contribute](https://github.com/victorgabillon/anemone/blob/main/docs/README.md)
 
 [![PyPI](https://img.shields.io/pypi/v/algorhino-anemone)](https://pypi.org/project/algorhino-anemone/)
 [![CI](https://github.com/victorgabillon/anemone/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/victorgabillon/anemone/actions/workflows/ci.yaml?query=branch%3Amain)
-[![Documentation: stable](https://img.shields.io/badge/docs-stable-blue)](https://algorhino-anemone.readthedocs.io/en/stable/)
+[![Documentation: latest](https://img.shields.io/badge/docs-latest-blue)](https://algorhino-anemone.readthedocs.io/en/latest/)
 [![Python compatibility](https://img.shields.io/badge/Python-3.14%2B-blue)](https://pypi.org/project/algorhino-anemone/)
 
 ## Installation
@@ -56,6 +57,9 @@ It uses the public 0.9.0 API and ordinary Python dependencies. With a two-edge
 budget it recommends A from an optimistic prediction of 9; with six edges it
 finds B's terminal reward of 6 and changes the recommendation. No neural model
 or GUI is needed.
+
+Then [build your own subtraction game](https://algorhino-anemone.readthedocs.io/en/latest/docs/build_your_game.html)
+with a complete state, rules and evaluator.
 
 The [wiring sketch below](#getting-started) shows the collaborators a new game
 supplies; it is not a standalone program.

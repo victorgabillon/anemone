@@ -40,12 +40,14 @@ Reuse the [first-search game](getting_started.md). Save
 {download}`selective_search.py <examples/selective_search.py>` in the same directory.
 Use Python 3.14 and Anemone 0.9.0; no additional package is needed.
 
-This changes only the opening strategy. Uniform still selects a frontier and
+The excerpt below belongs inside the companion's `run` function; it is not a
+standalone program. This changes only the opening strategy. Uniform still selects a frontier and
 ALL_CHILDREN still requests both initial moves. The companion defaults to `count=1`: allocation chooses **one** of
 them for **one** extra decision:
 
 ```{literalinclude} examples/selective_search.py
 :language: python
+:class: code-fragment
 :start-after: begin-selective
 :end-before: end-selective
 :dedent: 4
