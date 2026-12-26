@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 474" role="img" aria-labelledby="title desc">
+  <title id="title">A rollout has several possible stopping boundaries</title>
+  <desc id="desc">After the initial edge, continuation decisions can end at a terminal, horizon or resource stop.</desc>
+  <!-- Mobile composition: 300-unit canvas, labels 16–17 units; same semantics as desktop. -->
+  <style>svg { background: #f7faf9; color: #162e2c; font: 17px system-ui, sans-serif; }
+    text { fill: currentColor; text-anchor: middle; }
+    .label { font-weight: 650; }
+    .small { font-size: 16px; }
+    .node { fill: #fff; stroke: #486760; stroke-width: 2; }
+    .terminal { fill: #e2f1e9; stroke: #21644e; stroke-width: 2; }
+    .accent { fill: #e7eefb; stroke: #355b94; stroke-width: 2; }
+    .edge, .back { fill: none; stroke: #58746d; stroke-width: 2; marker-end: url(#arrow); }
+    .back { stroke: #355b94; stroke-dasharray: 6 4; }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #152421; color: #eef6f2; }
+      .node { fill: #213731; stroke: #8bac9f; }
+      .terminal { fill: #214e3c; stroke: #91c9ac; }
+      .accent { fill: #263d60; stroke: #9cbbea; }
+      .edge, .back { stroke: #aac3b9; }
+    }</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58746d"/>
+    </marker>
+  </defs>
+  <g>
+    <rect class="node" x="30" y="10" width="240" height="62" rx="10"/>
+    <text class="label" x="150.0" y="35">Initial edge</text>
+    <text class="small" x="150.0" y="58">not an extra decision</text>
+  </g>
+  <path class="edge" d="M 150 72 L 150 106"/>
+  <g>
+    <rect class="node" x="30" y="106" width="240" height="62" rx="10"/>
+    <text class="label" x="150.0" y="131">Continue</text>
+    <text class="small" x="150.0" y="154">create or traverse an edge</text>
+  </g>
+  <text x="150" y="208">Possible stopping boundaries</text>
+  <g>
+    <rect class="terminal" x="20" y="230" width="260" height="62" rx="10"/>
+    <text class="label" x="150.0" y="255">Natural terminal</text>
+    <text class="small" x="150.0" y="278">achieved domain return</text>
+  </g>
+  <g>
+    <rect class="node" x="20" y="312" width="260" height="62" rx="10"/>
+    <text class="label" x="150.0" y="337">Finite horizon</text>
+    <text class="small" x="150.0" y="360">decision cap reached</text>
+  </g>
+  <g>
+    <rect class="node" x="20" y="394" width="260" height="62" rx="10"/>
+    <text class="label" x="150.0" y="419">Resource boundary</text>
+    <text class="small" x="150.0" y="442">incomplete prefix retained</text>
+  </g>
+</svg>

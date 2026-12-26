@@ -5,12 +5,14 @@ one occurrence per path. A directed acyclic graph can connect both paths to the
 same node: a transposition. This shares position information and creates more
 than one route through which an update can affect ancestors.
 
-```{figure} _static/diagrams/transposition.svg
-:alt: Root branches A and B both connect to a single position S. S has two incoming edges and one stored value, rather than a duplicated value for each path.
-
-Two paths, one shared position. State identity must represent genuinely equivalent
-positions under the domain and search contracts.
-```
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/transposition-mobile.svg">
+    <img src="../_static/diagrams/transposition.svg" alt="Root branches A and B both connect to a single position S. S has two incoming edges and one stored value, rather than a duplicated value for each path.">
+  </picture>
+  <figcaption>Two paths, one shared position. State identity must represent genuinely equivalent
+positions under the domain and search contracts.</figcaption>
+</figure>
 
 Distinct actions can connect to the same child. Their action identities still
 matter for allocation and recommendation; a shared node is not a reason to
@@ -25,11 +27,13 @@ appropriate state identity and transition semantics.
 Suppose shared child S changes from `0.4` to `0.6`. Max parent A also has a child
 worth `0.5`; min parent B has another child worth `0.2`.
 
-```{figure} _static/diagrams/propagation.svg
-:alt: Shared S rises from 0.4 to 0.6. A maximizes with sibling 0.5 and changes from 0.5 to 0.6. B minimizes with sibling 0.2 and stays 0.2. Both parents are recomputed.
-
-Affected does not mean changed. B is checked even though its value stays the same.
-```
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/propagation-mobile.svg">
+    <img src="../_static/diagrams/propagation.svg" alt="Shared S rises from 0.4 to 0.6. A maximizes with sibling 0.5 and changes from 0.5 to 0.6. B minimizes with sibling 0.2 and stays 0.2. Both parents are recomputed.">
+  </picture>
+  <figcaption>Affected does not mean changed. B is checked even though its value stays the same.</figcaption>
+</figure>
 
 - A: `max(0.5, 0.4) = 0.5` becomes `max(0.5, 0.6) = 0.6`.
 - B: `min(0.2, 0.4) = 0.2` remains `min(0.2, 0.6) = 0.2`.

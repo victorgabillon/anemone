@@ -23,10 +23,23 @@ Linoo's default `inverse_depth` policy assigns active depth `d` weight `1/(d+1)`
 For depths 1 and 3, the weights are `1/2` and `1/4`; normalized probabilities are
 `2/3` and `1/3`.
 
+```{math}
+p(d) = \frac{(d+1)^{-1}}{\sum_{h \in H} (h+1)^{-1}}
+```
+
+Here {math}`H` is the set of active eligible depths. Dividing by the sum of
+weights turns them into probabilities.
+
 Within the chosen depth, candidates are ranked by their **effective** values.
 Three candidates of ranks 1, 2 and 3 receive weights `1, 1/2, 1/3`, giving
 probabilities `6/11, 3/11, 2/11`. These probabilities determine sampling, not
-confidence that one prediction is correct. The highest-ranked node is favored
+confidence that one prediction is correct.
+
+```{math}
+p(r) = \frac{1/r}{\sum_{j=1}^{m} 1/j}
+```
+
+Here {math}`m` is the number of ranked candidates at the chosen depth. The highest-ranked node is favored
 but not guaranteed to be selected. Ties are ordered deterministically before
 rank sampling.
 

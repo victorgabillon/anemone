@@ -7,12 +7,14 @@ to the number of allocated paths.
 
 ## Three different decisions
 
-```{figure} _static/diagrams/selective.svg
-:alt: Open initial actions A, B and C. Allocate B only. Continue B through two additional edges. Evaluate all newly created positions, including unallocated A and C.
-
-Opening three children and allocating one path still gives all three children a
-role in evaluation and backup.
-```
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/selective-mobile.svg">
+    <img src="../_static/diagrams/selective.svg" alt="Open initial actions A, B and C. Allocate B only. Continue B through two additional edges. Evaluate all newly created positions, including unallocated A and C.">
+  </picture>
+  <figcaption>Opening three children and allocating one path still gives all three children a
+role in evaluation and backup.</figcaption>
+</figure>
 
 1. **Opening:** materialize the requested initial actions, connecting existing
    positions where appropriate.
@@ -29,13 +31,75 @@ With no allocation configuration, the legacy rollout strategy interleaves initia
 opening and continuation. Both strategies use the same continuation loop. They
 can consume a shared budget differently; do not compare them as identical traces.
 
+(try-selective-rollouts)=
+
+## Try selective rollouts
+
+Reuse the [first-search game](getting_started.md). Save
+{download}`first_search.py <examples/first_search.py>` and
+{download}`selective_search.py <examples/selective_search.py>` in the same directory.
+Use Python 3.14 and Anemone 0.9.0; no additional package is needed.
+
+This changes only the opening strategy. Uniform still selects a frontier and
+ALL_CHILDREN still requests both initial moves. The companion defaults to `count=1`: allocation chooses **one** of
+them for **one** extra decision:
+
+```{literalinclude} examples/selective_search.py
+:language: python
+:start-after: begin-selective
+:end-before: end-selective
+:dedent: 4
+```
+
+Run the complete companion, which includes the imports and reporting:
+
+```bash
+python selective_search.py
+```
+
+```text
+initial edges=2
+allocated paths=1, extra edges=1
+nodes=4, edges=3
+path stops=terminal
+```
+
+The first two edges open A and B. One extra edge reaches a terminal child of the
+allocated action. All three new positions receive direct evaluation; the
+unallocated initial child still participates in backup. Only one path completed,
+so this does **not** solve the full seven-position game. The reported counts
+come from `runtime.tree_manager.latest_rollout_report` and `runtime.tree`.
+
+The seed fixes this demonstration's random streams; it is not evidence that a
+particular allocated action is better. In `main()`, change `run()` to `run(count=0)` to see no
+continuation, or to `run(count=2)` to allocate both initial actions. Keep the six-edge
+allowance: initial and continuation edges share it. A small allowance can stop a
+path before its terminal state.
+
+## Ranked sampling without replacement
+
+A ranked allocator assigns each candidate its original weight {math}`w_i=1/r_i`.
+After a draw it removes the selected action and its weight, without renumbering
+the remaining ranks. For remaining candidate set {math}`R`:
+
+```{math}
+P(i \mid R) = \frac{w_i}{\sum_{j \in R} w_j}
+```
+
+For ranks 1, 2 and 3, removing rank 1 leaves weights one-half and one-third.
+Their next-draw probabilities are **3/5 and 2/5**, not the 2/3 and 1/3 that
+reranking would produce. This allocation rule is distinct from continuation's
+choice of the next action along a path.
+
 ## Follow a path, and name its stopping reason
 
-```{figure} _static/diagrams/rollout.svg
-:alt: One initial edge is followed by continuation decisions. A path can finish at a natural terminal state, stop at a finite horizon, or stop early at a resource boundary. Only the terminal outcome establishes an achieved terminal return.
-
-A continuation decision and a newly materialized edge are different units.
-```
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/rollout-mobile.svg">
+    <img src="../_static/diagrams/rollout.svg" alt="One initial edge is followed by continuation decisions. A path can finish at a natural terminal state, stop at a finite horizon, or stop early at a resource boundary. Only the terminal outcome establishes an achieved terminal return.">
+  </picture>
+  <figcaption>A continuation decision and a newly materialized edge are different units.</figcaption>
+</figure>
 
 `max_extra_steps` limits extra decisions after the initial edge. Zero means no
 extra decisions. `None` removes this artificial horizon, but terminal, resource,

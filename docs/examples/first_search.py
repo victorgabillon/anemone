@@ -4,6 +4,7 @@ Run with Python 3.14 and algorhino-anemone 0.9.0. No GUI or neural runtime.
 """
 
 from random import Random
+from typing import TYPE_CHECKING
 
 from valanga import Color
 
@@ -25,6 +26,10 @@ from anemone.progress_monitor.progress_monitor import (
     TreeBranchLimitArgs,
 )
 from anemone.recommender_rule.recommender_rule import AlmostEqualLogistic
+
+if TYPE_CHECKING:
+    from anemone import SearchRuntime
+    from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
 
 # begin-game
 GAME = ToyScenarioSpec(
@@ -48,10 +53,10 @@ GAME = ToyScenarioSpec(
 # end-game
 
 
-def run(branch_limit: int) -> tuple[str, float]:
-    """Return the recommended root action and root value for a fresh search."""
+def configuration(branch_limit: int) -> SearchArgs:
+    """Configure the seven-position example with a materialized-edge budget."""
     # begin-configuration
-    args = SearchArgs(
+    return SearchArgs(
         node_selector=ComposedNodeSelectorArgs(
             type=NodeSelectorType.COMPOSED,
             priority=NoPriorityCheckArgs(type=NodeSelectorType.PRIORITY_NOOP),
@@ -67,9 +72,14 @@ def run(branch_limit: int) -> tuple[str, float]:
         ),
     )
     # end-configuration
+
+
+def build_search(
+    args: SearchArgs, rng: Random
+) -> SearchRuntime[AlgorithmNode[ToyState]]:
+    """Wire the shared toy domain to the real single-agent search engine."""
     # begin-execution
-    rng = Random(0)
-    runtime = create_search_with_tree_eval_factory(
+    return create_search_with_tree_eval_factory(
         state_type=ToyState,
         dynamics=ToyDynamics(GAME),
         starting_state=ToyState(GAME, "root", turn=Color.WHITE),
@@ -79,10 +89,16 @@ def run(branch_limit: int) -> tuple[str, float]:
         state_representation_factory=None,
         node_tree_evaluation_factory=NodeMaxEvaluationFactory(),
     )
+    # end-execution
+
+
+def run(branch_limit: int) -> tuple[str, float]:
+    """Return the recommended root action and root value for a fresh search."""
+    rng = Random(0)
+    runtime = build_search(configuration(branch_limit), rng)
     result = runtime.explore(rng)
     recommendation = result.branch_recommendation
     return recommendation.recommended_name, recommendation.evaluation.score
-    # end-execution
 
 
 def main() -> None:

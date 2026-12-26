@@ -13,11 +13,8 @@ Ordinary search needs neither a neural model nor a GPU.
 **Start here:** :doc:`Run your first search <docs/getting_started>` ·
 :doc:`Browse the API <docs/api>`
 
-.. figure:: docs/_static/diagrams/first-search.svg
-   :alt: A is predicted to score 9 but reaches rewards 1 and 0. B is predicted to score 5 but reaches 6 and 4. A complete search recommends B.
-
-   Look beyond the prediction: in our first example, more search changes the
-   recommendation from A to B.
+.. raw:: html
+   :file: docs/_includes/first-search.html
 
 .. container:: entry-grid
 

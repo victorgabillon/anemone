@@ -5,26 +5,12 @@ per parent, and runs one continuation per allocated action. The complete batch
 then enters the existing direct evaluation, backup, depth propagation and index
 refresh phases. There is no preliminary evaluator pass and no Linoo change.
 
-## Inspection and architecture
+## Architecture
 
-The original P1 review started at verified main `fce3308f73971b11192b73bf6ca61eb34dcdbed8`
-(tree `35988f04474cda2ade798965f1a1e74b2f5e14a3`). GitHub main was checked on
-2026-12-22; its tree equals released 0.6.0 (`be31840063ba041dd27ff1d37f3c59e7cf2f2a49`).
-The local checkout was clean. Other branches, worktrees, environments and
-historical experiments were preserved.
-
-Reviewed the executor, selectors, reports, branch-opening service, expansion
-factory, tree manager, `TreeExploration.step`, Linoo/ALL_CHILDREN, state handles,
-and checkpoint RNG paths. Relevant upstream history includes
-[PR 74](https://github.com/victorgabillon/anemone/pull/74) (independent rollout
-RNG recovery), PR 75 (Linoo checkpoint cache freshness) and
-[PR 78](https://github.com/victorgabillon/anemone/pull/78) (live checkpoint adoption).
-PR 78 was closed without merging. Selective rollout recovery does not require it.
-
-At the time of the P1 review, Chipiron used interleaved expansion. For a specific
-run, inspect the saved allocation configuration and its producer revision.
-Availability of selective allocation in the library alone cannot establish
-that an experiment collected comparisons.
+For an executable introduction, [open both first moves and continue one](rollouts.md#try-selective-rollouts).
+This reference describes library behavior; consumer training and acceptance rules
+remain separate. [Original inspection provenance](#inspection-and-architecture)
+is retained below with the release evidence.
 
 Responsibilities remain narrow:
 
@@ -82,15 +68,11 @@ legacy interleaving and its RNG stream. Count two is only consumer configuration
 zero and larger counts are supported. Built-ins select `min(count, candidates)`;
 injected allocators may intentionally select fewer.
 
-This example follows the updated Morpion integration recommendation: uniform count
-two, at most 128 extra decisions and continuation through existing nodes, subject
-to the native budget and normal stop conditions. Chipiron's scientific activation
-and unique-node protections require a finite limit; this does not change library
-defaults. Retain incomplete evidence, exclude it from initial actor training,
-and measure the completed-comparison fraction alongside interruption counts and
-usable comparisons per hour.
-Excluding incomplete comparisons can bias training against long trajectories;
-The consumer owns that acceptance rule and any exploration policy.
+The fragment configures two paths and a finite 128-decision horizon; these are
+example values, not library defaults. The consumer defines eligibility for
+training and tracks incomplete outcomes. Excluding them can bias a dataset
+against long trajectories. See the [historical integration note](#original-consumer-integration-note)
+for the earlier Morpion recommendation and its scientific context.
 
 For ranked allocation, pass `rollout_allocator=ZipfRolloutAllocator(action_scores)`
 to the public search constructor. For actor continuation, independently pass
@@ -98,7 +80,7 @@ to the public search constructor. For actor continuation, independently pass
 wrappers, lower-level factories, typed checkpoint loader and streaming loader
 accept these runtime overrides. A supplied allocator requires explicit opt-in.
 
-Both selected actions use the same selector object. P2 must pin its model snapshot
+Allocated actions use the same selector object. The consumer must pin its model snapshot
 for the whole synchronous expansion call. Random draws advance a single
 continuation stream, with a separate allocation/order stream; trajectories are
 not reseeded or given the same random draws. Custom allocators must use the
@@ -168,13 +150,13 @@ exact decision limit. The legacy stop ordering is unchanged.
 existing-node outcomes remain separate. A collision can have `end_is_terminal=True`
 while its stop reason remains `EXISTING_NODE`. Terminality and exactness are separate
 observations. `end_is_exact` describes the pre-evaluation node, not a promise that a
-terminal endpoint has already received a certified evaluator score. P2 must define
+terminal endpoint has already received a certified evaluator score. The consumer must define
 its acceptance/authentication rule, extract any domain outcome, and handle missing
 or interrupted observations explicitly. Reports contain no scores; backed-up tree
 values must not be relabeled as achieved rollout outcomes.
 
 The allocation index is local to the enclosing report, not a globally persistent
-ID. P2 must retain `(search/run identity, observation/step identity, allocation_index)`
+ID. The consumer must retain `(search/run identity, observation/step identity, allocation_index)`
 and the pinned policy identity together with each report. `latest_rollout_report`
 is an ephemeral observation, not a historical archive; debug delegates continue
 exposing it through the existing surface. Node IDs are scoped to that search.
@@ -265,7 +247,7 @@ checkpoint provenance and qualify the revised source before use.
 Injected allocators and selectors must be supplied again on restore. The existing
 `selector.random_generator: Random` convention captures a custom continuation
 selector's RNG; hidden custom mutable state remains the consumer's responsibility.
-P2's custom JSON payload decoder must preserve `allocation_rng_state`. Downgrading
+A consumer-owned JSON payload decoder must preserve `allocation_rng_state`. Downgrading
 selective checkpoints into old library versions is unsupported. No format version
 was bumped; legacy sharded metadata retains its original keys when allocation is
 absent. No allocation observations are added to checkpointed nodes or datasets.
@@ -273,7 +255,7 @@ absent. No allocation observations are added to checkpointed nodes or datasets.
 Prepared-evaluator v1 has an explicitly admitted two-RNG layout and no allocation
 fingerprint. It therefore refuses selective configurations/payloads and live
 selective overrides. Existing prepared-evaluator configurations keep working.
-P2 must either use the ordinary evaluator-refresh path or separately qualify a
+The consumer must either use the ordinary evaluator-refresh path or separately qualify a
 prepared-evaluator recipe that captures the new stream; do not bypass admission.
 This is a limitation of prepared-evaluator v1, not of ordinary reevaluation.
 Consumers must verify their own activation and queued-reevaluation paths against
@@ -291,11 +273,47 @@ remains the owner of state lifetime. Performance has not been measured.
 A future driver can supply existing `(parent, action, child)` seeds to the shared
 node-based continuation primitive without reopening initial edges. It will need an
 explicit policy for starting from existing nodes and initial-edge accounting;
-this patch deliberately does not relax the transposition stop rule. Allocation,
-continuation and reporting stay separate, so P2 can bind a newer policy snapshot
+the current contract deliberately does not relax the transposition stop rule. Allocation,
+continuation and reporting stay separate, so a consumer can bind a newer policy snapshot
 and retain another event alongside earlier observations. Model identity, datasets,
 authentication, losses and refresh scheduling stay in Chipiron. No replay worker,
 actor training, neural dependency or evaluator objective change is included here.
+
+## Inspection and architecture
+
+The original P1 review started at verified main `fce3308f73971b11192b73bf6ca61eb34dcdbed8`
+(tree `35988f04474cda2ade798965f1a1e74b2f5e14a3`). GitHub main was checked on
+2026-12-22; its tree equals released 0.6.0 (`be31840063ba041dd27ff1d37f3c59e7cf2f2a49`).
+The local checkout was clean. Other branches, worktrees, environments and
+historical experiments were preserved.
+
+Reviewed the executor, selectors, reports, branch-opening service, expansion
+factory, tree manager, `TreeExploration.step`, Linoo/ALL_CHILDREN, state handles,
+and checkpoint RNG paths. Relevant upstream history includes
+[PR 74](https://github.com/victorgabillon/anemone/pull/74) (independent rollout
+RNG recovery), PR 75 (Linoo checkpoint cache freshness) and
+[PR 78](https://github.com/victorgabillon/anemone/pull/78) (live checkpoint adoption).
+PR 78 was closed without merging. Selective rollout recovery does not require it.
+
+At the time of the P1 review, Chipiron used interleaved expansion. For a specific
+run, inspect the saved allocation configuration and its producer revision.
+Availability of selective allocation in the library alone cannot establish
+that an experiment collected comparisons.
+
+### Original consumer integration note
+
+The following paragraph records the earlier integration recommendation; it does
+not establish which configuration a later experiment activated.
+
+This example follows the updated Morpion integration recommendation: uniform count
+two, at most 128 extra decisions and continuation through existing nodes, subject
+to the native budget and normal stop conditions. Chipiron's scientific activation
+and unique-node protections require a finite limit; this does not change library
+defaults. Retain incomplete evidence, exclude it from initial actor training,
+and measure the completed-comparison fraction alongside interruption counts and
+usable comparisons per hour.
+Excluding incomplete comparisons can bias training against long trajectories;
+The consumer owns that acceptance rule and any exploration policy.
 
 ## Validation and release history
 

@@ -14,13 +14,15 @@ work; it does not define the game or train the evaluator.
 
 ## One iteration, six responsibilities
 
-```{figure} _static/diagrams/iteration.svg
-:alt: Select a frontier; open requested initial actions; optionally allocate and continue rollouts; evaluate new positions; propagate values to ancestors; refresh indices before the next selection.
-
-Recommendation happens after exploration, not at every structural opening.
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/iteration-mobile.svg">
+    <img src="../_static/diagrams/iteration.svg" alt="Select a frontier; open requested initial actions; optionally allocate and continue rollouts; evaluate new positions; propagate values to ancestors; refresh indices before the next selection.">
+  </picture>
+  <figcaption>Recommendation happens after exploration, not at every structural opening.
 These are responsibilities: legacy nonselective rollouts interleave opening and
-continuation; selective mode opens the full initial batch before continuation.
-```
+continuation; selective mode opens the full initial batch before continuation.</figcaption>
+</figure>
 
 1. **Select** eligible nodes and branches using the configured selector.
 2. **Open** the requested actions, creating positions or connecting existing ones.

@@ -6,7 +6,7 @@ h1 { line-height: 1.16; }
 p, li { line-height: 1.65; }
 article { overflow-wrap: anywhere; }
 .entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
-.entry-card { border: 1px solid #9aafa7; border-radius: .6rem; padding: 1rem 1.2rem; }
+.entry-grid > .entry-card { border: 1px solid #9aafa7; border-radius: .6rem; padding: 1rem 1.2rem; }
 .entry-card p:last-child { margin-bottom: 0; }
 .entry-card strong { color: var(--color-foreground-primary, inherit); }
 figure { margin: 1.5rem 0 2rem; }
@@ -19,22 +19,38 @@ div.highlight { position: relative; }
 .copy-code + pre { padding-top: 2rem; }
 table { display: block; overflow-x: auto; max-width: 100%; }
 th { white-space: normal; }
-@media (max-width: 600px) { .entry-grid { grid-template-columns: 1fr; } h1 { font-size: 2rem; } .entry-card { padding: .8rem 1rem; } }
+@media (max-width: 600px) { .entry-grid { grid-template-columns: 1fr; } h1 { font-size: 2rem; } .entry-grid > .entry-card { padding: .8rem 1rem; } }
 
-/* Keep theme resets from removing card padding; retain horizontal code scrolling. */
-.entry-grid > .entry-card { padding: 1rem 1.2rem; }
-.wy-nav-content, .rst-content, .rst-content div[class^="highlight"] { min-width: 0; max-width: 100%; }
-.rst-content .wy-table-responsive table td { white-space: normal; }
+/* Diagrams use separate narrow compositions, chosen by picture without JavaScript. */
 article figure { max-width: 680px; }
-@media (max-width: 600px) {
-  figure img { min-width: 500px; }
-  figure { overflow-x: auto; }
-  figure figcaption { min-width: 0; }
-  .entry-grid > .entry-card { padding: .8rem 1rem; }
-}
+figure picture { display: block; }
+body[data-theme="dark"] picture { color-scheme: dark; }
+body[data-theme="light"] picture { color-scheme: light; }
+@media (max-width: 600px) { figure picture { max-width: 360px; margin-inline: auto; } }
 
-body[data-theme="dark"] figure img, html[data-theme="dark"] figure img { color-scheme: dark; }
-body[data-theme="light"] figure img, html[data-theme="light"] figure img { color-scheme: light; }
-@media (max-width: 600px) {
-  figure::before { content: "Diagram: scroll sideways to see every branch."; display: block; font-size: .8rem; margin-bottom: .5rem; }
-}
+/* The example has two tested static states. Enhancement only switches visibility. */
+.search-demo { --demo-bg: #f1f7f3; --demo-border: #8caca0; --demo-selected: #21644e; background: var(--demo-bg); border: 1px solid var(--demo-border); border-radius: .7rem; padding: 1.15rem; margin-block: 1.5rem; }
+body[data-theme="dark"] .search-demo { --demo-bg: #182b25; --demo-border: #6b9480; --demo-selected: #a1d9bd; }
+@media (prefers-color-scheme: dark) { body:not([data-theme="light"]) .search-demo { --demo-bg: #182b25; --demo-border: #6b9480; --demo-selected: #a1d9bd; } }
+.demo-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.demo-controls[hidden], .demo-state[hidden] { display: none; }
+.demo-controls button { border: 1px solid var(--demo-border); border-radius: .35rem; padding: .6rem .75rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.demo-controls button[aria-pressed="true"] { background: var(--demo-selected); color: var(--demo-bg); }
+.demo-state h3 { font-size: 1.15rem; margin-block: 1.2rem .7rem; }
+.demo-root { text-align: center; padding: .65rem; border-block: 1px solid var(--demo-border); }
+.demo-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: 1rem; }
+.demo-branch { border: 1px solid var(--demo-border); border-radius: .45rem; padding: .75rem; }
+.demo-branch.selected { border: 2px solid var(--demo-selected); padding: calc(.75rem - 1px); }
+.demo-branch h4 { font-size: 1.35rem; margin: 0 0 .75rem; min-height: 3.2rem; }
+.demo-branch h4 span { display: block; font-size: .75rem; font-weight: 500; letter-spacing: 0; }
+.demo-branch p { margin: .4rem 0; line-height: 1.5; }
+.demo-reward { border-top: 1px solid var(--demo-border); padding-top: .5rem; }
+.demo-reward.unknown { border-top-style: dashed; }
+.demo-explanation { font-weight: 550; }
+.demo-note { font-size: .85rem; margin-bottom: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 400px) { .search-demo { padding: .75rem; } .demo-branches { gap: .5rem; } .demo-branch { padding: .5rem; } .demo-branch.selected { padding: calc(.5rem - 1px); } }
+/* Native MathML uses local math fonts; prose supplies an intuitive equivalent. */
+math { font-family: math; font-size: 1.1em; }
+math[display="block"] { margin-block: 1.3rem; padding-block: .4rem; overflow-x: auto; }
+@media (prefers-reduced-motion: reduce) { .search-demo *, .copy-code { animation: none; transition: none; } }

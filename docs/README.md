@@ -55,7 +55,9 @@ in the configuration.
 
 ## Maintain examples and illustrations
 
-`docs/examples/first_search.py` is the authoritative executable tutorial source.
+`docs/examples/first_search.py` owns the shared seven-position game and construction
+helpers. `selective_search.py` and `checkpoint_search.py` import those helpers;
+each companion is the authoritative source for its own tutorial.
 The tutorial includes its marked sections; `tests/test_documentation_example.py`
 checks the same script through the real public runtime. Run this focused test in
 a compatible existing Anemone development environment, separately from the
@@ -65,13 +67,27 @@ documentation-only build:
 python -m pytest -q -x --no-cov tests/test_documentation_example.py
 ```
 
-The original SVGs in `docs/_static/diagrams/` use local system fonts, explicit
-labels and both light/dark palettes. Edit the SVG source directly; there is no
-required graphics generator. Preserve its `title`, `desc`, page alt text and
-numerical agreement with the explanation. Narrow-screen diagrams scroll inside
-the figure and remain available as ordinary image files. Test keyboard scrolling.
+The seven original diagrams retain their desktop compositions and have compact
+`-mobile.svg` companions selected by ordinary HTML `picture` elements. The
+[diagram editing notes](_static/diagrams/README.md) explain coordinates, colors
+and labels. No graphics generator is required. Keep title/description, image alt
+text and numerical examples aligned. Simple diagrams must fit a phone without
+sideways scrolling; do not lower text size to conceal overflow.
 
-Review at desktop, narrow laptop and mobile widths. Check light/dark mode,
+`docs/_includes/first-search.html` contains the two verified result states used
+on both the homepage and tutorial. Its data attributes are checked against the
+real Python example. JavaScript only switches visibility and announces changes;
+without it, both states remain readable. Preserve native keyboard buttons, the
+live region and reduced-motion behavior. There is no browser search engine.
+
+Equations use MyST's standard `math` directive and role. A small renderer in
+`conf.py` delegates conversion to Docutils' bundled TeX-to-MathML implementation.
+It needs no MathJax, TeX executable, downloaded fonts or CDN. Use its supported
+TeX subset, keep verbal equivalents, and build with warnings as errors. Modern
+browsers render native MathML; test light/dark, offline and no-JavaScript views.
+Equation numbering/cross-references are not used by this small renderer.
+
+Review at 320, 390, 768, 1024 and 1440px widths. Check light/dark mode,
 keyboard navigation, search results, copy controls, tables, code scrolling and
 image descriptions. Keep the small CSS/JavaScript files understandable; avoid
 adding an extension for a component that ordinary document markup can express.

@@ -18,6 +18,7 @@ and original claims are preserved; use the current guide for current behavior.
 
 | Retained record | Current reading path |
 |---|---|
+| [Selective rollout inspection and release evidence](selective_rollouts.md#inspection-and-architecture) | [Opening and rollouts](rollouts.md), then the maintained contract at the same original URL. |
 | [Sharded checkpoint design and staged implementation](source/sharded_runtime_checkpoints.md) | [Sharded materialization](sharded_checkpoint_materialization.md) and [recovery](recovery.md). The old opening describes an earlier planned stage. |
 | [Recursive-estimate research notes](research/recursive_estimates/README.md) | [Statistical estimates](source/statistical_estimates.md). |
 | [Scientific refresh review](research/scientific_refresh/README.md) | [Prepared evaluator contract](prepared_evaluator.md). |

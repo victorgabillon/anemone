@@ -1,5 +1,4 @@
 (installation-and-quickstart)=
-(optional-neural-evaluation)=
 
 # Your first search
 
@@ -25,11 +24,13 @@ You choose **A** or **B**, then one more action. The objective is to maximize th
 terminal reward. A looks better to the evaluator: its prediction is 9, versus 5
 for B. But A's terminal rewards are only 1 and 0; B can reach 6 or 4.
 
-```{figure} _static/diagrams/first-search.svg
-:alt: Root actions A and B lead to predictions 9 and 5, respectively. Their terminal children are 1, 0 and 6, 4. B has the best achievable reward, 6.
-
-Predictions are estimates. Terminal rewards are outcomes supplied by the game.
-```
+<figure>
+  <picture>
+    <source media="(max-width: 600px)" srcset="../_static/diagrams/first-search-mobile.svg">
+    <img src="../_static/diagrams/first-search.svg" alt="Root actions A and B lead to predictions 9 and 5, respectively. Their terminal children are 1, 0 and 6, 4. B has the best achievable reward, 6.">
+  </picture>
+  <figcaption>Predictions are estimates. Terminal rewards are outcomes supplied by the game.</figcaption>
+</figure>
 
 The companion uses Anemone's public `ToyScenarioSpec`, `ToyDynamics`, `ToyState`
 and `ToyStateValueEvaluator` adapters. These define a small domain; **selection,
@@ -82,7 +83,9 @@ The default `create_search` constructor instead uses adversarial evaluation.
 The toy state's `Color.WHITE` satisfies its state interface; the explicit max
 objective does not alternate between maximizing and minimizing.
 
-The same seeded `Random` instance drives search and final recommendation. No
+The helper receives a seeded `Random` instance. The complete script creates it
+with `rng = Random(0)`, builds a fresh runtime with `build_search(configuration(budget), rng)`,
+and calls `runtime.explore(rng)`. The same instance drives search and final recommendation. No
 state representation is required by this evaluator, so its factory is `None`.
 The returned recommendation includes an action name and the **root value**;
 that value is not a separate measurement of the sampled action's return.
@@ -103,6 +106,10 @@ budget=6: action=B, root value=6.0
 ```
 
 ## Change one parameter and interpret the result
+
+```{raw} html
+:file: _includes/first-search.html
+```
 
 The script calls `run(2)` and `run(6)` on separate fresh runtimes. With two edges,
 search compares predictions and recommends A. With six, it knows all terminal
@@ -127,7 +134,25 @@ shows the public construction signatures and runtime operations.
 
 ## Compatibility and optional integrations
 
-Ordinary search uses Valanga's contracts. Neural evaluation is optional and has
-separate Coral/PyTorch requirements; choose the appropriate backend before
-installing the `nn` extra. The browser debugger and system Graphviz are also
-optional. See [ecosystem boundaries](ecosystem.md) and [debugging](debug_gui.md).
+(optional-neural-evaluation)=
+
+### Optional neural evaluation
+
+Ordinary search does not require Torch or Coral. The `nn` extra declares
+`algorhino-coral>=0.3.0,<0.4.0` and `torch>=2.16.0`. Select the intended Torch
+backend before installing the extra; reuse a compatible environment and preserve
+frozen scientific runtimes. A declared minimum is not a qualification of every backend.
+
+`TorchMasterNNStateEvaluator` uses the original eager `state_evaluator.net`, with
+one forward per batch under `torch.no_grad()`. Remove the `script` argument
+entirely, including `script=False`; the wrapper does not compile a TorchScript model.
+
+Construction and evaluation call `.eval()` and leave the model in evaluation mode.
+The caller owns weights and optimizer state and must call `.train()` before
+subsequent training. Inputs move to the configured device; the caller must place
+the model on the matching device. See {source}`the neural evaluator
+<src/anemone/nn/torch_evaluator.py>`.
+
+The browser debugger and system Graphviz are separate optional integrations.
+See [ecosystem boundaries](ecosystem.md), [debugging](debug_gui.md), and
+[game and evaluator integration](integrating.md).

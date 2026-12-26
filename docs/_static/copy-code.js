@@ -1,11 +1,22 @@
 /* Progressive enhancement: code remains selectable without JavaScript. */
 document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll("figure").forEach((figure) => {
-    if (figure.scrollWidth > figure.clientWidth) {
-      figure.tabIndex = 0;
-      figure.setAttribute("role", "group");
-      figure.setAttribute("aria-label", "Scrollable diagram; use left and right arrow keys");
-    }
+  document.querySelectorAll(".search-demo").forEach((demo) => {
+    const controls = demo.querySelector(".demo-controls");
+    const states = demo.querySelectorAll(".demo-state");
+    const buttons = controls.querySelectorAll("button");
+    const show = (budget, announce) => {
+      states.forEach((state) => { state.hidden = state.dataset.budget !== budget; });
+      buttons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.budget === budget));
+      });
+      if (announce) {
+        const state = demo.querySelector(`.demo-state[data-budget="${budget}"]`);
+        demo.querySelector(".demo-status").textContent = state.querySelector(".demo-explanation").textContent;
+      }
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.budget, true)));
+    show("2", false);
+    controls.hidden = false;
   });
   if (!navigator.clipboard) return;
   document.querySelectorAll("div.highlight > pre").forEach((pre) => {

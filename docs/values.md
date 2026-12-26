@@ -6,12 +6,17 @@ separate. They can disagree without indicating a bug.
 
 ## Direct, tree and effective value
 
-For single-agent maximization, let `D(n)` be the direct value, and let `T(n)` be
+For single-agent maximization, let {math}`D(n)` be the direct value, and let {math}`T(n)` be
 the best current effective child value. With scalar estimates:
 
-> `T(n) = max { V(c) : c is an opened child of n }`
+```{math}
+T(n) = \max_{c \in C_{\mathrm{open}}(n)} V(c)
+```
 
-When opening is incomplete and both candidates exist, the effective value `V(n)`
+In words: take the best effective value among the children already opened.
+The formula applies when that set is nonempty.
+
+When opening is incomplete and both candidates exist, the effective value {math}`V(n)`
 is the objective-preferred candidate among `D(n)` and `T(n)`; tree wins a tie.
 Once all branches are generated, tree is used when available. With no tree value,
 direct is the fallback. These are selection semantics, **not an upper-bound proof**.
@@ -22,7 +27,13 @@ that the best child is `0.2`, effective becomes `0.2`.
 
 All numbers in this page's conceptual arithmetic denote stored/effective scores.
 For raw nonterminal evaluator predictions at depth `d`, the implementation stores
-`raw × (1 / 0.99999999) ** d`. This factor is slightly greater than one; it is not
+the following scaled score:
+
+```{math}
+D(n) = s_{\mathrm{raw}} \left(\frac{1}{0.99999999}\right)^d
+```
+
+This factor is slightly greater than one; it is not
 a conventional discount below one. Terminal rewards are supplied separately.
 
 Sources: {source}`canonical value selection <src/anemone/node_evaluation/common/canonical_value.py>`
@@ -86,5 +97,13 @@ The advanced [reachable evidence](source/reachable_evidence.md) and
 projections. Reachable evidence is a generic observation projection; terminal facts are one
 adapter. Counting depends on the projection: recursive statistical means retain
 distinct-action multiplicity even when actions share a child. For action values
-`0, 90, 90`, that mean is 60, not the 45 obtained by deduplicating child identities. Anemone does not infer a consumer's training eligibility,
+`0, 90, 90`, that mean is 60, not the 45 obtained by deduplicating child identities:
+
+```{math}
+\mu = \frac{0 + 90 + 90}{3} = 60
+```
+
+Each distinct action contributes in this recursive projection, even if two actions
+lead to one shared node. This is a counting convention, not a claim of independent samples.
+ Anemone does not infer a consumer's training eligibility,
 model acceptance or activation policy from any of these fields.

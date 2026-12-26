@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from docutils import nodes
+from docutils.writers.html5_polyglot import HTMLTranslator as DocutilsHTMLTranslator
 from sphinx import addnodes
 from sphinx.util import logging
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
+    from sphinx.writers.html5 import HTML5Translator
 
 repository_root = Path(__file__).resolve().parent.parent
 with (repository_root / "pyproject.toml").open("rb") as metadata_file:
@@ -54,6 +56,7 @@ include_patterns = [
 exclude_patterns = ["**/_build/**", "**/.tox/**", "**/.venv/**"]
 myst_heading_anchors = 4
 html_theme = "furo"
+html_math_renderer = "native_mathml"
 html_title = f"{project} {release}"
 html_show_copyright = False
 html_theme_options = {
@@ -114,8 +117,22 @@ def _link_retained_sources(app: Sphinx, doctree: nodes.document) -> None:
             break
 
 
+def _render_mathml(
+    translator: HTML5Translator, node: nodes.math | nodes.math_block
+) -> None:
+    """Use Docutils' bundled TeX-to-MathML conversion; no browser script or network."""
+    translator.math_output = "mathml"
+    translator.math_options = []
+    DocutilsHTMLTranslator.visit_math(translator, node)
+
+
 def setup(app: Sphinx) -> dict[str, bool]:
     """Keep archived sources reachable; unresolved or missing links still warn."""
+    app.add_html_math_renderer(
+        "native_mathml",
+        inline_renderers=(_render_mathml, None),
+        block_renderers=(_render_mathml, None),
+    )
     app.connect("doctree-read", _link_retained_sources)
     return {"parallel_read_safe": True, "parallel_write_safe": True}
 

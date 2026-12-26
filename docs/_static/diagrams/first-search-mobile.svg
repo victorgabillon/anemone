@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 330" role="img" aria-labelledby="title desc">
+  <title id="title">Look beyond the prediction</title>
+  <desc id="desc">A has prediction 9 but rewards 1 and 0; B has prediction 5 but rewards 6 and 4.</desc>
+  <!-- Mobile composition: 300-unit canvas, labels 16–17 units; same semantics as desktop. -->
+  <style>svg { background: #f7faf9; color: #162e2c; font: 17px system-ui, sans-serif; }
+    text { fill: currentColor; text-anchor: middle; }
+    .label { font-weight: 650; }
+    .small { font-size: 16px; }
+    .node { fill: #fff; stroke: #486760; stroke-width: 2; }
+    .terminal { fill: #e2f1e9; stroke: #21644e; stroke-width: 2; }
+    .accent { fill: #e7eefb; stroke: #355b94; stroke-width: 2; }
+    .edge, .back { fill: none; stroke: #58746d; stroke-width: 2; marker-end: url(#arrow); }
+    .back { stroke: #355b94; stroke-dasharray: 6 4; }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #152421; color: #eef6f2; }
+      .node { fill: #213731; stroke: #8bac9f; }
+      .terminal { fill: #214e3c; stroke: #91c9ac; }
+      .accent { fill: #263d60; stroke: #9cbbea; }
+      .edge, .back { stroke: #aac3b9; }
+    }</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58746d"/>
+    </marker>
+  </defs>
+  <g>
+    <rect class="node" x="75" y="12" width="150" height="62" rx="10"/>
+    <text class="label" x="150.0" y="37">Choose A or B</text>
+    <text class="small" x="150.0" y="60">root</text>
+  </g>
+  <path class="edge" d="M 150 74 L 75 112"/>
+  <path class="edge" d="M 150 74 L 225 112"/>
+  <g>
+    <rect class="node" x="8" y="112" width="134" height="62" rx="10"/>
+    <text class="label" x="75.0" y="137">A · predicts 9</text>
+    <text class="small" x="75.0" y="160">best return 1</text>
+  </g>
+  <g>
+    <rect class="accent" x="158" y="112" width="134" height="62" rx="10"/>
+    <text class="label" x="225.0" y="137">B · predicts 5</text>
+    <text class="small" x="225.0" y="160">best return 6</text>
+  </g>
+  <path class="edge" d="M 75 174 L 75 212"/>
+  <g>
+    <rect class="terminal" x="8" y="212" width="134" height="62" rx="10"/>
+    <text class="label" x="75.0" y="237">Rewards</text>
+    <text class="small" x="75.0" y="260">1 and 0</text>
+  </g>
+  <path class="edge" d="M 225 174 L 225 212"/>
+  <g>
+    <rect class="terminal" x="158" y="212" width="134" height="62" rx="10"/>
+    <text class="label" x="225.0" y="237">Rewards</text>
+    <text class="small" x="225.0" y="260">6 and 4</text>
+  </g>
+  <text x="150" y="310">Full search recommends B</text>
+</svg>
