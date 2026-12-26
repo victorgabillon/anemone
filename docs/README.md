@@ -114,3 +114,12 @@ move an old tag to make its documentation look newer.
 For wider development policy, consult [AGENTS.md](../AGENTS.md),
 [Tox configuration](../pyproject.toml) and the
 [CI workflow](../.github/workflows/ci.yaml).
+
+## Replace the visual identity
+
+`docs/_static/anemone.svg` is the single editable mark used by Sphinx's
+`html_logo` and `html_favicon` settings and the CSS mobile wordmark. Replace that
+asset to change the identity; there is no generated icon bundle or template fork.
+Keep its square viewBox, descriptive title, transparent background and light/dark
+palette. Check 16px favicon size, 24px mobile header and 40px sidebar, including
+manual theme switching. The text project name remains visible and accessible.

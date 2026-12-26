@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Anemone — branching search</title>
+  <style>
+    svg { color: #21644e; }
+    @media (prefers-color-scheme: dark) { svg { color: #a1d9bd; } }
+  </style>
+<!-- A shared stem divides into five upright organic branches. -->
+  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 57 V28 M32 45 Q14 39 10 24 M32 45 Q50 39 54 24 M32 34 Q22 25 21 13 M32 34 Q42 25 43 13"/>
+  </g>
+  <g fill="currentColor">
+    <ellipse cx="10" cy="21" rx="4.5" ry="7" transform="rotate(-20 10 21)"/>
+    <ellipse cx="21" cy="11" rx="4.5" ry="7" transform="rotate(-12 21 11)"/>
+    <ellipse cx="32" cy="20" rx="4.5" ry="8"/>
+    <ellipse cx="43" cy="11" rx="4.5" ry="7" transform="rotate(12 43 11)"/>
+    <ellipse cx="54" cy="21" rx="4.5" ry="7" transform="rotate(20 54 21)"/>
+  </g>
+</svg>
