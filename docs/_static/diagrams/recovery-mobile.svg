@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 345" role="img" aria-labelledby="title desc">
+  <title id="title">Restore enough state to continue</title>
+  <desc id="desc">Checkpoint state and compatible caller-owned collaborators are required; interrupted paths are not resumed in place.</desc>
+  <!-- Mobile composition: 300-unit canvas, labels 16–17 units; same semantics as desktop. -->
+  <style>svg { background: #f7faf9; color: #162e2c; font: 17px system-ui, sans-serif; }
+    text { fill: currentColor; text-anchor: middle; }
+    .label { font-weight: 650; }
+    .small { font-size: 16px; }
+    .node { fill: #fff; stroke: #486760; stroke-width: 2; }
+    .terminal { fill: #e2f1e9; stroke: #21644e; stroke-width: 2; }
+    .accent { fill: #e7eefb; stroke: #355b94; stroke-width: 2; }
+    .edge, .back { fill: none; stroke: #58746d; stroke-width: 2; marker-end: url(#arrow); }
+    .back { stroke: #355b94; stroke-dasharray: 6 4; }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #152421; color: #eef6f2; }
+      .node { fill: #213731; stroke: #8bac9f; }
+      .terminal { fill: #214e3c; stroke: #91c9ac; }
+      .accent { fill: #263d60; stroke: #9cbbea; }
+      .edge, .back { stroke: #aac3b9; }
+    }</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58746d"/>
+    </marker>
+  </defs>
+  <g>
+    <rect class="accent" x="15" y="10" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="35">Save coherent state</text>
+    <text class="small" x="150.0" y="58">graph · values · parent order</text>
+  </g>
+  <text x="150" y="99">selector + required RNG states</text>
+  <path class="edge" d="M 150 116 L 150 154"/>
+  <g>
+    <rect class="node" x="15" y="154" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="179">Restore collaborators</text>
+    <text class="small" x="150.0" y="202">domain · codec · evaluator</text>
+  </g>
+  <path class="edge" d="M 150 216 L 150 258"/>
+  <g>
+    <rect class="accent" x="15" y="258" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="283">Next normal selection</text>
+    <text class="small" x="150.0" y="306">no pending path to resume</text>
+  </g>
+</svg>

@@ -9,7 +9,7 @@ Use it to experiment with search policies while keeping game rules outside the
 search implementation. The public entry point is
 [`anemone.factory.create_search`](https://github.com/victorgabillon/anemone/blob/main/src/anemone/factory.py).
 
-[Getting started](#a-small-search-example) ·
+[Run your first search](https://algorhino-anemone.readthedocs.io/en/latest/docs/getting_started.html) ·
 [Documentation](https://algorhino-anemone.readthedocs.io/en/stable/) ·
 [PyPI](https://pypi.org/project/algorhino-anemone/) ·
 [Build and contribute](https://github.com/victorgabillon/anemone/blob/main/docs/README.md)
@@ -49,11 +49,16 @@ max-value backup can propagate 7 to the parent and recommend B. Before both
 outcomes are explored, an evaluator supplies estimates for unexplored positions.
 Those estimates and the known terminal scores have different evidence behind them.
 
-For runnable domain wiring, start with the
-[small deterministic graph fixture](https://github.com/victorgabillon/anemone/blob/main/tests/test_selective_rollout_integration.py).
-It opens 20 initial choices, continues two and checks that every new position
-still contributes to evaluation and backup. The [wiring sketch below](#getting-started)
-shows which collaborators your own game must supply; it is not a standalone program.
+Run a complete seven-position search with the
+[first-search tutorial](https://algorhino-anemone.readthedocs.io/en/latest/docs/getting_started.html)
+and its [standalone companion](https://github.com/victorgabillon/anemone/blob/main/docs/examples/first_search.py).
+It uses the public 0.9.0 API and ordinary Python dependencies. With a two-edge
+budget it recommends A from an optimistic prediction of 9; with six edges it
+finds B's terminal reward of 6 and changes the recommendation. No neural model
+or GUI is needed.
+
+The [wiring sketch below](#getting-started) shows the collaborators a new game
+supplies; it is not a standalone program.
 
 ## From a position to a recommendation
 
@@ -86,8 +91,8 @@ The canonical public entry point is `anemone.factory.create_search`.
   one-shot recommendation wrapper instead of driving the runtime directly.
 
 **Wiring sketch, not a standalone executable example.** It requires the domain-specific collaborators listed
-in its comments. For a complete executable search fixture, see the
-[selective rollout integration test](https://github.com/victorgabillon/anemone/blob/main/tests/test_selective_rollout_integration.py).
+in its comments. For a complete executable search, use the
+[first-search companion](https://github.com/victorgabillon/anemone/blob/main/docs/examples/first_search.py).
 
 ```python
 from random import Random

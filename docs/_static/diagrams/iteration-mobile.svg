@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 550" role="img" aria-labelledby="title desc">
+  <title id="title">One search iteration</title>
+  <desc id="desc">Six responsibilities; legacy rollouts interleave opening and continuation. Recommendation follows exploration.</desc>
+  <!-- Mobile composition: 300-unit canvas, labels 16–17 units; same semantics as desktop. -->
+  <style>svg { background: #f7faf9; color: #162e2c; font: 17px system-ui, sans-serif; }
+    text { fill: currentColor; text-anchor: middle; }
+    .label { font-weight: 650; }
+    .small { font-size: 16px; }
+    .node { fill: #fff; stroke: #486760; stroke-width: 2; }
+    .terminal { fill: #e2f1e9; stroke: #21644e; stroke-width: 2; }
+    .accent { fill: #e7eefb; stroke: #355b94; stroke-width: 2; }
+    .edge, .back { fill: none; stroke: #58746d; stroke-width: 2; marker-end: url(#arrow); }
+    .back { stroke: #355b94; stroke-dasharray: 6 4; }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #152421; color: #eef6f2; }
+      .node { fill: #213731; stroke: #8bac9f; }
+      .terminal { fill: #214e3c; stroke: #91c9ac; }
+      .accent { fill: #263d60; stroke: #9cbbea; }
+      .edge, .back { stroke: #aac3b9; }
+    }</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58746d"/>
+    </marker>
+  </defs>
+  <g>
+    <rect class="accent" x="15" y="10" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="35">1  Select</text>
+    <text class="small" x="150.0" y="58">frontier and branches</text>
+  </g>
+  <path class="edge" d="M 150 72 L 150 102"/>
+  <g>
+    <rect class="node" x="15" y="102" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="127">2  Open</text>
+    <text class="small" x="150.0" y="150">initial actions</text>
+  </g>
+  <path class="edge" d="M 150 164 L 150 194"/>
+  <g>
+    <rect class="node" x="15" y="194" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="219">3  Continue</text>
+    <text class="small" x="150.0" y="242">optional allocation + rollout</text>
+  </g>
+  <path class="edge" d="M 150 256 L 150 286"/>
+  <g>
+    <rect class="node" x="15" y="286" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="311">4  Evaluate</text>
+    <text class="small" x="150.0" y="334">new positions</text>
+  </g>
+  <path class="edge" d="M 150 348 L 150 378"/>
+  <g>
+    <rect class="accent" x="15" y="378" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="403">5  Propagate</text>
+    <text class="small" x="150.0" y="426">all affected parents</text>
+  </g>
+  <path class="edge" d="M 150 440 L 150 470"/>
+  <g>
+    <rect class="node" x="15" y="470" width="270" height="62" rx="10"/>
+    <text class="label" x="150.0" y="495">6  Refresh</text>
+    <text class="small" x="150.0" y="518">exploration indices</text>
+  </g>
+</svg>

@@ -1,34 +1,125 @@
-# Documentation maintenance
+(documentation-maintenance)=
 
-The Sphinx source directory is the repository root, with configuration in
-`docs/conf.py` and an explicit `include_patterns` list. This lets maintained
-Markdown, the scientific glossary and existing guides keep their original paths
-without copied prose. `index.rst` is the published landing page. Add a maintained
-page to both the include list and navigation; keep dated reports in history.
+# Contribute to the documentation
 
-The documentation-only tool pins are in `docs/requirements.txt`. In a separately
-approved tools environment (reuse existing tools first):
+Start with the reader's task: a tutorial teaches one complete activity, a how-to
+solves a practical problem, an explanation develops understanding, and reference
+states a precise contract. Keep these needs distinct without creating tiny pages
+that only repeat navigation.
+
+## Preview a change
+
+Use Python 3.14 and the documentation-only pins in `docs/requirements.txt`.
+Dependency setup is separate from previewing; reuse a compatible tools environment
+before creating another one. Installing these requirements does not install
+Anemone, Torch, Qt, GPU runtimes or game backends.
 
 ```bash
 python -m pip install -r docs/requirements.txt
+```
+
+From the repository root, build with strict warnings:
+
+```bash
 python -m sphinx -W --keep-going -b html -c docs . docs/_build/html
 ```
 
-Dependency setup is separate from build execution. The docs install does not
-install the application, Torch, Qt, GPU runtimes or optional game backends.
-API pages link real source definitions instead of mocking import failures or
-importing the complete runtime. Runtime tests and installed-package acceptance
-remain separate and required for runtime claims.
+Open `docs/_build/html/index.html`. For browser features that require a local
+origin, serve that directory with the standard library:
 
-The dedicated docs workflow uses the same requirements and strict HTML command
-as Read the Docs. No notebook execution, scientific launch or linkcheck crawl is
-part of this small gate. Inspect local links and examples before review; use
-existing consumer tests for behavior. Keep the final build commit and tool
-versions with the HTML artifact. A local build with compatible older tools is
-not exact pinned-tool hosted acceptance.
+```bash
+python -m http.server --directory docs/_build/html 8000 --bind 127.0.0.1
+```
 
-Read the Docs administration is separate from Git content: latest follows the
-default branch, stable follows the highest eligible release tag, and PR previews
-require configured project integration. Do not repair stale stable docs by
-retagging a release. Apply configuration and trigger/review builds only with the
-owner's authorization.
+The site uses one Sphinx/MyST build and the Furo theme. No Node project, generated
+frontend or scientific execution is required. Search is built locally by Sphinx.
+Code remains selectable when clipboard support or JavaScript is unavailable.
+
+## Add or change a page
+
+The Sphinx source directory is the repository root. `index.rst` is the landing
+page; `docs/conf.py` has an explicit `include_patterns` list. Add a maintained
+page to that list and to the appropriate toctree in `index.rst`. Preserve existing
+paths and explicit labels when changing a heading. Retained research reports
+belong in [history](history.md), not ordinary how-to navigation.
+
+The API reference uses Sphinx `literalinclude` to read signatures from source.
+It does not import runtime modules or fake optional dependencies. Keep explanatory
+arguments, defaults, return values and failure contracts next to the signature;
+a source excerpt alone is not useful reference documentation.
+
+Hosted source links use `READTHEDOCS_GIT_COMMIT_HASH` or `GITHUB_SHA`. A local build
+without either links to `main`; set `GITHUB_SHA` to the reviewed commit when
+producing a reproducible review artifact. Never leave a stale hard-coded revision
+in the configuration.
+
+## Maintain examples and illustrations
+
+`docs/examples/first_search.py` owns the shared seven-position game and construction
+helpers. `selective_search.py` and `checkpoint_search.py` import those helpers;
+each companion is the authoritative source for its own tutorial.
+The tutorial includes its marked sections; `tests/test_documentation_example.py`
+checks the same script through the real public runtime. Run this focused test in
+a compatible existing Anemone development environment, separately from the
+documentation-only build:
+
+```bash
+python -m pytest -q -x --no-cov tests/test_documentation_example.py
+```
+
+The seven original diagrams retain their desktop compositions and have compact
+`-mobile.svg` companions selected by ordinary HTML `picture` elements. The
+[diagram editing notes](_static/diagrams/README.md) explain coordinates, colors
+and labels. No graphics generator is required. Keep title/description, image alt
+text and numerical examples aligned. Simple diagrams must fit a phone without
+sideways scrolling; do not lower text size to conceal overflow.
+
+`docs/_includes/first-search.html` contains the two verified result states used
+on both the homepage and tutorial. Its data attributes are checked against the
+real Python example. JavaScript only switches visibility and announces changes;
+without it, both states remain readable. Preserve native keyboard buttons, the
+live region and reduced-motion behavior. There is no browser search engine.
+
+Equations use MyST's standard `math` directive and role. A small renderer in
+`conf.py` delegates conversion to Docutils' bundled TeX-to-MathML implementation.
+It needs no MathJax, TeX executable, downloaded fonts or CDN. Use its supported
+TeX subset, keep verbal equivalents, and build with warnings as errors. Modern
+browsers render native MathML; test light/dark, offline and no-JavaScript views.
+Equation numbering/cross-references are not used by this small renderer.
+
+Review at 320, 390, 768, 1024 and 1440px widths. Check light/dark mode,
+keyboard navigation, search results, copy controls, tables, code scrolling and
+image descriptions. Keep the small CSS/JavaScript files understandable; avoid
+adding an extension for a component that ordinary document markup can express.
+
+## Checks, dependencies and versions
+
+The dedicated docs workflow and Read the Docs use the same requirements and
+strict command. Keep `docs/requirements.txt`, the `docs` and `dev` extras, and
+Dependabot's development group coherent when changing tools. Existing
+`scripts/ci_pins.py` checks shared CI tool identities; it is not a substitute for
+checking the documentation pins and theme compatibility.
+
+Run the repository's pinned non-mutating Ruff format/lint checks for changed
+Python and the repository-wide publication gate. Runtime/typing/installed-package
+acceptance remains separate; a successful HTML build does not qualify behavior.
+No notebook execution, scientific launch or unbounded external link crawl is
+part of the documentation build.
+
+`latest` follows the default branch; `stable` follows the highest eligible release
+tag. PR previews require configured project integration. Read the Docs settings,
+release tags and package publication are separate administrative actions. Never
+move an old tag to make its documentation look newer.
+
+For wider development policy, consult [AGENTS.md](../AGENTS.md),
+[Tox configuration](../pyproject.toml) and the
+[CI workflow](../.github/workflows/ci.yaml).
+
+## Replace the visual identity
+
+`docs/_static/anemone.svg` is the single editable mark used by Sphinx's
+`html_logo` and `html_favicon` settings and the CSS mobile wordmark. Replace that
+asset to change the identity; there is no generated icon bundle or template fork.
+Keep its square viewBox, descriptive title, transparent background and light/dark
+palette. Check 16px favicon size, 24px mobile header and 40px sidebar, including
+manual theme switching. The text project name remains visible and accessible.

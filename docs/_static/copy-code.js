@@ -1,0 +1,37 @@
+/* Progressive enhancement: code remains selectable without JavaScript. */
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".search-demo").forEach((demo) => {
+    const controls = demo.querySelector(".demo-controls");
+    const states = demo.querySelectorAll(".demo-state");
+    const buttons = controls.querySelectorAll("button");
+    const show = (budget, announce) => {
+      states.forEach((state) => { state.hidden = state.dataset.budget !== budget; });
+      buttons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.budget === budget));
+      });
+      if (announce) {
+        const state = demo.querySelector(`.demo-state[data-budget="${budget}"]`);
+        demo.querySelector(".demo-status").textContent = state.querySelector(".demo-explanation").textContent;
+      }
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.budget, true)));
+    show("2", false);
+    controls.hidden = false;
+  });
+  if (!navigator.clipboard) return;
+  document.querySelectorAll("div.highlight > pre").forEach((pre) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy-code";
+    button.textContent = "Copy";
+    button.setAttribute("aria-label", "Copy code to clipboard");
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = "Copy"; }, 1500);
+      } catch { button.textContent = "Select to copy"; }
+    });
+    pre.before(button);
+  });
+});

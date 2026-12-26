@@ -1,0 +1,28 @@
+<!-- Result states from examples/first_search.py; tested, never computed in JavaScript. -->
+<div class="search-demo" aria-label="Verified first-search results">
+  <p class="demo-intro"><strong>Look beyond the prediction.</strong> More search reveals why B is better.</p>
+  <div class="demo-controls" role="group" aria-label="Search edge budget" hidden>
+    <button type="button" data-budget="2" aria-pressed="true">2 edges · predictions</button>
+    <button type="button" data-budget="6" aria-pressed="false">6 edges · rewards</button>
+  </div>
+  <section class="demo-state" data-budget="2" data-action="A" data-value="9.0" aria-label="Two-edge search">
+    <h3>Two edges: compare predictions</h3>
+    <div class="demo-root">Root value <strong>9</strong> · recommend <strong>A</strong></div>
+    <div class="demo-branches">
+      <div class="demo-branch selected"><h4>A <span>recommended</span></h4><p>Initial prediction <strong>9</strong></p><p>Current value <strong>9</strong></p><p class="demo-reward unknown">Terminal rewards<br><strong>not explored</strong></p></div>
+      <div class="demo-branch"><h4>B</h4><p>Initial prediction <strong>5</strong></p><p>Current value <strong>5</strong></p><p class="demo-reward unknown">Terminal rewards<br><strong>not explored</strong></p></div>
+    </div>
+    <p class="demo-explanation">A looks better: 9 exceeds 5. Neither branch has revealed a terminal reward.</p>
+  </section>
+  <section class="demo-state" data-budget="6" data-action="B" data-value="6.0" aria-label="Six-edge search">
+    <h3>Six edges: back up terminal rewards</h3>
+    <div class="demo-root">Root value <strong>6</strong> · recommend <strong>B</strong></div>
+    <div class="demo-branches">
+      <div class="demo-branch"><h4>A</h4><p>Initial prediction <strong>9</strong></p><p>Backed-up value <strong>1</strong></p><p class="demo-reward">Terminal rewards<br><strong>1 and 0</strong></p></div>
+      <div class="demo-branch selected"><h4>B <span>recommended</span></h4><p>Initial prediction <strong>5</strong></p><p>Backed-up value <strong>6</strong></p><p class="demo-reward">Terminal rewards<br><strong>6 and 4</strong></p></div>
+    </div>
+    <p class="demo-explanation">A's optimistic 9 becomes 1; B reaches 6. The root value falls from 9 to 6 while the recommendation improves.</p>
+  </section>
+  <p class="demo-status visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="demo-note">Two fresh searches of the same seven-position game. Scores rounded to one decimal place; predictions have tiny depth scaling. Both results come from the downloadable Python example.</p>
+</div>
