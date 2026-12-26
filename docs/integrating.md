@@ -1,8 +1,9 @@
 # Bring your own game and evaluator
 
-Keep domain rules outside search. The [first-search companion](getting_started.md)
-uses existing public toy adapters so that its wiring is inspectable. Replacing
-those adapters is the next step toward a real game integration.
+For a complete implementation, start with [Build your own subtraction game](build_your_game.md).
+It defines its own state, legal-action generator, rules and evaluator using public
+Valanga and Anemone interfaces. This page is the contract checklist to use when
+adapting that example to a larger game. Keep domain rules outside search.
 
 ## Supply a state and dynamics
 

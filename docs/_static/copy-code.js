@@ -15,11 +15,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
     buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.budget, true)));
-    show("2", false);
+    show(buttons[0].dataset.budget, false);
     controls.hidden = false;
   });
   if (!navigator.clipboard) return;
   document.querySelectorAll("div.highlight > pre").forEach((pre) => {
+    // Reference signatures, contextual excerpts and expected output are selectable,
+    // but only commands and explicitly complete programs get an execution copy aid.
+    if (pre.closest(".code-fragment") || !pre.closest(".highlight-bash, .highlight-sh, .highlight-shell, .copyable")) return;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "copy-code";

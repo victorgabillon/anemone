@@ -28,6 +28,7 @@ source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 include_patterns = [
     "index.rst",
     "docs/getting_started.md",
+    "docs/build_your_game.md",
     "docs/concepts.md",
     "docs/values.md",
     "docs/graphs.md",

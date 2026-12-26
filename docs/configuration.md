@@ -30,7 +30,9 @@ Do not treat an interrupted path as a completed terminal comparison.
 The following is a **configuration fragment** to use as
 `SearchArgs.opening_expansion` with compatible selector/domain wiring:
 
-```python
+```{code-block} python
+:class: code-fragment
+
 from anemone.rollouts import RolloutAllocationConfig
 from anemone.tree_manager import (
     OpeningExpansionConfig,

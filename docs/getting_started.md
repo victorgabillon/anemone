@@ -2,21 +2,56 @@
 
 # Your first search
 
-In ten minutes, search a seven-position decision tree and see why a promising
-prediction can lead to the wrong action. You need Python 3.14+ and Anemone 0.9.0.
-No Torch, neural checkpoint, GUI, Graphviz executable or other game package is needed.
-
-## Install
-
-In your chosen Python environment:
-
-```bash
-python -m pip install 'algorhino-anemone==0.9.0'
+```{index} !first search, !quickstart
 ```
 
-This tutorial targets the published 0.9.0 API. `latest` may describe changes after
-that release; `stable` follows the highest eligible release tag. The distribution
-name differs from the import name, `anemone`.
+Run a complete search first, then inspect how it works. You need Python **3.14+**.
+The example uses Anemone **0.9.0** and ordinary Python dependencies.
+
+(install)=
+
+## Install, download and run
+
+Allow about two minutes once compatible Python is available; package download time
+depends on your connection. In an environment you use for examples:
+
+1. **Install** the published package:
+
+   ```bash
+   python -m pip install 'algorhino-anemone==0.9.0'
+   ```
+
+2. **Download** the complete {download}`first_search.py <examples/first_search.py>`
+   and save it as `first_search.py`. This is a standalone program, including imports.
+   No Torch, model checkpoint, GUI or Graphviz executable is needed.
+
+3. **Run** it from the directory where you saved it:
+
+   ```bash
+   python first_search.py
+   ```
+
+Look for these two lines, alongside normal search logging:
+
+```text
+budget=2: action=A, root value=9.0
+budget=6: action=B, root value=6.0
+```
+
+**That is your first successful search.** With little information, it recommends
+A from an optimistic prediction. Looking further reveals B's better outcome.
+The value falls from 9 to 6 because search corrects that prediction.
+
+If Python reports `No module named anemone`, use the same `python` command for
+installation and execution. If it reports unsupported syntax or a Python version
+requirement, check `python --version`; Python 3.13 and earlier cannot run this API.
+The package is named `algorhino-anemone`, but the import name is `anemone`.
+
+This tutorial uses the published 0.9.0 API. `latest` follows development;
+[stable](https://algorhino-anemone.readthedocs.io/en/stable/) follows the highest
+eligible release tag. The sections below explain the file you have just run.
+**Displayed excerpts depend on that file's imports and definitions; they are not
+separate programs.** Copy buttons are reserved for executable commands and complete files.
 
 ## The game: trust a prediction, or look further?
 
@@ -39,6 +74,7 @@ The adapters do not start a debugger or implement a second search engine.
 
 ```{literalinclude} examples/first_search.py
 :language: python
+:class: code-fragment
 :start-after: begin-game
 :end-before: end-game
 ```
@@ -52,9 +88,9 @@ reward explicitly; a heuristic alone would not establish a terminal score.
 
 ```{literalinclude} examples/first_search.py
 :language: python
-:start-after: begin-configuration
-:end-before: end-configuration
-:dedent: 4
+:class: code-fragment
+:start-after: begin-configuration-function
+:end-before: end-configuration-function
 ```
 
 The configuration has four decisions:
@@ -73,9 +109,9 @@ The configuration has four decisions:
 
 ```{literalinclude} examples/first_search.py
 :language: python
-:start-after: begin-execution
-:end-before: end-execution
-:dedent: 4
+:class: code-fragment
+:start-after: begin-execution-function
+:end-before: end-execution-function
 ```
 
 `NodeMaxEvaluationFactory()` explicitly selects **single-agent maximization**.
@@ -89,21 +125,6 @@ and calls `runtime.explore(rng)`. The same instance drives search and final reco
 state representation is required by this evaluator, so its factory is `None`.
 The returned recommendation includes an action name and the **root value**;
 that value is not a separate measurement of the sampled action's return.
-
-Download the complete {download}`first_search.py <examples/first_search.py>`
-(including imports), save it in your working directory, and run:
-
-```bash
-python first_search.py
-```
-
-The script prints these result lines, alongside Anemone's informational best-line
-logging:
-
-```text
-budget=2: action=A, root value=9.0
-budget=6: action=B, root value=6.0
-```
 
 ## Change one parameter and interpret the result
 
@@ -122,14 +143,13 @@ scaled. See [values and evidence](values.md) for the exact convention.
 
 Try changing B's terminal reward from 6 to 0 in `GAME`. A fresh full search then
 chooses B's other continuation, worth 4. Changing both B rewards below 1 makes A
-the best root action. Do not compare these edited games as repeated runs of one
-unchanged scientific task.
+the best root action. These edits change the game; they are not repeated searches of the original position.
 
 ## Where next?
 
-Understand [one search iteration](concepts.md), inspect
-[configuration choices](configuration.md), or replace the toy adapters with
-[your own game and evaluator](integrating.md). The [API reference](api.rst)
+Next, [build a subtraction game from scratch](build_your_game.md) using your
+own state, rules and evaluator. Or understand [one search iteration](concepts.md)
+and inspect [configuration choices](configuration.md). The [API reference](api.rst)
 shows the public construction signatures and runtime operations.
 
 ## Compatibility and optional integrations

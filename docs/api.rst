@@ -5,6 +5,9 @@ Use these entry points to construct and drive a search. The reference deliberate
 covers the useful public surface, not every internal module. Signatures are
 included directly from source without importing Anemone, Torch or game backends.
 Names such as ``SearchRuntime`` are public aliases; legacy names remain compatible.
+The code blocks show signatures and definitions in context, rather than complete
+programs. Start with the :doc:`standalone game tutorial <build_your_game>` to copy
+a complete implementation.
 
 Construction
 ------------
