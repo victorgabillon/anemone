@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - Opt-in complete initial-batch admission and cooperative continuation resource
   stops on the existing native step, preserving evaluation and all-parent backup.

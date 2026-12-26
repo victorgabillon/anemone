@@ -183,7 +183,7 @@ exposing it through the existing surface. Node IDs are scoped to that search.
 
 ### Complete admission and natural continuations
 
-The unreleased native `step(expansion_budget=...)` interface accepts an
+The Anemone 0.9.0 native `step(expansion_budget=...)` interface accepts an
 `OpeningExpansionBudget` with `require_complete_initial_batch=True`. It bypasses
 partial initial pre-trimming, intersects the consumer's branch capacity with the
 native limit, and refuses the complete batch before opening anything when it
