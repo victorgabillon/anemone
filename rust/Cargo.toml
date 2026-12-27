@@ -4,13 +4,15 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-only"
-description = "Independent deterministic native max/minimax graph search"
+description = "Independent native max/minimax graph search with recoverable stochastic policies"
 publish = false
 
 [lib]
 name = "anemone"
 
 [dependencies]
+rand_chacha = "=0.3.1"
+rand_core = "=0.6.4"
 valanga = { package = "algorhino-valanga", version = "0.1", path = "../../valanga/rust" }
 
 [dev-dependencies]

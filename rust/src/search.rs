@@ -1,5 +1,12 @@
+mod linoo;
+pub mod randomness;
 pub mod recovery;
+mod rollout;
 use crate::{Objective, ProvenOutcome, Side};
+pub use linoo::{CandidateSource, CandidateValue, DepthCounts, DepthPolicy, LinooReport};
+use linoo::{Proposal, Stochastic};
+use randomness::RandomError;
+pub use rollout::*;
 use std::{
     cmp::{Ordering, Reverse},
     collections::{BTreeSet, HashMap},
@@ -48,6 +55,8 @@ pub enum Selection {
     Uniform,
     /// Explicit node opening; useful to drive a controlled mathematical fixture.
     Node(NodeHandle),
+    /// Configured single-agent depth/Zipf policy, with transactional selection.
+    Linoo,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -163,6 +172,10 @@ pub enum SearchError<E> {
     ExactValue,
     DuplicateNode,
     InitialBatchRefused,
+    InitialResourceRefused,
+    UnsupportedPolicy,
+    UnconfiguredPolicy,
+    Random(RandomError),
 }
 impl<E: fmt::Debug> fmt::Display for SearchError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -193,6 +206,10 @@ impl<G: Game> Node<G> {
     /// Proven winner/draw evidence, separate from the numeric value.
     pub fn proven_outcome(&self) -> Option<ProvenOutcome> {
         self.outcome
+    }
+    /// Legal actions in the stable game order, including already opened actions.
+    pub fn actions(&self) -> &[G::Action] {
+        &self.actions
     }
     pub fn state(&self) -> &G::State {
         &self.state
@@ -251,6 +268,27 @@ struct Pending {
     progress: Progress,
 }
 
+struct Opening {
+    parents: Vec<NodeId>,
+    instructions: Vec<(NodeId, usize)>,
+    linoo: Option<Proposal>,
+    uniform: bool,
+}
+struct Mutation {
+    requests: Vec<NodeId>,
+    dirty: Vec<NodeId>,
+    progress: Progress,
+    first_edge: usize,
+}
+impl Mutation {
+    fn absorb(&mut self, other: Self) {
+        self.requests.extend(other.requests);
+        self.dirty.extend(other.dirty);
+        self.progress.new_nodes += other.progress.new_nodes;
+        self.progress.new_edges += other.progress.new_edges;
+    }
+}
+
 /// One graph owner; no state clones, reference-counted nodes or neural dependency.
 pub struct Search<G: Game> {
     game: G,
@@ -266,6 +304,7 @@ pub struct Search<G: Game> {
     next_batch: u64,
     pending: Option<Pending>,
     limits: Limits,
+    stochastic: Option<Stochastic>,
 }
 
 impl<G: Game> Search<G> {
@@ -327,6 +366,7 @@ impl<G: Game> Search<G> {
             next_batch: 1,
             pending: None,
             limits,
+            stochastic: None,
         };
         if unresolved {
             search.set_pending(vec![NodeId(0)], vec![NodeId(0)], Progress::default());
@@ -594,11 +634,10 @@ impl<G: Game> Search<G> {
         Ok(())
     }
 
-    pub fn advance(
-        &mut self,
+    fn step_finished(
+        &self,
         selection: Selection,
-        budget: Budget,
-    ) -> Result<Step, SearchError<G::Error>> {
+    ) -> Result<Option<FinishReason>, SearchError<G::Error>> {
         if let Selection::Node(handle) = selection {
             self.checked(handle)?;
         }
@@ -606,20 +645,33 @@ impl<G: Game> Search<G> {
             return Err(SearchError::AwaitingEvaluation);
         }
         if matches!(self.nodes[0].status, Status::Terminal(_)) {
-            return Ok(Step::Finished(FinishReason::TerminalRoot));
+            return Ok(Some(FinishReason::TerminalRoot));
         }
         if self.nodes[0].effective.is_some_and(Value::is_exact) {
-            return Ok(Step::Finished(FinishReason::ExactRoot));
+            return Ok(Some(FinishReason::ExactRoot));
         }
-        if budget.max_edges == 0 && budget.admission == Admission::TrimFromEnd {
-            return Ok(Step::Finished(FinishReason::Budget));
-        }
+        Ok(None)
+    }
+    fn opening_proposal(
+        &self,
+        selection: Selection,
+        budget: Budget,
+    ) -> Result<Opening, SearchError<G::Error>> {
+        let linoo = if matches!(selection, Selection::Linoo) {
+            self.propose_linoo()?
+        } else {
+            None
+        };
         let mut parents = match selection {
             Selection::Node(handle) => vec![handle.id],
             Selection::Uniform => self
                 .layers
                 .get(self.uniform_depth)
                 .cloned()
+                .unwrap_or_default(),
+            Selection::Linoo => linoo
+                .as_ref()
+                .map(|p| vec![p.report.node.id])
                 .unwrap_or_default(),
         };
         parents.retain(|id| {
@@ -647,15 +699,12 @@ impl<G: Game> Search<G> {
             });
         }
         let mut instructions = Vec::new();
-        for parent in parents {
+        for &parent in &parents {
             for (action, branch) in self.nodes[parent.0 as usize].branches.iter().enumerate() {
                 if branch.is_none() {
                     instructions.push((parent, action));
                 }
             }
-        }
-        if instructions.is_empty() {
-            return Ok(Step::Finished(FinishReason::NoEligibleOpening));
         }
         match budget.admission {
             Admission::Complete if instructions.len() > budget.max_edges => {
@@ -665,8 +714,51 @@ impl<G: Game> Search<G> {
                 instructions.reverse();
                 instructions.truncate(budget.max_edges);
             }
-            Admission::Complete => {}
+            _ => {}
         }
+        Ok(Opening {
+            instructions,
+            parents,
+            linoo,
+            uniform: matches!(selection, Selection::Uniform),
+        })
+    }
+    pub fn advance(
+        &mut self,
+        selection: Selection,
+        budget: Budget,
+    ) -> Result<Step, SearchError<G::Error>> {
+        if let Some(reason) = self.step_finished(selection)? {
+            return Ok(Step::Finished(reason));
+        }
+        if budget.max_edges == 0 && budget.admission == Admission::TrimFromEnd {
+            return Ok(Step::Finished(FinishReason::Budget));
+        }
+        let opening = self.opening_proposal(selection, budget)?;
+        if opening.instructions.is_empty() {
+            return Ok(Step::Finished(FinishReason::NoEligibleOpening));
+        }
+        let mutation = self.materialize(opening.instructions)?;
+        self.commit_linoo(opening.linoo);
+        if opening.uniform {
+            self.uniform_depth += 1;
+        }
+        Ok(self.settle(mutation))
+    }
+    fn settle(&mut self, mutation: Mutation) -> Step {
+        if mutation.requests.is_empty() {
+            self.propagate(mutation.dirty);
+            Step::Settled(mutation.progress)
+        } else {
+            self.set_pending(mutation.requests, mutation.dirty, mutation.progress);
+            Step::NeedEvaluation(self.pending_evaluation().unwrap())
+        }
+    }
+
+    fn materialize(
+        &mut self,
+        instructions: Vec<(NodeId, usize)>,
+    ) -> Result<Mutation, SearchError<G::Error>> {
         if self
             .edges
             .len()
@@ -679,6 +771,7 @@ impl<G: Game> Search<G> {
 
         // Stage every fallible transition before mutating graph or selector state.
         // Only new states are retained; existing transpositions discard the result.
+        let first_edge = self.edges.len();
         let mut fresh = Vec::new();
         let mut keys = HashMap::new();
         let mut plan = Vec::with_capacity(instructions.len());
@@ -751,16 +844,12 @@ impl<G: Game> Search<G> {
             dirty.push(edge.parent);
             self.edges.push(edge);
         }
-        if matches!(selection, Selection::Uniform) {
-            self.uniform_depth += 1;
-        }
-        if requests.is_empty() {
-            self.propagate(dirty);
-            Ok(Step::Settled(progress))
-        } else {
-            self.set_pending(requests, dirty, progress);
-            Ok(Step::NeedEvaluation(self.pending_evaluation().unwrap()))
-        }
+        Ok(Mutation {
+            requests,
+            dirty,
+            progress,
+            first_edge,
+        })
     }
 
     fn preferred(&self, left: EdgeId, right: EdgeId) -> Ordering {
@@ -877,7 +966,9 @@ impl<G: Game> Search<G> {
             }
         }
         while let Some((_, id)) = dirty.pop_first() {
-            if self.recompute(id) {
+            let changed = self.recompute(id);
+            self.sync_frontier(id);
+            if changed {
                 for edge in &self.nodes[id.0 as usize].incoming {
                     let parent = self.edges[edge.0 as usize].parent;
                     dirty.insert((Reverse(self.nodes[parent.0 as usize].depth), parent));

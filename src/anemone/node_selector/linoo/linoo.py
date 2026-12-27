@@ -1,4 +1,4 @@
-"""Single-player depth-aware selector based on direct node values."""
+"""Single-player depth-aware selector based on effective candidate values."""
 
 # pylint: disable=duplicate-code
 
@@ -123,13 +123,14 @@ def _is_depth_selection_policy(value: str) -> TypeIs[LinooDepthSelectionPolicy]:
 
 
 class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
-    """Depth-aware single-player selector using frontier direct values.
+    """Depth-aware single-player selector using frontier effective values.
 
     Linoo first selects a frontier depth using its configured depth policy, then
-    samples an unopened node at that depth using Zipf rank weights over direct
-    priorities.
+    samples an unopened node at that depth using Zipf rank weights over effective
+    candidate priorities, retaining direct/tree provenance. Direct values are a
+    compatibility fallback when a node exposes no effective-candidate API.
 
-    Cache invariant: direct values of existing frontier nodes are assumed stable
+    Cache invariant: candidate values of existing frontier nodes are assumed stable
     between selections unless the selector cache is invalidated or the node is
     part of the latest expansion wave.
     """

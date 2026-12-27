@@ -129,4 +129,5 @@ default branch. For the examples, use the package version in the tutorial.
    docs/native_rust
    specs/search-v1
    specs/recovery-v1
+   specs/stochastic-v1
    specs/parity

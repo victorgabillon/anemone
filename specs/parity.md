@@ -19,7 +19,9 @@ native subset; it does not claim full API parity or block Python research.
 | Two-player fixed-perspective minimax, Nim | Supported | Shared Nim optimal-set oracle; early wins, complete losses, PV/evidence tests |
 | General multiplayer/non-zero-sum objectives | Unsupported | No implied multi-agent payoff contract |
 | Full/scoped reevaluation and prepared transactions | Unsupported beyond explicit estimate patches | No borrowed Python API claim |
-| RecurZipf/Sequool/Linoo, RNG streams, rollouts | Unsupported | Deferred later selector milestone |
+| Linoo: inverse/opened-count/alternating, effective priorities | Supported for single-agent maximum | Shared controlled-draw fixtures; incremental-vs-recompute oracle |
+| Selective ALL_CHILDREN rollouts, uniform count allocation | Supported; natural or finite continuation, interruption | Stochastic graph tests, three independent RNG streams |
+| RecurZipf/Sequool and other rollout allocators | Unsupported | No implied algorithm parity |
 | Settled native snapshot/restore | Supported for codec-enabled games; integer reduction, Nim and Morpion supplied | Multiple-expansion continuation, fresh handles, malformed input |
 | Python historical checkpoints/cold states/pruning/re-rooting | Unsupported | Native recovery is a separate format |
 | Morpion 5T/5D, rooted canonical graph, raw/representative modes | Supported native Atomheart integration | Shared Atomheart rules fixture; every-parent replay, interior PV and recovery tests |
@@ -80,5 +82,21 @@ original-frame PV replay and three-expansion restored continuation. A canonical
 graph stores canonical successor geometry; a canonical key on an untransformed
 state would be insufficient. The lines-count example uses a symmetry-invariant
 evaluation profile. No equivalence to a coordinate-sensitive evaluator, Python's
-representative string ordering, stochastic selectors or scientific Bootstrap is
+representative string ordering, Python-seeded trajectories or scientific Bootstrap is
 claimed. Valanga and generic Anemone source contracts are unchanged.
+
+R4 adds single-agent Linoo and selective rollouts through the existing graph,
+materialization and ordered evaluation protocol. See [stochastic contracts](stochastic-v1.md).
+The shared `python-r4-policies.json` records actual Python policy populations and
+unit/integer decisions; both adapters check 18 cases, including a numerical Zipf
+boundary. Native differential tests independently rebuild and sort frontier
+records; graph regressions cover patches, decreases, opening counts, certainty,
+all parents, complete refusal, interruptions and restored next decisions.
+
+Python production behavior is unchanged in R4; its Linoo introduction now correctly
+names effective priorities. Python Uniform's previously fixed complete-admission
+limitation remains covered by the R1 shared fixture. Native Linoo is single-agent
+only; minimax still uses Uniform or explicit-node selection. Equal seeds do not
+imply equal cross-language trajectories. Native numeric action order, Python repr
+order and Morpion coordinate frames need an explicit shared ordering adapter before
+claiming exact stochastic Morpion traces.

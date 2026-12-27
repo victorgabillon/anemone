@@ -226,3 +226,12 @@ replay and deterministic recovery:
 ```bash
 cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example morpion_search
 ```
+
+For alternating Linoo, selective natural rollouts and recoverable random streams:
+
+```bash
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example morpion_b2
+```
+
+This bounded example uses a native line-count heuristic and prints independently
+verified legal witnesses. It does not run learning or scientific Bootstrap.
