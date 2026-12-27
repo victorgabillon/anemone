@@ -1,4 +1,4 @@
-//! Run: cargo run --manifest-path rust/Cargo.toml --offline --example first_search
+//! Run: cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example first_search
 mod support;
 use anemone::{Admission, Budget, Search, Selection};
 use atomheart::integer_reduction::{IntegerReduction, State};

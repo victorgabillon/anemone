@@ -14,10 +14,17 @@ workspace/
   anemone/rust/
 ```
 
-From the Anemone checkout, one ordinary Cargo command runs the complete example:
+The commands below explicitly select the tested Rust **1.99.0** toolchain with
+rustup. Check that it is already installed using `rustup toolchain list`; a shell
+whose default is 1.98 will otherwise fail the crates' minimum-version check.
+This per-command selection leaves the global default unchanged. If 1.99.0 is
+absent, follow your environment's installation policy first: Cargo's `--offline`
+flag does not prevent rustup from downloading a missing toolchain.
+
+From the Anemone checkout, run the complete example:
 
 ```bash
-cargo run --manifest-path rust/Cargo.toml --example first_search
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --example first_search
 ```
 
 Add `--offline` when using a populated Cargo cache, as in R1 validation. Cargo may
@@ -88,9 +95,9 @@ Bindings, neural inference, stochastic selectors and production Bootstrap are ab
 ## Focused development
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml --offline
-cargo clippy --manifest-path rust/Cargo.toml --offline --all-targets -- -D warnings
-cargo fmt --manifest-path rust/Cargo.toml --check
+cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline
+cargo +1.99.0 clippy --manifest-path rust/Cargo.toml --offline --all-targets -- -D warnings
+cargo +1.99.0 fmt --manifest-path rust/Cargo.toml --check
 ```
 
 In a compatible prepared Python 3.14 environment:
@@ -117,7 +124,7 @@ it is not part of building or reviewing R1.
 ## Two-player search
 
 ```bash
-cargo run --manifest-path rust/Cargo.toml --offline --example nim_search
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example nim_search
 ```
 
 This solves piles of 4, 5 and 7 for **both** starting players. Scores always mean
@@ -142,7 +149,7 @@ a Black root, retaining creation order on ties. `TrimFromEnd` reverses that prop
 ## Pause, save and continue
 
 ```bash
-cargo run --manifest-path rust/Cargo.toml --offline --example resume_search
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example resume_search
 ```
 
 The example snapshots settled Nim, restores into a fresh owner and compares each
@@ -161,6 +168,6 @@ when those semantics change. This native format does not read Python checkpoints
 Read the [format and validation contract](../specs/recovery-v1.md) before persisting
 long-lived data.
 
-Focused R2 checks are `cargo test --manifest-path rust/Cargo.toml --offline --test
+Focused R2 checks are `cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline --test
 minimax --test recovery` and the Python `tests/test_native_nim.py` adapter. No neural
 framework or Python installation is needed for either native example.

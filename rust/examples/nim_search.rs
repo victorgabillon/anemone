@@ -1,4 +1,4 @@
-//! `cargo run --manifest-path rust/Cargo.toml --example nim_search`
+//! `cargo +1.99.0 run --manifest-path rust/Cargo.toml --example nim_search`
 #[path = "support/nim.rs"]
 mod nim;
 use atomheart::nim::Player;
