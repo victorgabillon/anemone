@@ -1,4 +1,4 @@
-# Native max-search v1
+# Native search v1
 
 Anemone owns graph, selection, evaluation application, backup and recommendation
 semantics. Game contracts belong to
@@ -20,12 +20,14 @@ States and complete legal-action sequences are materialized once per new node.
 No state/action `Clone` bound exists. Inspection is borrowed; immutable state
 identity is an assumption on the game implementation, not inferred from a hash.
 
-Values have separate direct, child-backed and effective slots. Max compares score,
+Values have separate direct, child-backed and effective slots. The default
+`Objective::Maximize` compares score,
 then exactness. Tied children prefer lower creation ID, then smaller action under
 `Ord` (lexical string order for shared string fixtures). A terminal node has a
 game outcome and terminal value supplied by the explicit terminal-score function.
-A nonterminal parent is forced only when all actions are opened and all children
-are exact. External predictions can install estimates only.
+A maximizing nonterminal parent is forced only when all actions are opened and all
+children are exact. Minimax proof rules are specified below. External predictions
+can install estimates only.
 
 With no opened children, effective value is direct. With incomplete opening, use
 the semantically better of direct and child-backed value, preferring tree on ties.
@@ -43,7 +45,7 @@ node-ID index. A full-recomputation oracle intentionally remains in tests.
 ## Selection is separate from admission
 
 `Selection::Uniform` proposes every unopened action of every non-exact node in the
-current depth layer. Nodes are in ascending score order, with stable creation order
+current depth layer. For `Maximize`, nodes are in ascending score order, with stable creation order
 on ties; their actions use game enumeration order. The cursor advances one layer
 after a successful opening. This matches the inspected Python Uniform proposal.
 
@@ -94,8 +96,8 @@ to forge exact outcomes or proofs. Model fingerprint/EMA admission remains a fut
 consumer contract, not something a generation counter proves.
 
 No cancellation or checkpoint boundary is claimed while evaluation is pending.
-Deterministic continuation here means pausing and answering an in-memory batch or
-retrying a refused operation; restoration is deferred to R2.
+Deterministic continuation supports pausing and answering an in-memory batch,
+retrying a refused operation, and restoring a settled snapshot as specified below.
 
 ## Fixtures and numerical profiles
 
@@ -124,3 +126,43 @@ Python adapter: `tests/test_native_conformance.py`. Native adapters:
 `rust/tests/conformance.rs`, `rust/tests/search_contract.rs`; the independent
 generated-DAG oracle is `rust/tests/recompute_oracle.rs`. The JSON schemas are
 small fixture formats, not checkpoint or generic serialization APIs.
+
+## R2 fixed-perspective minimax
+
+`Objective::Minimax` maps game players to `Side::Max`/`Side::Min` and terminal
+outcomes to `ProvenOutcome::Win(side)` or `Draw`. Scores stay in one fixed
+perspective; no implicit negation occurs at transitions. A nonterminal chooses
+children according to its own turn, including partial direct/tree comparison.
+Proven outcomes are propagated separately from raw scores. Estimates cannot forge
+proofs and patches still cannot revoke game-derived exact evidence.
+
+A proven winning child for the player to move can establish a forced win before
+all actions are opened. Loss/draw proofs require complete opening and all children
+exact. Proven wins rank above any estimate; proven losses rank below any estimate.
+Draw versus estimate compares against zero. Exact outcomes rank win/draw/loss first,
+then raw fixed-perspective score for equal outcomes. These are Python's default
+minimax proof/ordering semantics. Direct/tree ties select tree. Uniform sorts its
+eligible layer by Python's root objective search key (descending scores for a
+minimax Max root, ascending for a Min root); stable creation order resolves ties.
+This differs from the single-agent `Maximize` priority. Complete admission and ordinary reverse
+trimming retain their distinct orders.
+
+Native child ties retain the R1 child-creation-ID, then action-`Ord` rule. Python
+also uses favorable/unfavorable path length before its final tie break. Consequently
+Nim conformance compares **optimal action sets** and membership of the recommendation,
+not identical choices when multiple moves are equally good. Repeated native runs
+must still select the same action and PV.
+
+Anemone owns `fixtures/nim-minimax-v1.json` for search results; Atomheart separately
+owns the game-rule fixture. The independent mathematical oracle loses exactly on
+multiples of four. Shared search cases cover both starting players and 0–12 stones.
+The same fixture specifies unequal-score Uniform proposal order for both starters,
+including stable ties and the reversal performed by ordinary admission.
+The Python adapter explicitly supplies terminal scores +1 for White wins and -1 for
+Black wins. Existing Python Nim tests otherwise use a node-local terminal-score
+fallback; that production convention remains unchanged. This named profile removes
+an accidental scalar comparison without suppressing winner/proof comparisons.
+
+See [native settled recovery](recovery-v1.md) for restored continuation. Python
+proof retraction through external exact-evidence replacement, arbitrary multiplayer
+payoffs, stochastic search and asynchronous mutation remain outside this subset.

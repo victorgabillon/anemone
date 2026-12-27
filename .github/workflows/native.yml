@@ -21,12 +21,12 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: victorgabillon/valanga
-          ref: 374bfb2c14f84edaa2ae8babb26864d8fff030e2
+          ref: 4e9b7be06f9b7e39243770809065a01a48c8d709
           path: valanga
       - uses: actions/checkout@v7.0.1
         with:
           repository: victorgabillon/atomheart
-          ref: 2c1641ca077f4cd6c2770037ba635849957dc54c
+          ref: 9857b414cfc65f38929c34f30a461e706efdcade
           path: atomheart
       - name: Prepare pinned Rust tools
         run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy

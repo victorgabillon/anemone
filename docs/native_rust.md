@@ -1,7 +1,7 @@
 # First native Rust search
 
-The independent native crate searches a layered graph with a single-agent maximum
-objective. It needs no Python, PyTorch, Coral or Chipiron. Rust **1.99+** is required;
+The independent native crate searches a layered graph with either a single-agent maximum
+objective or fixed-perspective two-player minimax. It needs no Python, PyTorch, Coral or Chipiron. Rust **1.99+** is required;
 native version **0.1.0 is unpublished** and is deliberately smaller than Python
 Anemone 0.9.0. Existing Python packages and examples remain unchanged.
 
@@ -81,8 +81,8 @@ model fingerprints and scientific acceptance remain separate responsibilities.
 
 Read [the exact contract](../specs/search-v1.md) and
 [supported features/contributor map](../specs/parity.md) before extending it.
-R2 should add Nim/minimax and settled native recovery. Native Morpion can follow
-the stabilized game contract, with exhaustive geometry and symmetry-action tests.
+Nim/minimax and settled native recovery are now available below. Native Morpion
+remains future work, beginning with exhaustive geometry and symmetry-action tests.
 Bindings, neural inference, stochastic selectors and production Bootstrap are absent.
 
 ## Focused development
@@ -96,7 +96,7 @@ cargo fmt --manifest-path rust/Cargo.toml --check
 In a compatible prepared Python 3.14 environment:
 
 ```bash
-python -m pytest -q -x --no-cov tests/test_native_conformance.py
+python -m pytest -q -x --no-cov tests/test_native_conformance.py tests/test_native_nim.py
 ```
 
 Verify which source/package Python imported; this test is not an installed-wheel
@@ -112,3 +112,55 @@ release tags are unchanged. Versioned sibling paths support local coordinated wo
 without publishing intermediate releases. `publish = false` protects this milestone.
 Future registry publication needs separately authorized dependency-ordered releases;
 it is not part of building or reviewing R1.
+
+
+## Two-player search
+
+```bash
+cargo run --manifest-path rust/Cargo.toml --offline --example nim_search
+```
+
+This solves piles of 4, 5 and 7 for **both** starting players. Scores always mean
+White's result (+1 win, -1 loss); Black therefore minimizes. `Objective::Minimax`
+accepts explicit player/outcome mapping functions. Winner evidence travels with
+values, so a proven winning move can finish a search before every sibling is
+opened. A losing proof needs all actions and exact children. No score threshold
+is treated as evidence. See [the complete example](../rust/examples/nim_search.rs)
+and its small [game mapping](../rust/examples/support/nim.rs).
+
+Nim's independent oracle is simple: a multiple of four loses under perfect play.
+Several moves may be equally optimal in a losing position. The shared fixtures
+compare those sets; native search consistently chooses its documented creation-ID
+then action-order tie break. Python's additional path-length preference is not
+silently imposed on native search.
+
+Uniform uses the root objective's search priority. In the fixed White perspective,
+it proposes higher estimates first for a White root and lower estimates first for
+a Black root, retaining creation order on ties. `TrimFromEnd` reverses that proposal;
+`Complete` keeps it. The shared Nim fixture tests both orders explicitly.
+
+## Pause, save and continue
+
+```bash
+cargo run --manifest-path rust/Cargo.toml --offline --example resume_search
+```
+
+The example snapshots settled Nim, restores into a fresh owner and compares each
+subsequent expansion with uninterrupted search. For an application, call
+`search.snapshot("your-evaluation-profile-v1")`, store the returned bytes, then use
+`Search::restore(game, &bytes, RecoveryProfile { id, terminal_score, objective },
+limits)`. The example keeps bytes in memory; storage and durable publication are
+application responsibilities.
+
+Capture refuses unresolved evaluations. Restore validates game/action identities,
+transitions, values and proofs, and rejects incompatible codec/profile IDs. Old
+handles are rejected; reacquire nodes through the restored root/find/inspection
+API. Both reference games implement `StateCodec`; ordinary `Game` implementations
+need no codec. Profile IDs identify your scoring/objective semantics and must change
+when those semantics change. This native format does not read Python checkpoints.
+Read the [format and validation contract](../specs/recovery-v1.md) before persisting
+long-lived data.
+
+Focused R2 checks are `cargo test --manifest-path rust/Cargo.toml --offline --test
+minimax --test recovery` and the Python `tests/test_native_nim.py` adapter. No neural
+framework or Python installation is needed for either native example.

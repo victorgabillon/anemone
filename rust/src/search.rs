@@ -1,3 +1,5 @@
+pub mod recovery;
+use crate::{Objective, ProvenOutcome, Side};
 use std::{
     cmp::{Ordering, Reverse},
     collections::{BTreeSet, HashMap},
@@ -42,7 +44,7 @@ pub struct Budget {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Selection {
-    /// Python Uniform's whole-depth proposal, ascending value then creation order.
+    /// Python Uniform's whole-depth proposal, objective priority then creation order.
     Uniform,
     /// Explicit node opening; useful to drive a controlled mathematical fixture.
     Node(NodeHandle),
@@ -180,6 +182,7 @@ pub struct Node<G: Game> {
     direct: Option<Value>,
     tree: Option<Value>,
     effective: Option<Value>,
+    outcome: Option<ProvenOutcome>,
     best: Option<EdgeId>,
     best_child_pv_revision: u64,
     pv_revision: u64,
@@ -187,6 +190,10 @@ pub struct Node<G: Game> {
     evaluator_generation: Option<u64>,
 }
 impl<G: Game> Node<G> {
+    /// Proven winner/draw evidence, separate from the numeric value.
+    pub fn proven_outcome(&self) -> Option<ProvenOutcome> {
+        self.outcome
+    }
     pub fn state(&self) -> &G::State {
         &self.state
     }
@@ -217,6 +224,7 @@ impl<G: Game> Node<G> {
     pub fn outgoing_count(&self) -> usize {
         self.outgoing.len()
     }
+    /// Equality-change token, not a monotone counter; wraps after `u64::MAX`.
     pub fn pv_revision(&self) -> u64 {
         self.pv_revision
     }
@@ -247,6 +255,7 @@ struct Pending {
 pub struct Search<G: Game> {
     game: G,
     terminal_score: fn(&G::State, &G::Outcome) -> f64,
+    objective: Objective<G::Player, G::Outcome>,
     graph: u64,
     nodes: Vec<Node<G>>,
     edges: Vec<Edge>,
@@ -274,6 +283,25 @@ impl<G: Game> Search<G> {
         terminal_score: fn(&G::State, &G::Outcome) -> f64,
         limits: Limits,
     ) -> Result<Self, SearchError<G::Error>> {
+        Self::with_objective_and_limits(game, root, terminal_score, Objective::Maximize, limits)
+    }
+
+    pub fn with_objective(
+        game: G,
+        root: G::State,
+        terminal_score: fn(&G::State, &G::Outcome) -> f64,
+        objective: Objective<G::Player, G::Outcome>,
+    ) -> Result<Self, SearchError<G::Error>> {
+        Self::with_objective_and_limits(game, root, terminal_score, objective, Limits::default())
+    }
+
+    pub fn with_objective_and_limits(
+        game: G,
+        root: G::State,
+        terminal_score: fn(&G::State, &G::Outcome) -> f64,
+        objective: Objective<G::Player, G::Outcome>,
+        limits: Limits,
+    ) -> Result<Self, SearchError<G::Error>> {
         if limits.nodes == 0 {
             return Err(SearchError::Capacity);
         }
@@ -283,11 +311,12 @@ impl<G: Game> Search<G> {
             })
             .map_err(|_| SearchError::Capacity)?;
         let key = game.identity(&root);
-        let node = Self::make_node(&game, terminal_score, root, 0)?;
+        let node = Self::make_node(&game, terminal_score, objective, root, 0)?;
         let unresolved = node.direct.is_none();
         let mut search = Self {
             game,
             terminal_score,
+            objective,
             graph,
             nodes: vec![node],
             edges: vec![],
@@ -308,6 +337,7 @@ impl<G: Game> Search<G> {
     fn make_node(
         game: &G,
         terminal_score: fn(&G::State, &G::Outcome) -> f64,
+        objective: Objective<G::Player, G::Outcome>,
         state: G::State,
         depth: u32,
     ) -> Result<Node<G>, SearchError<G::Error>> {
@@ -336,7 +366,12 @@ impl<G: Game> Search<G> {
                 None
             }
         };
+        let outcome = match &status {
+            Status::Terminal(result) => objective.proof(result),
+            _ => None,
+        };
         Ok(Node {
+            outcome,
             state,
             status,
             depth,
@@ -564,6 +599,9 @@ impl<G: Game> Search<G> {
         selection: Selection,
         budget: Budget,
     ) -> Result<Step, SearchError<G::Error>> {
+        if let Selection::Node(handle) = selection {
+            self.checked(handle)?;
+        }
         if self.pending.is_some() {
             return Err(SearchError::AwaitingEvaluation);
         }
@@ -577,7 +615,7 @@ impl<G: Game> Search<G> {
             return Ok(Step::Finished(FinishReason::Budget));
         }
         let mut parents = match selection {
-            Selection::Node(handle) => vec![self.checked(handle)?],
+            Selection::Node(handle) => vec![handle.id],
             Selection::Uniform => self
                 .layers
                 .get(self.uniform_depth)
@@ -590,13 +628,22 @@ impl<G: Game> Search<G> {
                 .is_some_and(Value::is_exact)
         });
         if matches!(selection, Selection::Uniform) {
+            let root_side = match &self.nodes[0].status {
+                Status::Active(player) => self.objective.side(player),
+                _ => Side::Max,
+            };
             parents.sort_by(|a, b| {
-                self.nodes[a.0 as usize]
+                let order = self.nodes[a.0 as usize]
                     .effective
                     .unwrap()
                     .score
                     .get()
-                    .total_cmp(&self.nodes[b.0 as usize].effective.unwrap().score.get())
+                    .total_cmp(&self.nodes[b.0 as usize].effective.unwrap().score.get());
+                if matches!(self.objective, Objective::Minimax { .. }) && root_side == Side::Max {
+                    order.reverse()
+                } else {
+                    order
+                }
             });
         }
         let mut instructions = Vec::new();
@@ -662,6 +709,7 @@ impl<G: Game> Search<G> {
                 fresh.push(Self::make_node(
                     &self.game,
                     self.terminal_score,
+                    self.objective,
                     state,
                     depth,
                 )?);
@@ -721,9 +769,18 @@ impl<G: Game> Search<G> {
             &self.nodes[l.child.0 as usize],
             &self.nodes[r.child.0 as usize],
         );
-        ln.effective
-            .unwrap()
-            .compare_max(rn.effective.unwrap())
+        let side = match &self.nodes[l.parent.0 as usize].status {
+            Status::Active(player) => self.objective.side(player),
+            Status::Terminal(_) => Side::Max,
+        };
+        self.objective
+            .compare(
+                ln.effective.unwrap(),
+                ln.outcome,
+                rn.effective.unwrap(),
+                rn.outcome,
+                side,
+            )
             .then_with(|| r.child.cmp(&l.child))
             .then_with(|| {
                 self.nodes[r.parent.0 as usize].actions[r.action]
@@ -738,18 +795,25 @@ impl<G: Game> Search<G> {
             .iter()
             .copied()
             .max_by(|&a, &b| self.preferred(a, b));
+        let side = match &node.status {
+            Status::Active(player) => self.objective.side(player),
+            _ => Side::Max,
+        };
+        let selected_proof =
+            best.and_then(|e| self.nodes[self.edges[e.0 as usize].child.0 as usize].outcome);
         let tree = best.map(|edge| {
             let score = self.nodes[self.edges[edge.0 as usize].child.0 as usize]
                 .effective
                 .unwrap()
                 .score;
-            let exact = node.opening_complete()
-                && node.outgoing.iter().all(|e| {
-                    self.nodes[self.edges[e.0 as usize].child.0 as usize]
-                        .effective
-                        .unwrap()
-                        .is_exact()
-                });
+            let exact = selected_proof == Some(ProvenOutcome::Win(side))
+                || (node.opening_complete()
+                    && node.outgoing.iter().all(|e| {
+                        self.nodes[self.edges[e.0 as usize].child.0 as usize]
+                            .effective
+                            .unwrap()
+                            .is_exact()
+                    }));
             Value {
                 score,
                 certainty: if exact {
@@ -759,27 +823,46 @@ impl<G: Game> Search<G> {
                 },
             }
         });
+        let tree_proof = tree.filter(|v| v.is_exact()).and(selected_proof);
         let effective = match (node.direct, tree) {
             (Some(direct), Some(backed))
-                if !node.opening_complete() && direct.compare_max(backed) == Ordering::Greater =>
+                if !node.opening_complete()
+                    && self
+                        .objective
+                        .compare(direct, None, backed, tree_proof, side)
+                        == Ordering::Greater =>
             {
                 Some(direct)
             }
             (_, Some(backed)) => Some(backed),
             (direct, None) => direct,
         };
+        let outcome = if matches!(node.status, Status::Terminal(_)) {
+            node.outcome
+        } else if effective.is_some_and(Value::is_exact) {
+            tree_proof
+        } else {
+            None
+        };
         let child_revision = best.map_or(0, |e| {
             self.nodes[self.edges[e.0 as usize].child.0 as usize].pv_revision
         });
         let pv_changed = best != node.best || child_revision != node.best_child_pv_revision;
-        let changed = effective != node.effective || tree != node.tree || pv_changed;
+        let changed = effective != node.effective
+            || tree != node.tree
+            || outcome != node.outcome
+            || pv_changed;
         let node = &mut self.nodes[id.0 as usize];
+        node.outcome = outcome;
         node.tree = tree;
         node.effective = effective;
         node.best = best;
         node.best_child_pv_revision = child_revision;
         if pv_changed {
-            node.pv_revision += 1;
+            // Every changed child schedules every parent in this settled pass.
+            // Equality tokens may therefore wrap: a parent cannot miss 2^64
+            // changes between observations, and no arithmetic exhaustion exists.
+            node.pv_revision = node.pv_revision.wrapping_add(1);
         }
         changed
     }

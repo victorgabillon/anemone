@@ -214,3 +214,8 @@ From a documented three-repository checkout:
 ```bash
 cargo run --manifest-path rust/Cargo.toml --example first_search
 ```
+
+The native learning path also includes two-player Nim and settled recovery:
+`cargo run --manifest-path rust/Cargo.toml --example nim_search` and
+`cargo run --manifest-path rust/Cargo.toml --example resume_search`.
+See [native usage and architecture](docs/native_rust.md) for the supported subset.

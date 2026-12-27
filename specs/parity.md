@@ -16,10 +16,12 @@ native subset; it does not claim full API parity or block Python research.
 | AlmostEqualLogistic/softmax random recommendation | Unsupported | Python remains independently maintained |
 | Ordered external predictions/native heuristic driver | Supported native protocol | Atomic response and driver-equivalence tests |
 | Future-only evaluator replacement/explicit estimate patches | Supported subset | Provenance, stale-result and diamond tests |
-| Minimax/multiplayer objectives, Nim | Deferred R2 | No implicit score negation |
+| Two-player fixed-perspective minimax, Nim | Supported | Shared Nim optimal-set oracle; early wins, complete losses, PV/evidence tests |
+| General multiplayer/non-zero-sum objectives | Unsupported | No implied multi-agent payoff contract |
 | Full/scoped reevaluation and prepared transactions | Unsupported beyond explicit estimate patches | No borrowed Python API claim |
 | RecurZipf/Sequool/Linoo, RNG streams, rollouts | Unsupported | Deferred later selector milestone |
-| Recovery/checkpoints/cold states/pruning/re-rooting | Unsupported | R2 starts with settled native recovery |
+| Settled native snapshot/restore | Supported for codec-enabled games; both reference games supplied | Multiple-expansion continuation, fresh handles, malformed input |
+| Python historical checkpoints/cold states/pruning/re-rooting | Unsupported | Native recovery is a separate format |
 | Morpion/Chess/Checkers | Unsupported native games | Atomheart-owned later work |
 | Training export, actor/neural adapters, bindings | Unsupported | Inspection is not scientific export |
 | Parallel search | Unsupported | Serial deterministic graph owner |
@@ -56,3 +58,15 @@ publish those dependencies before integrating a dependent change. Existing Pytho
 CI already discovers these tests. R1 validated locally and did not launch CI.
 Do not introduce a mandatory performance suite, release qualification or three-way
 release train for an ordinary behavior change.
+
+
+R2 maintenance: `rust/src/objective.rs`, `search.rs` and `tests/minimax.rs` implement
+fixed-perspective search; `tests/test_native_nim.py` consumes its shared search
+fixture through Python's existing minimax stack. Compare Python proof/ordering
+policies before changing evidence rules. Native ties intentionally differ in path
+length preference; compare optimal sets where no shared tie rule is claimed.
+
+Recovery changes require `rust/src/search/recovery.rs`, `rust/tests/recovery.rs`
+and `recovery-v1.md`. Its state-codec producers live in Atomheart; the optional
+trait lives in Valanga. No Python format compatibility or exact-evidence replacement
+API is claimed. Shared search semantics still require both fixture adapters.

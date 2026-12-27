@@ -1,10 +1,10 @@
 name: documentation
 on:
   pull_request:
-    paths: ["docs/**", "src/**", "README.md", "GLOSSARY.md", "index.rst", "pyproject.toml", ".readthedocs.yaml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "specs/**", "src/**", "README.md", "GLOSSARY.md", "index.rst", "pyproject.toml", ".readthedocs.yaml", ".github/workflows/docs.yml"]
   push:
     branches: ["main"]
-    paths: ["docs/**", "src/**", "README.md", "GLOSSARY.md", "index.rst", "pyproject.toml", ".readthedocs.yaml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "specs/**", "src/**", "README.md", "GLOSSARY.md", "index.rst", "pyproject.toml", ".readthedocs.yaml", ".github/workflows/docs.yml"]
   workflow_dispatch:
 permissions:
   contents: read
