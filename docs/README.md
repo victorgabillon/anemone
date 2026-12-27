@@ -55,6 +55,10 @@ in the configuration.
 
 ## Maintain examples and illustrations
 
+For a beginner page, introduce a concrete problem, illustrate it and explain the
+result before naming the search concepts. Keep complete programs distinct from
+explanatory excerpts.
+
 `docs/examples/first_search.py` owns the shared seven-position game and construction
 helpers. `selective_search.py` and `checkpoint_search.py` import those helpers;
 each companion is the authoritative source for its own tutorial.
@@ -79,6 +83,15 @@ on both the homepage and tutorial. Its data attributes are checked against the
 real Python example. JavaScript only switches visibility and announces changes;
 without it, both states remain readable. Preserve native keyboard buttons, the
 live region and reduced-motion behavior. There is no browser search engine.
+The homepage initially shows estimates only; keep the answer inside the revealed
+state. The optional “About these results” disclosure explains the display convention.
+
+`docs/_static/anemone.svg` is the editable logo source for the sidebar, mobile
+header and favicon. Embedded logos follow Furo’s theme choice; the standalone
+favicon follows the browser’s system theme. Keep its five tips, shared base and
+intertwined paths legible at 16, 24 and 40 px. The reading palette lives in
+`docs/conf.py`; interactive examples use the matching colours in `anemone.css`.
+Diagram green and blue still distinguish terminal outcomes and updates.
 
 The first tutorial has native Sphinx index entries for `first search` and
 `quickstart`, making those queries find the introduction before incidental

@@ -4,13 +4,31 @@
 
 # From a position to a recommendation
 
-**Which action should I take, given the search I can afford?** Anemone builds
-information about possible continuations, propagates values through the graph,
-and applies a recommendation rule when exploration stops.
+In [the first tutorial](getting_started.md), A initially looks better because
+its estimated score is 9 rather than B's 5. After looking at the endings,
+Anemone recommends B: its best ending scores 6, while A's best scores only 1.
+How does it get from those first guesses to that answer?
 
-The game supplies legal actions, transitions and terminal outcomes. An evaluator
-predicts values where an outcome is not yet known. Search decides where to spend
-work; it does not define the game or train the evaluator.
+## Follow one real iteration
+
+First, Anemone looks one move ahead and obtains estimates for A and B. If it
+stops here, it recommends A. Looking one move further finds the final scores.
+A's best is `max(1, 0) = 1`; B's best is `max(6, 4) = 6`. Comparing those
+results gives `max(1, 6) = 6`, so it recommends B.
+
+Carrying these results back toward the starting position is called **backup**.
+Choosing where to look next is **selection**; choosing the move to return is
+**recommendation**. A stored position is a **node**, and a move connecting two
+positions is an **edge**. A **graph** stores those nodes and their connections.
+
+In this example, the Uniform selector explores one depth layer at a time.
+A limit of two edges stops after A and B; a limit of six includes all four
+endings. The selector determines where to explore; the recommendation rule
+uses the resulting information to choose a move.
+
+The game supplies legal moves and final scores. An evaluator predicts scores
+where an outcome is not yet known. Search decides where to spend work; it does
+not define the game or train the evaluator.
 
 ## One iteration, six responsibilities
 
@@ -24,7 +42,8 @@ These are responsibilities: legacy nonselective rollouts interleave opening and
 continuation; selective mode opens the full initial batch before continuation.</figcaption>
 </figure>
 
-1. **Select** eligible nodes and branches using the configured selector.
+1. **Select** where to look next: eligible positions and moves, using the
+   configured selector.
 2. **Open** the requested actions, creating positions or connecting existing ones.
 3. **Continue**, if configured, beyond initial children. In selective mode,
    allocation chooses which initial actions receive a continuation.
@@ -36,17 +55,6 @@ continuation; selective mode opens the full initial batch before continuation.</
 `runtime.explore(rng)` repeats exploration under its stopping criterion and then
 returns the graph plus a branch recommendation. See the
 [phase and ownership contract](source/search_iteration_architecture.rst).
-
-## Follow one real iteration
-
-In [the tutorial](getting_started.md), the first Uniform selection opens the root's
-A and B edges. The evaluator supplies predictions approximately 9 and 5. Max backup
-selects 9. With a branch budget of two, exploration ends and the recommendation is A.
-
-With budget six, the next depth layer opens both children's terminal alternatives.
-A backs up `max(1, 0) = 1`; B backs up `max(6, 4) = 6`; the root backs up
-`max(1, 6) = 6`. B is now the recommended action. The selector determined where to
-explore; the recommendation rule determined what to return.
 
 ## The vocabulary that keeps the decisions separate
 

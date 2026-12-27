@@ -1,28 +1,47 @@
-<!-- Result states from examples/first_search.py; tested, never computed in JavaScript. -->
-<div class="search-demo" aria-label="Verified first-search results">
-  <p class="demo-intro"><strong>Look beyond the prediction.</strong> More search reveals why B is better.</p>
-  <div class="demo-controls" role="group" aria-label="Search edge budget" hidden>
-    <button type="button" data-budget="2" aria-pressed="true">2 edges · predictions</button>
-    <button type="button" data-budget="6" aria-pressed="false">6 edges · rewards</button>
+<!-- Two independent results from docs/examples/first_search.py.
+     Hide the answer before scripts load; without JS, read both states in order. -->
+<noscript><style>.ab-search .demo-state[hidden] { display: block; }</style></noscript>
+<div class="search-demo ab-search" role="group" aria-label="Two searches of the same game">
+  <section class="demo-state" data-budget="2" data-action="A" data-value="9.0" aria-label="First move only">
+    <p class="ab-title">Looking one move ahead <span>Only estimates are available</span></p>
+    <div class="ab-tree" role="img" aria-label="Start. A has an estimated score of 9 and B has an estimated score of 5. All four endings are still hidden.">
+      <span class="ab-root">Start</span>
+      <div class="ab-fork">
+        <div class="ab-side">
+          <div class="ab-node ab-pick"><b>A</b><span>Estimate <strong>9</strong></span></div>
+          <div class="ab-ends"><span>?</span><span>?</span></div>
+        </div>
+        <div class="ab-side">
+          <div class="ab-node"><b>B</b><span>Estimate <strong>5</strong></span></div>
+          <div class="ab-ends"><span>?</span><span>?</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="demo-explanation"><strong>Anemone recommends A.</strong> Its estimate of 9 beats B’s 5. What if that estimate is too high?</p>
+  </section>
+  <section class="demo-state" data-budget="6" data-action="B" data-value="6.0" aria-label="Both moves explored" hidden>
+    <p class="ab-title">Looking two moves ahead <span>All four endings are known</span></p>
+    <div class="ab-tree" role="img" aria-label="Start. A leads to 1 or 0, so its best score is 1. B leads to 6 or 4, so the best path goes through B to 6.">
+      <span class="ab-root">Start</span>
+      <div class="ab-fork">
+        <div class="ab-side">
+          <div class="ab-node"><b>A</b><span>Best score <strong>1</strong></span></div>
+          <div class="ab-ends"><span>1</span><span>0</span></div>
+        </div>
+        <div class="ab-side">
+          <div class="ab-node ab-pick"><b>B</b><span>Best score <strong>6</strong></span></div>
+          <div class="ab-ends"><span class="ab-pick">6</span><span>4</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="demo-explanation"><strong>Anemone now recommends B.</strong> A’s 9 was a guess. Its best ending scores just 1. With B you can choose 6.</p>
+  </section>
+  <div class="demo-controls" hidden>
+    <button type="button" data-reveal>Reveal the four final scores</button>
   </div>
-  <section class="demo-state" data-budget="2" data-action="A" data-value="9.0" aria-label="Two-edge search">
-    <h3>Two edges: compare predictions</h3>
-    <div class="demo-root">Root value <strong>9</strong> · recommend <strong>A</strong></div>
-    <div class="demo-branches">
-      <div class="demo-branch selected"><h4>A <span>recommended</span></h4><p>Initial prediction <strong>9</strong></p><p>Current value <strong>9</strong></p><p class="demo-reward unknown">Terminal rewards<br><strong>not explored</strong></p></div>
-      <div class="demo-branch"><h4>B</h4><p>Initial prediction <strong>5</strong></p><p>Current value <strong>5</strong></p><p class="demo-reward unknown">Terminal rewards<br><strong>not explored</strong></p></div>
-    </div>
-    <p class="demo-explanation">A looks better: 9 exceeds 5. Neither branch has revealed a terminal reward.</p>
-  </section>
-  <section class="demo-state" data-budget="6" data-action="B" data-value="6.0" aria-label="Six-edge search">
-    <h3>Six edges: back up terminal rewards</h3>
-    <div class="demo-root">Root value <strong>6</strong> · recommend <strong>B</strong></div>
-    <div class="demo-branches">
-      <div class="demo-branch"><h4>A</h4><p>Initial prediction <strong>9</strong></p><p>Backed-up value <strong>1</strong></p><p class="demo-reward">Terminal rewards<br><strong>1 and 0</strong></p></div>
-      <div class="demo-branch selected"><h4>B <span>recommended</span></h4><p>Initial prediction <strong>5</strong></p><p>Backed-up value <strong>6</strong></p><p class="demo-reward">Terminal rewards<br><strong>6 and 4</strong></p></div>
-    </div>
-    <p class="demo-explanation">A's optimistic 9 becomes 1; B reaches 6. The root value falls from 9 to 6 while the recommendation improves.</p>
-  </section>
   <p class="demo-status visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
-  <p class="demo-note">Two fresh searches of the same seven-position game. Scores rounded to one decimal place; predictions have tiny depth scaling. Both results come from the downloadable Python example.</p>
+  <details class="demo-method">
+    <summary>About these results</summary>
+    <p>These are results from two fresh Python searches of the same starting position. The browser only reveals them; it does not run Anemone. Scores match the example’s output rounded to one decimal place; trailing .0 is omitted here. Estimates have a tiny depth adjustment; final scores come directly from the game.</p>
+  </details>
 </div>

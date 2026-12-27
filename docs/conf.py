@@ -65,12 +65,26 @@ html_show_copyright = False
 html_theme_options = {
     "sidebar_hide_name": False,
     "light_css_variables": {
-        "color-brand-primary": "#21644e",
-        "color-brand-content": "#21644e",
+        "color-brand-primary": "#722C57",
+        "color-brand-content": "#5B38B3",
+        "color-sidebar-link-text": "#5B38B3",
+        "color-sidebar-link-text--top-level": "#5B38B3",
+        "color-background-primary": "#FFFCFA",
+        "color-background-secondary": "#F7F1F4",
+        "color-foreground-primary": "#2D2030",
+        "color-foreground-secondary": "#5F5062",
+        "color-background-border": "#E3D7E1",
     },
     "dark_css_variables": {
-        "color-brand-primary": "#a1d9bd",
-        "color-brand-content": "#a1d9bd",
+        "color-brand-primary": "#E7A8C6",
+        "color-brand-content": "#C3AFFF",
+        "color-sidebar-link-text": "#C3AFFF",
+        "color-sidebar-link-text--top-level": "#C3AFFF",
+        "color-background-primary": "#1B161F",
+        "color-background-secondary": "#241E29",
+        "color-foreground-primary": "#F5EEF5",
+        "color-foreground-secondary": "#D0C1D1",
+        "color-background-border": "#46394B",
     },
 }
 html_static_path = ["_static"]

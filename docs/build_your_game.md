@@ -43,6 +43,9 @@ and shown at the end if you prefer one copy/paste.
 
 ### 1. State: what position are we in?
 
+To describe this position, we need two facts: how many stones remain, and whose
+turn comes next.
+
 ```{literalinclude} examples/subtraction_game.py
 :language: python
 :class: code-fragment
@@ -61,6 +64,9 @@ by the default adversarial objective. `pprint` is for readable logging.
 
 ### 2. Legal actions: how does search enumerate choices?
 
+With at least two stones, the player may take one or two. With one stone, only
+taking one is legal.
+
 ```{literalinclude} examples/subtraction_game.py
 :language: python
 :class: code-fragment
@@ -76,6 +82,8 @@ The rules below restrict that set when fewer stones remain.
 
 ### 3. Terminal outcomes: who won, and what is the score?
 
+When no stones remain, the player who just moved has won.
+
 ```{literalinclude} examples/subtraction_game.py
 :language: python
 :class: code-fragment
@@ -90,6 +98,9 @@ It does not change sign merely because it is Black's turn. A nonterminal state
 returns `(None, None)` rather than claiming a known outcome.
 
 ### 4. Rules: apply an action without mutating its parent
+
+A move removes stones and hands the next turn to the other player. The original
+position stays available so search can also try its other move.
 
 ```{literalinclude} examples/subtraction_game.py
 :language: python
@@ -110,6 +121,9 @@ they do not create negative piles.
 
 ### 5. Evaluation: keep an estimate separate from an outcome
 
+Before the game ends, this example makes no informed prediction: it assigns
+zero. At an ending, it reports the winner's score.
+
 ```{literalinclude} examples/subtraction_game.py
 :language: python
 :class: code-fragment
@@ -124,6 +138,9 @@ the same evaluator. The separate `over` detector supplies explicit terminal
 scores; declaring a win in the transition alone is not the evaluator contract.
 
 ### 6. Construct, explore and read the recommendation
+
+White tries to win, and Black tries to stop White. The search must account for
+both players' choices.
 
 ```{literalinclude} examples/subtraction_game.py
 :language: python

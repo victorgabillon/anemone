@@ -1,28 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="title desc">
   <title id="title">Restore enough state to continue</title>
   <desc id="desc">Checkpoint state and compatible caller-owned collaborators are required; interrupted paths are not resumed in place.</desc>
-  <!-- Shared palette: neutral position, green terminal, blue focus; dashed arrows propagate. -->
+  <!-- Shared palette: plum-neutral position, green terminal, blue focus; dashed arrows propagate. -->
   <style>
-    svg { background:#f7faf9; color:#162e2c; font:18px system-ui,sans-serif}
-    .node { fill:#fff; stroke:#486760; stroke-width:2}
+    .arrowhead { fill: #89738E; }
+    svg { background:#FFFCFA; color:#2D2030; font:18px system-ui,sans-serif}
+    .node { fill:#fff; stroke:#826D90; stroke-width:2}
     .terminal { fill:#e2f1e9; stroke:#21644e; stroke-width:2}
     .accent { fill:#e7eefb; stroke:#355b94; stroke-width:2}
-    .edge { fill:none; stroke:#58746d; stroke-width:2.5; marker-end:url(#arrow)}
+    .edge { fill:none; stroke:#89738E; stroke-width:2.5; marker-end:url(#arrow)}
     .back { fill:none; stroke:#355b94; stroke-width:3; stroke-dasharray:6 4; marker-end:url(#arrow)}
     text { fill:currentColor; text-anchor:middle}
     .small { font-size:16px}
     .label { font-weight:650}
-     @media(prefers-color-scheme:dark) { svg { background:#152421; color:#eef6f2}
-    .node { fill:#213731; stroke:#8bac9f}
+    @media(prefers-color-scheme:dark) {
+    .arrowhead { fill: #AB91B2; }
+    svg { background:#1B161F; color:#F5EEF5}
+    .node { fill:#302440; stroke:#AB91B2}
     .terminal { fill:#214e3c; stroke:#91c9ac}
     .accent { fill:#263d60; stroke:#9cbbea}
-    .edge { stroke:#aac3b9}
+    .edge { stroke:#AB91B2}
     .back { stroke:#9cbbea}
     }
   </style>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58746d"/>
+      <path d="M 0 0 L 10 5 L 0 10 z" class="arrowhead"/>
     </marker>
   </defs>
   <rect class="accent" x="90" y="20" width="460" height="70" rx="12"/>
