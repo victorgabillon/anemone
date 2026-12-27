@@ -1,0 +1,1855 @@
+{
+  "profile": "morpion-universal-v1",
+  "cases": [
+    {
+      "name": "5T-b2-patches",
+      "variant": "5T",
+      "seed": 17,
+      "steps": 3,
+      "restore_after": 0,
+      "patches": true,
+      "draws": {
+        "selection": [
+          {"kind": "unit", "value": 0.5219839097124932},
+          {"kind": "unit", "value": 0.8066907771186791},
+          {"kind": "unit", "value": 0.9604947743238768},
+          {"kind": "unit", "value": 0.2896253777644655}
+        ],
+        "allocation": [
+          {"kind": "below", "bound": 4, "value": 1},
+          {"kind": "below", "bound": 14, "value": 1},
+          {"kind": "below", "bound": 6, "value": 5}
+        ],
+        "continuation": [
+          {"kind": "below", "bound": 27, "value": 21},
+          {"kind": "below", "bound": 25, "value": 1},
+          {"kind": "below", "bound": 24, "value": 16},
+          {"kind": "below", "bound": 23, "value": 3},
+          {"kind": "below", "bound": 21, "value": 16},
+          {"kind": "below", "bound": 20, "value": 6},
+          {"kind": "below", "bound": 19, "value": 12},
+          {"kind": "below", "bound": 17, "value": 11},
+          {"kind": "below", "bound": 15, "value": 8},
+          {"kind": "below", "bound": 14, "value": 4},
+          {"kind": "below", "bound": 12, "value": 9},
+          {"kind": "below", "bound": 10, "value": 2},
+          {"kind": "below", "bound": 9, "value": 4},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 4, "value": 2},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 4},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 12, "value": 3},
+          {"kind": "below", "bound": 11, "value": 6},
+          {"kind": "below", "bound": 11, "value": 3},
+          {"kind": "below", "bound": 8, "value": 2},
+          {"kind": "below", "bound": 13, "value": 2},
+          {"kind": "below", "bound": 12, "value": 10},
+          {"kind": "below", "bound": 11, "value": 7},
+          {"kind": "below", "bound": 10, "value": 1},
+          {"kind": "below", "bound": 9, "value": 8},
+          {"kind": "below", "bound": 6, "value": 5},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 26, "value": 13},
+          {"kind": "below", "bound": 25, "value": 17},
+          {"kind": "below", "bound": 24, "value": 5},
+          {"kind": "below", "bound": 22, "value": 0},
+          {"kind": "below", "bound": 21, "value": 7},
+          {"kind": "below", "bound": 19, "value": 2},
+          {"kind": "below", "bound": 17, "value": 0},
+          {"kind": "below", "bound": 15, "value": 7},
+          {"kind": "below", "bound": 13, "value": 6},
+          {"kind": "below", "bound": 12, "value": 7},
+          {"kind": "below", "bound": 11, "value": 1},
+          {"kind": "below", "bound": 10, "value": 4},
+          {"kind": "below", "bound": 9, "value": 2},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 6, "value": 2},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 8, "value": 4},
+          {"kind": "below", "bound": 8, "value": 2},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 7, "value": 2},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 5, "value": 1},
+          {"kind": "below", "bound": 4, "value": 2},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 10, "value": 7},
+          {"kind": "below", "bound": 13, "value": 1},
+          {"kind": "below", "bound": 12, "value": 7},
+          {"kind": "below", "bound": 10, "value": 8},
+          {"kind": "below", "bound": 13, "value": 7},
+          {"kind": "below", "bound": 12, "value": 10},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 2},
+          {"kind": "below", "bound": 10, "value": 6},
+          {"kind": "below", "bound": 11, "value": 10},
+          {"kind": "below", "bound": 9, "value": 4},
+          {"kind": "below", "bound": 9, "value": 1},
+          {"kind": "below", "bound": 10, "value": 1},
+          {"kind": "below", "bound": 9, "value": 2},
+          {"kind": "below", "bound": 11, "value": 2},
+          {"kind": "below", "bound": 14, "value": 6},
+          {"kind": "below", "bound": 13, "value": 4},
+          {"kind": "below", "bound": 15, "value": 14},
+          {"kind": "below", "bound": 12, "value": 7},
+          {"kind": "below", "bound": 10, "value": 1},
+          {"kind": "below", "bound": 6, "value": 1},
+          {"kind": "below", "bound": 7, "value": 4},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 7, "value": 5},
+          {"kind": "below", "bound": 7, "value": 5},
+          {"kind": "below", "bound": 6, "value": 1},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 2, "value": 1},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 2, "value": 1},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 5, "value": 1},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 1},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 1, "value": 0}
+        ]
+      },
+      "expected": [
+        {
+          "selection": {
+            "depth": 0,
+            "step": 1,
+            "rank": 1,
+            "count": 1,
+            "priority": 0.0,
+            "source": "direct"
+          },
+          "selected_lines": [],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -5, -2, 4],
+            [0, -3, -5, 0],
+            [2, -5, 0, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -5, -2, 4],
+              "stop": "terminal",
+              "extra": 65,
+              "traversals": 0,
+              "terminal": 66.0
+            }
+          ],
+          "nodes": 70,
+          "edges": 69,
+          "root": {
+            "score": 66.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 1,
+            "allocation": 1,
+            "continuation": 65
+          },
+          "graph_check": "6c633c4c35351d31",
+          "patches": [
+            {
+              "root": {
+                "score": 100.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "39e43609d38b9d94"
+            },
+            {
+              "root": {
+                "score": 66.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "6c633c4c35351d31"
+            }
+          ]
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 2,
+            "rank": 3,
+            "count": 4,
+            "priority": 1.0000000100000002,
+            "source": "direct"
+          },
+          "selected_lines": [
+            [-5, -1, -1, -5]
+          ],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -6, 1, 0],
+            [0, -5, -2, 4],
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [2, -5, 0, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, 1, 0],
+              "stop": "terminal",
+              "extra": 68,
+              "traversals": 0,
+              "terminal": 70.0
+            }
+          ],
+          "nodes": 152,
+          "edges": 151,
+          "root": {
+            "score": 70.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 2,
+            "allocation": 2,
+            "continuation": 133
+          },
+          "graph_check": "8098ca824f89d7c8",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 56,
+            "step": 3,
+            "rank": 1,
+            "count": 2,
+            "priority": 70.0,
+            "source": "tree_child"
+          },
+          "selected_lines": [
+            [-6, -4, -2, 0],
+            [-6, -2, -2, -2],
+            [-6, -2, -2, 2],
+            [-6, -1, -2, -1],
+            [-6, 0, -2, 0],
+            [-6, 0, -2, 4],
+            [-6, 2, -2, -2],
+            [-5, -3, -5, 1],
+            [-5, -3, -1, -3],
+            [-5, -1, -1, -5],
+            [-5, 0, -1, 4],
+            [-5, 1, -1, 1],
+            [-5, 2, -1, -2],
+            [-5, 2, -1, 2],
+            [-4, -6, 0, -2],
+            [-4, -3, 0, 1],
+            [-4, -2, -4, 2],
+            [-3, -5, 1, -5],
+            [-3, -3, 1, 1],
+            [-3, -2, -3, 2],
+            [-3, -2, 1, -6],
+            [-3, 0, 1, 4],
+            [-2, -5, -2, -1],
+            [-2, -4, 2, -4],
+            [-2, -3, 2, 1],
+            [-2, -1, -2, 3],
+            [-2, 0, 2, -4],
+            [-2, 0, 2, 4],
+            [-2, 1, 2, -3],
+            [-2, 2, 2, -2],
+            [-2, 3, 2, -1],
+            [-2, 3, 2, 3],
+            [-2, 4, 2, 4],
+            [-1, -5, -1, -1],
+            [-1, 1, -1, 5],
+            [-1, 2, 3, 2],
+            [0, -5, 4, -1],
+            [0, -2, 4, 2],
+            [0, -1, 4, -1],
+            [0, 0, 0, 4],
+            [0, 2, 4, -2],
+            [0, 4, 4, 0],
+            [0, 5, 4, 1],
+            [1, -5, 1, -1],
+            [1, -3, 5, 1],
+            [1, -2, 5, -2],
+            [1, -2, 5, 2],
+            [1, 0, 1, 4],
+            [1, 0, 5, 0],
+            [1, 1, 5, 1],
+            [1, 2, 5, -2],
+            [2, -4, 2, 0],
+            [2, 0, 2, 4],
+            [3, -2, 3, 2],
+            [4, -2, 4, 2],
+            [5, -2, 5, 2]
+          ],
+          "initial_actions": [
+            [1, -6, -4, 1],
+            [1, -6, -2, 3],
+            [1, 0, -5, 2],
+            [2, 1, -5, 2],
+            [3, -6, -1, 3],
+            [3, -2, -2, 4]
+          ],
+          "paths": [
+            {
+              "initial": [3, -2, -2, 4],
+              "stop": "terminal",
+              "extra": 8,
+              "traversals": 0,
+              "terminal": 65.0
+            }
+          ],
+          "nodes": 166,
+          "edges": 165,
+          "root": {
+            "score": 70.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 4,
+            "allocation": 3,
+            "continuation": 141
+          },
+          "graph_check": "29ac0756d333c7c8",
+          "patches": []
+        }
+      ]
+    },
+    {
+      "name": "5D-b2-patches",
+      "variant": "5D",
+      "seed": 17,
+      "steps": 3,
+      "restore_after": 0,
+      "patches": true,
+      "draws": {
+        "selection": [
+          {"kind": "unit", "value": 0.5219839097124932},
+          {"kind": "unit", "value": 0.8066907771186791},
+          {"kind": "unit", "value": 0.9604947743238768},
+          {"kind": "unit", "value": 0.2896253777644655}
+        ],
+        "allocation": [
+          {"kind": "below", "bound": 4, "value": 1},
+          {"kind": "below", "bound": 14, "value": 1},
+          {"kind": "below", "bound": 7, "value": 5}
+        ],
+        "continuation": [
+          {"kind": "below", "bound": 26, "value": 21},
+          {"kind": "below", "bound": 24, "value": 1},
+          {"kind": "below", "bound": 23, "value": 16},
+          {"kind": "below", "bound": 21, "value": 3},
+          {"kind": "below", "bound": 19, "value": 16},
+          {"kind": "below", "bound": 18, "value": 6},
+          {"kind": "below", "bound": 17, "value": 12},
+          {"kind": "below", "bound": 16, "value": 11},
+          {"kind": "below", "bound": 14, "value": 8},
+          {"kind": "below", "bound": 13, "value": 4},
+          {"kind": "below", "bound": 11, "value": 9},
+          {"kind": "below", "bound": 10, "value": 2},
+          {"kind": "below", "bound": 8, "value": 4},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 2},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 7, "value": 2},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 4, "value": 2},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 1},
+          {"kind": "below", "bound": 12, "value": 1},
+          {"kind": "below", "bound": 10, "value": 8},
+          {"kind": "below", "bound": 11, "value": 7},
+          {"kind": "below", "bound": 8, "value": 6},
+          {"kind": "below", "bound": 11, "value": 1},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 13, "value": 9},
+          {"kind": "below", "bound": 12, "value": 11},
+          {"kind": "below", "bound": 11, "value": 6},
+          {"kind": "below", "bound": 12, "value": 6},
+          {"kind": "below", "bound": 12, "value": 7},
+          {"kind": "below", "bound": 10, "value": 4},
+          {"kind": "below", "bound": 14, "value": 9},
+          {"kind": "below", "bound": 13, "value": 8},
+          {"kind": "below", "bound": 13, "value": 2},
+          {"kind": "below", "bound": 13, "value": 12},
+          {"kind": "below", "bound": 11, "value": 10},
+          {"kind": "below", "bound": 9, "value": 6},
+          {"kind": "below", "bound": 7, "value": 1},
+          {"kind": "below", "bound": 3, "value": 2},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 26, "value": 12},
+          {"kind": "below", "bound": 25, "value": 6},
+          {"kind": "below", "bound": 23, "value": 4},
+          {"kind": "below", "bound": 21, "value": 4},
+          {"kind": "below", "bound": 19, "value": 15},
+          {"kind": "below", "bound": 18, "value": 3},
+          {"kind": "below", "bound": 16, "value": 14},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 7},
+          {"kind": "below", "bound": 12, "value": 7},
+          {"kind": "below", "bound": 10, "value": 9},
+          {"kind": "below", "bound": 9, "value": 1},
+          {"kind": "below", "bound": 7, "value": 4},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 5, "value": 2},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 4, "value": 1},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 5, "value": 3},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 5, "value": 1},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 6, "value": 2},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 7, "value": 3},
+          {"kind": "below", "bound": 13, "value": 4},
+          {"kind": "below", "bound": 11, "value": 2},
+          {"kind": "below", "bound": 13, "value": 7},
+          {"kind": "below", "bound": 11, "value": 7},
+          {"kind": "below", "bound": 14, "value": 4},
+          {"kind": "below", "bound": 15, "value": 4},
+          {"kind": "below", "bound": 13, "value": 10},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 1},
+          {"kind": "below", "bound": 10, "value": 3},
+          {"kind": "below", "bound": 9, "value": 4},
+          {"kind": "below", "bound": 9, "value": 6},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 9, "value": 7},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 3, "value": 1},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 8, "value": 1},
+          {"kind": "below", "bound": 9, "value": 2},
+          {"kind": "below", "bound": 8, "value": 2},
+          {"kind": "below", "bound": 6, "value": 3},
+          {"kind": "below", "bound": 6, "value": 2},
+          {"kind": "below", "bound": 4, "value": 3},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0}
+        ]
+      },
+      "expected": [
+        {
+          "selection": {
+            "depth": 0,
+            "step": 1,
+            "rank": 1,
+            "count": 1,
+            "priority": 0.0,
+            "source": "direct"
+          },
+          "selected_lines": [],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -5, -2, 4],
+            [0, -3, -5, 0],
+            [2, -5, 0, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -5, -2, 4],
+              "stop": "terminal",
+              "extra": 50,
+              "traversals": 0,
+              "terminal": 51.0
+            }
+          ],
+          "nodes": 55,
+          "edges": 54,
+          "root": {
+            "score": 51.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 1,
+            "allocation": 1,
+            "continuation": 50
+          },
+          "graph_check": "c0c41728bffd586a",
+          "patches": [
+            {
+              "root": {
+                "score": 100.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "604f46bd3aaaf8b8"
+            },
+            {
+              "root": {
+                "score": 51.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "c0c41728bffd586a"
+            }
+          ]
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 2,
+            "rank": 3,
+            "count": 4,
+            "priority": 1.0000000100000002,
+            "source": "direct"
+          },
+          "selected_lines": [
+            [-5, -1, -1, -5]
+          ],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -6, 1, 0],
+            [0, -5, -2, 4],
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [2, -5, 0, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, 1, 0],
+              "stop": "terminal",
+              "extra": 53,
+              "traversals": 0,
+              "terminal": 55.0
+            }
+          ],
+          "nodes": 122,
+          "edges": 121,
+          "root": {
+            "score": 55.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 2,
+            "allocation": 2,
+            "continuation": 103
+          },
+          "graph_check": "c9b5bc5146bc5865",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 46,
+            "step": 3,
+            "rank": 1,
+            "count": 2,
+            "priority": 55.0,
+            "source": "tree_child"
+          },
+          "selected_lines": [
+            [-6, -3, -2, 1],
+            [-6, -2, -2, -2],
+            [-6, -2, -2, 2],
+            [-6, 0, -2, 0],
+            [-5, -2, -5, 2],
+            [-5, -1, -1, -5],
+            [-5, 0, -1, 4],
+            [-5, 1, -1, -3],
+            [-5, 1, -1, 1],
+            [-5, 2, -1, 2],
+            [-4, -2, -4, 2],
+            [-4, -1, 0, -1],
+            [-4, 1, 0, -3],
+            [-4, 2, 0, -2],
+            [-3, -5, 1, -5],
+            [-3, -4, 1, -4],
+            [-3, -3, -3, 1],
+            [-3, -3, 1, -3],
+            [-3, -2, 1, -6],
+            [-3, -1, 1, 3],
+            [-3, 3, 1, -1],
+            [-3, 4, 1, 0],
+            [-3, 4, 1, 4],
+            [-2, -5, -2, -1],
+            [-2, -5, 2, -1],
+            [-2, -2, 2, 2],
+            [-2, 1, -2, 5],
+            [-1, -5, -1, -1],
+            [-1, -2, 3, 2],
+            [0, -5, 0, -1],
+            [0, -5, 4, -1],
+            [0, -2, 4, 2],
+            [0, 2, 4, -2],
+            [0, 2, 4, 2],
+            [0, 4, 4, 0],
+            [1, -6, 1, -2],
+            [1, -3, 5, 1],
+            [1, -2, 5, -2],
+            [1, 0, 1, 4],
+            [1, 0, 5, 0],
+            [1, 1, 5, 1],
+            [1, 2, 5, -2],
+            [1, 4, 5, 0],
+            [2, -2, 2, 2],
+            [3, -2, 3, 2],
+            [4, -2, 4, 2]
+          ],
+          "initial_actions": [
+            [0, 1, -1, 4],
+            [2, -7, -1, 0],
+            [2, -5, 1, 4],
+            [2, -3, -2, 2],
+            [2, -2, -1, 1],
+            [3, -3, 2, 2],
+            [3, -2, 1, 1]
+          ],
+          "paths": [
+            {
+              "initial": [3, -3, 2, 2],
+              "stop": "terminal",
+              "extra": 10,
+              "traversals": 0,
+              "terminal": 57.0
+            }
+          ],
+          "nodes": 139,
+          "edges": 138,
+          "root": {
+            "score": 57.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 4,
+            "allocation": 3,
+            "continuation": 113
+          },
+          "graph_check": "cb13b771ffffbcf0",
+          "patches": []
+        }
+      ]
+    },
+    {
+      "name": "5T-b2-shared",
+      "variant": "5T",
+      "seed": 0,
+      "steps": 3,
+      "restore_after": 0,
+      "patches": true,
+      "patch_step": 2,
+      "patch_shared": true,
+      "draws": {
+        "selection": [
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0}
+        ],
+        "allocation": [
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 26, "value": 0},
+          {"kind": "below", "bound": 27, "value": 0}
+        ],
+        "continuation": [
+          {"kind": "below", "bound": 27, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 24, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 20, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 26, "value": 0},
+          {"kind": "below", "bound": 24, "value": 0},
+          {"kind": "below", "bound": 22, "value": 0},
+          {"kind": "below", "bound": 19, "value": 0},
+          {"kind": "below", "bound": 17, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 25, "value": 0},
+          {"kind": "below", "bound": 24, "value": 0},
+          {"kind": "below", "bound": 21, "value": 0},
+          {"kind": "below", "bound": 20, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 18, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0}
+        ]
+      },
+      "expected": [
+        {
+          "selection": {
+            "depth": 0,
+            "step": 1,
+            "rank": 1,
+            "count": 1,
+            "priority": 0.0,
+            "source": "direct"
+          },
+          "selected_lines": [],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -5, -2, 4],
+            [0, -3, -5, 0],
+            [2, -5, 0, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, -2, 0],
+              "stop": "terminal",
+              "extra": 34,
+              "traversals": 0,
+              "terminal": 35.0
+            }
+          ],
+          "nodes": 39,
+          "edges": 38,
+          "root": {
+            "score": 35.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 1,
+            "allocation": 1,
+            "continuation": 34
+          },
+          "graph_check": "3a5c81c5aa8e7ecb",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 2,
+            "rank": 1,
+            "count": 4,
+            "priority": 35.0,
+            "source": "tree_child"
+          },
+          "selected_lines": [
+            [-6, -2, -2, -2]
+          ],
+          "initial_actions": [
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [1, -5, -3, 0],
+            [1, -5, -2, 4],
+            [1, -2, -6, 0],
+            [1, -2, -5, 4],
+            [1, -2, 0, 0],
+            [1, -2, 1, 4],
+            [1, 1, -6, 0],
+            [1, 1, -5, 4],
+            [1, 1, 0, 0],
+            [1, 1, 1, 4],
+            [1, 4, -3, 0],
+            [1, 4, -2, 4],
+            [2, -6, -2, 2],
+            [2, -5, 0, 2],
+            [2, 0, -5, 2],
+            [3, -5, -1, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -5, 1, 4],
+              "stop": "terminal",
+              "extra": 64,
+              "traversals": 0,
+              "terminal": 66.0
+            }
+          ],
+          "nodes": 128,
+          "edges": 128,
+          "root": {
+            "score": 66.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 2,
+            "allocation": 2,
+            "continuation": 98
+          },
+          "graph_check": "f2f33877bd7b5b35",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 3,
+            "rank": 1,
+            "count": 3,
+            "priority": 1.0000000100000002,
+            "source": "direct"
+          },
+          "selected_lines": [
+            [-5, -2, -1, -2]
+          ],
+          "initial_actions": [
+            [0, -6, 1, 0],
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, -1, -2, 1],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [1, -5, -3, 0],
+            [1, -5, -2, 4],
+            [1, -2, -6, 0],
+            [1, -2, -5, 4],
+            [1, -2, 0, 0],
+            [1, -2, 1, 4],
+            [1, 1, -6, 0],
+            [1, 1, -5, 4],
+            [1, 1, 0, 0],
+            [1, 1, 1, 4],
+            [1, 4, -3, 0],
+            [1, 4, -2, 4],
+            [2, -5, 0, 2],
+            [2, 0, -5, 2],
+            [3, -5, -1, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, 1, 0],
+              "stop": "terminal",
+              "extra": 55,
+              "traversals": 0,
+              "terminal": 57.0
+            }
+          ],
+          "nodes": 200,
+          "edges": 210,
+          "root": {
+            "score": 66.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 4,
+            "allocation": 3,
+            "continuation": 153
+          },
+          "graph_check": "a27c0cf56fdf9260",
+          "patches": [
+            {
+              "root": {
+                "score": 100.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "e409ea8b977f14e4"
+            },
+            {
+              "root": {
+                "score": 66.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "a27c0cf56fdf9260"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5D-b2-shared",
+      "variant": "5D",
+      "seed": 0,
+      "steps": 3,
+      "restore_after": 0,
+      "patches": true,
+      "patch_step": 2,
+      "patch_shared": true,
+      "draws": {
+        "selection": [
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0},
+          {"kind": "unit", "value": 0.0}
+        ],
+        "allocation": [
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 26, "value": 0},
+          {"kind": "below", "bound": 26, "value": 0}
+        ],
+        "continuation": [
+          {"kind": "below", "bound": 27, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 24, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 20, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 25, "value": 0},
+          {"kind": "below", "bound": 23, "value": 0},
+          {"kind": "below", "bound": 21, "value": 0},
+          {"kind": "below", "bound": 19, "value": 0},
+          {"kind": "below", "bound": 17, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 12, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0},
+          {"kind": "below", "bound": 24, "value": 0},
+          {"kind": "below", "bound": 23, "value": 0},
+          {"kind": "below", "bound": 20, "value": 0},
+          {"kind": "below", "bound": 19, "value": 0},
+          {"kind": "below", "bound": 16, "value": 0},
+          {"kind": "below", "bound": 15, "value": 0},
+          {"kind": "below", "bound": 14, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 10, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 13, "value": 0},
+          {"kind": "below", "bound": 11, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 5, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 9, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 8, "value": 0},
+          {"kind": "below", "bound": 7, "value": 0},
+          {"kind": "below", "bound": 6, "value": 0},
+          {"kind": "below", "bound": 4, "value": 0},
+          {"kind": "below", "bound": 2, "value": 0},
+          {"kind": "below", "bound": 3, "value": 0},
+          {"kind": "below", "bound": 1, "value": 0}
+        ]
+      },
+      "expected": [
+        {
+          "selection": {
+            "depth": 0,
+            "step": 1,
+            "rank": 1,
+            "count": 1,
+            "priority": 0.0,
+            "source": "direct"
+          },
+          "selected_lines": [],
+          "initial_actions": [
+            [0, -6, -2, 0],
+            [0, -5, -2, 4],
+            [0, -3, -5, 0],
+            [2, -5, 0, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, -2, 0],
+              "stop": "terminal",
+              "extra": 34,
+              "traversals": 0,
+              "terminal": 35.0
+            }
+          ],
+          "nodes": 39,
+          "edges": 38,
+          "root": {
+            "score": 35.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 1,
+            "allocation": 1,
+            "continuation": 34
+          },
+          "graph_check": "7f162eb8a5319d87",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 2,
+            "rank": 1,
+            "count": 4,
+            "priority": 35.0,
+            "source": "tree_child"
+          },
+          "selected_lines": [
+            [-6, -2, -2, -2]
+          ],
+          "initial_actions": [
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [1, -5, -3, 0],
+            [1, -5, -2, 4],
+            [1, -2, -6, 0],
+            [1, -2, -5, 4],
+            [1, -2, 0, 0],
+            [1, -2, 1, 4],
+            [1, 1, -6, 0],
+            [1, 1, -5, 4],
+            [1, 1, 0, 0],
+            [1, 1, 1, 4],
+            [1, 4, -3, 0],
+            [1, 4, -2, 4],
+            [2, -6, -2, 2],
+            [2, -5, 0, 2],
+            [2, 0, -5, 2],
+            [3, -5, -1, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -5, 1, 4],
+              "stop": "terminal",
+              "extra": 51,
+              "traversals": 0,
+              "terminal": 53.0
+            }
+          ],
+          "nodes": 115,
+          "edges": 115,
+          "root": {
+            "score": 53.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 2,
+            "allocation": 2,
+            "continuation": 85
+          },
+          "graph_check": "1169cb45e03fc379",
+          "patches": []
+        },
+        {
+          "selection": {
+            "depth": 1,
+            "step": 3,
+            "rank": 1,
+            "count": 3,
+            "priority": 1.0000000100000002,
+            "source": "direct"
+          },
+          "selected_lines": [
+            [-5, -2, -1, -2]
+          ],
+          "initial_actions": [
+            [0, -6, 1, 0],
+            [0, -5, 1, 4],
+            [0, -3, -5, 0],
+            [0, -3, 4, 0],
+            [0, -2, -5, 4],
+            [0, -2, 4, 4],
+            [0, 0, -2, 0],
+            [0, 0, 1, 0],
+            [0, 1, -2, 4],
+            [0, 1, 1, 4],
+            [1, -5, -3, 0],
+            [1, -5, -2, 4],
+            [1, -2, -6, 0],
+            [1, -2, -5, 4],
+            [1, -2, 0, 0],
+            [1, -2, 1, 4],
+            [1, 1, -6, 0],
+            [1, 1, -5, 4],
+            [1, 1, 0, 0],
+            [1, 1, 1, 4],
+            [1, 4, -3, 0],
+            [1, 4, -2, 4],
+            [2, -5, 0, 2],
+            [2, 0, -5, 2],
+            [3, -5, -1, 2],
+            [3, 0, 4, 2]
+          ],
+          "paths": [
+            {
+              "initial": [0, -6, 1, 0],
+              "stop": "terminal",
+              "extra": 49,
+              "traversals": 0,
+              "terminal": 51.0
+            }
+          ],
+          "nodes": 180,
+          "edges": 190,
+          "root": {
+            "score": 53.0,
+            "certainty": "estimate"
+          },
+          "draws": {
+            "selection": 4,
+            "allocation": 3,
+            "continuation": 134
+          },
+          "graph_check": "47e6bc1c7a3fb460",
+          "patches": [
+            {
+              "root": {
+                "score": 100.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "3666e6cbd814d194"
+            },
+            {
+              "root": {
+                "score": 53.0,
+                "certainty": "estimate"
+              },
+              "graph_check": "47e6bc1c7a3fb460"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+,
+  "parallel": {
+  "profile": "parallel-uniform-rollout-v1",
+  "nodes": [
+    {
+      "id": "root",
+      "estimate": 0,
+      "children": [
+        [
+          "A",
+          "a"
+        ],
+        [
+          "B",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "a",
+      "estimate": 1,
+      "children": [
+        [
+          "x1",
+          "x"
+        ],
+        [
+          "x2",
+          "x"
+        ]
+      ]
+    },
+    {
+      "id": "b",
+      "estimate": 2,
+      "children": [
+        [
+          "x3",
+          "x"
+        ]
+      ]
+    },
+    {
+      "id": "x",
+      "estimate": 4,
+      "children": [
+        [
+          "T",
+          "t"
+        ]
+      ]
+    },
+    {
+      "id": "t",
+      "terminal": 7
+    }
+  ],
+  "draws": {
+    "selection": [],
+    "allocation": [
+      {
+        "kind": "below",
+        "bound": 2,
+        "value": 0
+      },
+      {
+        "kind": "below",
+        "bound": 1,
+        "value": 0
+      },
+      {
+        "kind": "below",
+        "bound": 1,
+        "value": 0
+      }
+    ],
+    "continuation": [
+      {
+        "kind": "below",
+        "bound": 2,
+        "value": 0
+      },
+      {
+        "kind": "below",
+        "bound": 1,
+        "value": 0
+      },
+      {
+        "kind": "below",
+        "bound": 1,
+        "value": 0
+      },
+      {
+        "kind": "below",
+        "bound": 1,
+        "value": 0
+      }
+    ]
+  },
+  "expected": [
+    {
+      "allocations": [
+        {
+          "parent": "root",
+          "candidates": [
+            "A",
+            "B"
+          ],
+          "selected": [
+            "A"
+          ]
+        }
+      ],
+      "paths": [
+        {
+          "parent": "root",
+          "initial": "A",
+          "end": "t",
+          "stop": "terminal",
+          "traversals": 0,
+          "edges": [
+            [
+              "a",
+              "x1",
+              "x",
+              true
+            ],
+            [
+              "x",
+              "T",
+              "t",
+              true
+            ]
+          ]
+        }
+      ],
+      "graph": [
+        {
+          "state": [
+            0,
+            "root"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 0.0,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "estimate"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "estimate"
+          },
+          "children": [
+            [
+              "A",
+              "a"
+            ],
+            [
+              "B",
+              "b"
+            ]
+          ]
+        },
+        {
+          "state": [
+            1,
+            "a"
+          ],
+          "complete": false,
+          "direct": {
+            "score": 1.0000000100000002,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "estimate"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "estimate"
+          },
+          "children": [
+            [
+              "x1",
+              "x"
+            ]
+          ]
+        },
+        {
+          "state": [
+            1,
+            "b"
+          ],
+          "complete": false,
+          "direct": {
+            "score": 2.0000000200000003,
+            "certainty": "estimate"
+          },
+          "tree": null,
+          "effective": {
+            "score": 2.0000000200000003,
+            "certainty": "estimate"
+          },
+          "children": []
+        },
+        {
+          "state": [
+            2,
+            "x"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 4.000000080000001,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "children": [
+            [
+              "T",
+              "t"
+            ]
+          ]
+        },
+        {
+          "state": [
+            3,
+            "t"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 7,
+            "certainty": "terminal"
+          },
+          "tree": null,
+          "effective": {
+            "score": 7,
+            "certainty": "terminal"
+          },
+          "children": []
+        }
+      ],
+      "draws": {
+        "selection": 0,
+        "allocation": 1,
+        "continuation": 2
+      }
+    },
+    {
+      "allocations": [
+        {
+          "parent": "b",
+          "candidates": [
+            "x3"
+          ],
+          "selected": [
+            "x3"
+          ]
+        },
+        {
+          "parent": "a",
+          "candidates": [
+            "x2"
+          ],
+          "selected": [
+            "x2"
+          ]
+        }
+      ],
+      "paths": [
+        {
+          "parent": "b",
+          "initial": "x3",
+          "end": "t",
+          "stop": "terminal",
+          "traversals": 1,
+          "edges": [
+            [
+              "x",
+              "T",
+              "t",
+              false
+            ]
+          ]
+        },
+        {
+          "parent": "a",
+          "initial": "x2",
+          "end": "t",
+          "stop": "terminal",
+          "traversals": 1,
+          "edges": [
+            [
+              "x",
+              "T",
+              "t",
+              false
+            ]
+          ]
+        }
+      ],
+      "graph": [
+        {
+          "state": [
+            0,
+            "root"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 0.0,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "children": [
+            [
+              "A",
+              "a"
+            ],
+            [
+              "B",
+              "b"
+            ]
+          ]
+        },
+        {
+          "state": [
+            1,
+            "a"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 1.0000000100000002,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "children": [
+            [
+              "x1",
+              "x"
+            ],
+            [
+              "x2",
+              "x"
+            ]
+          ]
+        },
+        {
+          "state": [
+            1,
+            "b"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 2.0000000200000003,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "children": [
+            [
+              "x3",
+              "x"
+            ]
+          ]
+        },
+        {
+          "state": [
+            2,
+            "x"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 4.000000080000001,
+            "certainty": "estimate"
+          },
+          "tree": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "effective": {
+            "score": 7,
+            "certainty": "forced"
+          },
+          "children": [
+            [
+              "T",
+              "t"
+            ]
+          ]
+        },
+        {
+          "state": [
+            3,
+            "t"
+          ],
+          "complete": true,
+          "direct": {
+            "score": 7,
+            "certainty": "terminal"
+          },
+          "tree": null,
+          "effective": {
+            "score": 7,
+            "certainty": "terminal"
+          },
+          "children": []
+        }
+      ],
+      "draws": {
+        "selection": 0,
+        "allocation": 3,
+        "continuation": 4
+      }
+    }
+  ]
+}
+,
+  "references":{"integer":[[{"state":[0,4],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":0.0,"certainty":"estimate"},"effective":{"score":0.0,"certainty":"estimate"},"children":[["dec1",[1,3]],["half",[1,2]]]},{"state":[1,3],"terminal":false,"complete":false,"direct":{"score":0.0,"certainty":"estimate"},"tree":null,"effective":{"score":0.0,"certainty":"estimate"},"children":[]},{"state":[1,2],"terminal":false,"complete":false,"direct":{"score":0.0,"certainty":"estimate"},"tree":null,"effective":{"score":0.0,"certainty":"estimate"},"children":[]}],[{"state":[0,4],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"estimate"},"effective":{"score":1,"certainty":"estimate"},"children":[["dec1",[1,3]],["half",[1,2]]]},{"state":[1,3],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":0.0,"certainty":"estimate"},"effective":{"score":0.0,"certainty":"estimate"},"children":[["dec1",[2,2]]]},{"state":[1,2],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"forced"},"effective":{"score":1,"certainty":"forced"},"children":[["dec1",[2,1]],["half",[2,1]]]},{"state":[2,2],"terminal":false,"complete":false,"direct":{"score":0.0,"certainty":"estimate"},"tree":null,"effective":{"score":0.0,"certainty":"estimate"},"children":[]},{"state":[2,1],"terminal":true,"complete":true,"direct":{"score":1,"certainty":"terminal"},"tree":null,"effective":{"score":1,"certainty":"terminal"},"children":[]}],[{"state":[0,4],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"forced"},"effective":{"score":1,"certainty":"forced"},"children":[["dec1",[1,3]],["half",[1,2]]]},{"state":[1,3],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"forced"},"effective":{"score":1,"certainty":"forced"},"children":[["dec1",[2,2]]]},{"state":[1,2],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"forced"},"effective":{"score":1,"certainty":"forced"},"children":[["dec1",[2,1]],["half",[2,1]]]},{"state":[2,2],"terminal":false,"complete":true,"direct":{"score":0.0,"certainty":"estimate"},"tree":{"score":1,"certainty":"forced"},"effective":{"score":1,"certainty":"forced"},"children":[["dec1",[3,1]],["half",[3,1]]]},{"state":[2,1],"terminal":true,"complete":true,"direct":{"score":1,"certainty":"terminal"},"tree":null,"effective":{"score":1,"certainty":"terminal"},"children":[]},{"state":[3,1],"terminal":true,"complete":true,"direct":{"score":1,"certainty":"terminal"},"tree":null,"effective":{"score":1,"certainty":"terminal"},"children":[]}]],"nim":[{"turn":"white","stones":4,"steps":[{"selected":[0,4,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":4,"edges":3},{"selected":[1,1,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":5,"edges":4},{"selected":[1,2,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":6,"edges":6},{"selected":[1,3,"black"],"root":{"score":-1.0,"certainty":"forced"},"nodes":7,"edges":9}]},{"turn":"white","stones":5,"steps":[{"selected":[0,5,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":4,"edges":3},{"selected":[1,2,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":6,"edges":5},{"selected":[1,3,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":7,"edges":8},{"selected":[1,4,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":8,"edges":11},{"selected":[2,1,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":9,"edges":12},{"selected":[2,2,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":10,"edges":14},{"selected":[2,3,"white"],"root":{"score":1.0,"certainty":"forced"},"nodes":11,"edges":17}]},{"turn":"black","stones":4,"steps":[{"selected":[0,4,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":4,"edges":3},{"selected":[1,1,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":5,"edges":4},{"selected":[1,2,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":6,"edges":6},{"selected":[1,3,"white"],"root":{"score":1.0,"certainty":"forced"},"nodes":7,"edges":9}]},{"turn":"black","stones":5,"steps":[{"selected":[0,5,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":4,"edges":3},{"selected":[1,2,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":6,"edges":5},{"selected":[1,3,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":7,"edges":8},{"selected":[1,4,"white"],"root":{"score":0.0,"certainty":"estimate"},"nodes":8,"edges":11},{"selected":[2,1,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":9,"edges":12},{"selected":[2,2,"black"],"root":{"score":0.0,"certainty":"estimate"},"nodes":10,"edges":14},{"selected":[2,3,"black"],"root":{"score":-1.0,"certainty":"forced"},"nodes":11,"edges":17}]}]}
+}

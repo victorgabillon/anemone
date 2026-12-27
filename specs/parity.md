@@ -122,3 +122,23 @@ The parent backup runtime refresh reuses one existing complete decision ordering
 for its best and second-best branches. It preserves generic comparator behavior,
 including stable ties; it does not require a stronger ordering contract or alter
 the all-parent dirty-ancestor scheduler and full-child fallback boundary.
+
+## R8 controlled cross-language behavior
+
+[Controlled search v1](controlled-search-v1.md) adds explicit source-only adapters
+and a runnable paired comparison, reusing R4 typed tapes and Atomheart geometry.
+Four 5T/5D cases compare ordered Linoo populations, complete initial batches, one
+allocated natural continuation, actual path decisions/record witnesses, ordered
+predictions, depth-qualified topology, all values/evidence and shared-child patches.
+Each checks two subsequent steps after independent native/typed cold restoration.
+Parallel-edge/existing-traversal, Integer Reduction and both-starter fixed-perspective
+Nim cases use the existing game/fixture machinery. Compact expectations run in the
+ordinary language CIs; the explicit paired command compares full transient traces.
+
+Numerical score differences use a named binary64 tolerance. Equal optimal PV path
+preferences, stored D4 frames and terminal raw opening flags are mathematical
+compatibility classes, not silently imposed identical defaults. Unique optimal PVs
+are exact and all cached PVs are checked for legality/optimality. Equal seeds,
+shared historical snapshots, custom policies, minimax Linoo, dynamic evaluator
+replacement and scientific Bootstrap are not newly claimed. No Python/Rust engine
+source, default RNG, permanent index or binding is added by R8.

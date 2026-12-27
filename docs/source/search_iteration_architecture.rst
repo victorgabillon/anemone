@@ -323,3 +323,13 @@ Common confusions and notes
   they are triggered inside backup.
 - The search loop typically stops when the root value becomes exact, even if the
   root state is not terminal and some siblings remain unopened.
+
+Controlled Python/Rust conformance
+---------------------------------
+
+The source-only R8 example runs both engines with stable semantic Morpion actions
+and the existing R4 typed decision tapes. Equal seeds alone do not align different
+population orders or generators. The comparison reports the first field divergence
+and checks full settled topology, values, evidence and cold continuation. See
+``specs/controlled-search-v1.md`` for the commands, compatibility classes and precise
+limits. Ordinary optimized search has no compatibility adapter or added cost.
