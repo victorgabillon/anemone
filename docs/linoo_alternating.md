@@ -72,3 +72,30 @@ state. Intentional differences are:
 
 No node-ranking, opening, recommendation, budget, evaluation, scheduling or seed
 policy changes are part of this feature.
+
+
+## Incremental Python frontier storage
+
+Linoo keeps one depth-scoped `node_id -> node` frontier index. Expansion events
+update this index and the sparse classification counts. Selection reads the
+chosen frontier directly, including its previously selected parent; it does not
+construct a whole-graph node-ID dictionary. Opening removes node references on
+the next refresh. Invalidation clears the derived index, and restore rebuilds it
+from validated live nodes. Checkpoint payloads still contain IDs, not references;
+refusal preserves RNG/cursor state and invalidates derived caches as before.
+
+Within the chosen depth, effective-value signatures are still checked on every
+selection, so decreases and changes from all-parent backup are noticed. Candidate
+entries are validated in a linear pass, compacted, and sorted once by
+`(-priority, node_id)`. This replaces the previous full heap drain, heapify, and
+separate sorting pass. The resulting sorted list is also a heap, so incremental
+pushes and existing checkpoint validation remain valid. Heap-pop diagnostics are
+now zero; signature, stale-entry and push diagnostics continue to count actual
+operations. The former pop diagnostic phase is no longer entered.
+
+This change retains the original depth policies, harmonic-weight summation,
+linear Zipf threshold scan, tie ordering and random draws. It deliberately keeps
+per-selected-depth signature checks and sorting; it does not add a second ranked
+candidate cache or a persistent index for opened nodes. Depth selection/reporting
+still enumerate active depth buckets. These remaining costs can be measured
+separately before considering further data structures.

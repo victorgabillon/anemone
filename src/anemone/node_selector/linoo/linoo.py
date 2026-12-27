@@ -36,7 +36,6 @@ from .checkpoint_state import (
     depth_stats_from_tree_and_node_states,
     depth_stats_match_payload,
     depth_stats_payload_from_cache,
-    frontier_ids_from_node_states,
     node_states_payload_from_cache,
     payload_last_selected_node_id,
     restore_candidate_payloads,
@@ -130,9 +129,10 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     candidate priorities, retaining direct/tree provenance. Direct values are a
     compatibility fallback when a node exposes no effective-candidate API.
 
-    Cache invariant: candidate values of existing frontier nodes are assumed stable
-    between selections unless the selector cache is invalidated or the node is
-    part of the latest expansion wave.
+    The depth-scoped frontier index retains references only to selectable nodes.
+    Expansion events refresh membership; selection checks the effective-value
+    signatures at its chosen depth, including changes from all-parent backup.
+    Opened nodes retain aggregate counts, without a second whole-graph ID index.
     """
 
     opening_instructor: OpeningInstructor
@@ -140,7 +140,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     depth_selection_policy: LinooDepthSelectionPolicy
     latest_selection_report: LinooSelectionReport | None
     _depth_stats_by_depth: dict[int, _LinooDepthStats]
-    _frontier_node_ids_by_depth: dict[int, set[int]]
+    _frontier_nodes_by_depth: dict[int, dict[int, NodeT]]
     _node_state_by_id: dict[int, _LinooNodeState]
     _candidates_by_depth: dict[int, list[_LinooHeapEntry]]
     _candidate_versions_by_node_id: dict[int, int]
@@ -168,7 +168,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         self.depth_selection_policy = depth_selection_policy
         self.latest_selection_report = None
         self._depth_stats_by_depth = {}
-        self._frontier_node_ids_by_depth = {}
+        self._frontier_nodes_by_depth = {}
         self._node_state_by_id = {}
         self._candidate_heap = _LinooCandidateHeap()
         self._candidates_by_depth = self._candidate_heap.candidates_by_depth
@@ -308,7 +308,6 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
             )
             if not depth_stats_match_payload(depth_stats, payload.depth_stats):
                 raise _invalid_linoo_checkpoint_payload_error()
-            frontier_node_ids = frontier_ids_from_node_states(node_states)
             last_selected_node_id = payload_last_selected_node_id(payload)
             if (
                 last_selected_node_id is not None
@@ -321,7 +320,12 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
 
         self._clear_runtime_state()
         self._depth_stats_by_depth = depth_stats
-        self._frontier_node_ids_by_depth = frontier_node_ids
+        self._frontier_nodes_by_depth = {}
+        for node_id, state in node_states.items():
+            if state.status == "frontier":
+                self._frontier_nodes_by_depth.setdefault(state.depth, {})[node_id] = (
+                    nodes_by_id[node_id]
+                )
         self._node_state_by_id = node_states
         self._cache_tree_identity = id(tree.root_node)
         self._cache_objective_identity = id(objective)
@@ -373,13 +377,13 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         if not self._active_frontier_depths():
             raise _no_frontier_nodes_error()
 
-        nodes_by_id = self._nodes_by_id_from_tree(tree)
         selection_step = self._selection_step_count + 1
 
         choose_depth_started_at = perf_counter()
         with self._diagnostic_phase("select.choose_depth"):
             selected_depth = self._choose_depth_from_cache(step=selection_step)
         self._selection_step_count = selection_step
+        nodes_by_id = self._frontier_nodes_by_depth[selected_depth]
         choose_depth_s = perf_counter() - choose_depth_started_at
         heap_update_started_at = perf_counter()
         with self._diagnostic_phase("select.heap_update"):
@@ -523,7 +527,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     def _clear_runtime_state(self) -> None:
         """Clear all cached selector runtime state."""
         self._depth_stats_by_depth.clear()
-        self._frontier_node_ids_by_depth.clear()
+        self._frontier_nodes_by_depth.clear()
         self._node_state_by_id.clear()
         self._candidate_heap.clear()
         self._cache_initialized = False
@@ -573,7 +577,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         return sum(stats.total_nodes for stats in self._depth_stats_by_depth.values())
 
     def _nodes_by_id_from_tree(self, tree: trees.Tree[NodeT]) -> dict[int, NodeT]:
-        """Return live tree nodes keyed by public node id."""
+        """Build the temporary whole-tree lookup needed for checkpoint validation."""
         return {
             node.id: node
             for absolute_tree_depth in tree.descendants
@@ -652,10 +656,14 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
             return None
         nodes_by_id: dict[int, NodeT] = {}
         if self._last_selected_node_id is not None:
-            tree_nodes_by_id = self._nodes_by_id_from_tree(tree)
-            last_selected_node = tree_nodes_by_id.get(self._last_selected_node_id)
-            if last_selected_node is not None:
-                nodes_by_id[self._last_selected_node_id] = last_selected_node
+            # A selected frontier remains indexed until this refresh, even if
+            # opening just changed its classification. Other touched parents
+            # arrive through expansion events below.
+            for frontier_nodes in self._frontier_nodes_by_depth.values():
+                last_selected_node = frontier_nodes.get(self._last_selected_node_id)
+                if last_selected_node is not None:
+                    nodes_by_id[self._last_selected_node_id] = last_selected_node
+                    break
 
         created_node_ids: set[int] = set()
         for expansion in (*creation_expansions, *connection_expansions):
@@ -703,7 +711,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         depth_stats.total_nodes += 1
         depth_stats.increment(status)
         if status == "frontier":
-            self._frontier_node_ids_by_depth.setdefault(depth, set()).add(node.id)
+            self._frontier_nodes_by_depth.setdefault(depth, {})[node.id] = node
         self._set_node_state_if_non_default(
             node.id,
             _LinooNodeState(
@@ -723,11 +731,11 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         depth_stats.total_nodes -= 1
         depth_stats.decrement(old_state.status)
         if old_state.status == "frontier":
-            frontier_ids = self._frontier_node_ids_by_depth.get(old_state.depth)
-            if frontier_ids is not None:
-                frontier_ids.discard(node_id)
-                if not frontier_ids:
-                    self._frontier_node_ids_by_depth.pop(old_state.depth, None)
+            frontier_nodes = self._frontier_nodes_by_depth.get(old_state.depth)
+            if frontier_nodes is not None:
+                frontier_nodes.pop(node_id, None)
+                if not frontier_nodes:
+                    self._frontier_nodes_by_depth.pop(old_state.depth, None)
             self._mark_candidate_stale(node_id)
         if depth_stats.empty():
             self._depth_stats_by_depth.pop(old_state.depth, None)
@@ -758,8 +766,8 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         return tuple(
             sorted(
                 depth
-                for depth, frontier_ids in self._frontier_node_ids_by_depth.items()
-                if frontier_ids
+                for depth, frontier_nodes in self._frontier_nodes_by_depth.items()
+                if frontier_nodes
             )
         )
 
@@ -782,7 +790,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
     ) -> list[NodeT]:
         """Return cached frontier nodes at one depth."""
         frontier_nodes: list[NodeT] = []
-        for node_id in self._frontier_node_ids_by_depth.get(depth, set()):
+        for node_id in self._frontier_nodes_by_depth.get(depth, {}):
             node = nodes_by_id.get(node_id)
             if node is not None and tree.node_depth(node) == depth:
                 frontier_nodes.append(node)
@@ -871,7 +879,7 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         """Return valid candidates sorted by priority, compacting stale heap entries."""
         return self._candidate_heap.rank_valid_candidates_at_depth(
             depth=depth,
-            frontier_node_ids=self._frontier_node_ids_by_depth.get(depth, set()),
+            frontier_node_ids=self._frontier_nodes_by_depth.get(depth, {}),
             is_current_frontier_candidate=lambda node_id, expected_depth: (
                 self._is_current_frontier_candidate(
                     tree=tree,

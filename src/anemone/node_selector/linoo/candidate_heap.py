@@ -1,11 +1,11 @@
 """Candidate heap state, operations, and diagnostics for Linoo."""
 
 from dataclasses import dataclass, field
-from heapq import heapify, heappop, heappush
+from heapq import heappush
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
     from contextlib import AbstractContextManager
 
     from valanga.evaluations import Value
@@ -204,7 +204,7 @@ class LinooCandidateHeap:
         self,
         *,
         depth: int,
-        frontier_node_ids: set[int],
+        frontier_node_ids: Collection[int],
         is_current_frontier_candidate: Callable[[int, int], bool],
         diagnostic_phase: Callable[[str], AbstractContextManager[None]],
         diagnostics: LinooHeapUpdateDiagnostics | None = None,
@@ -215,11 +215,7 @@ class LinooCandidateHeap:
             diagnostics.max_heap_size = max(diagnostics.max_heap_size, len(heap))
         stale_candidates_skipped = 0
         valid_entries_by_node_id: dict[int, LinooHeapEntry] = {}
-        while heap:
-            with diagnostic_phase("select.heap_update.pop"):
-                priority_key, node_id, version = heappop(heap)
-            if diagnostics is not None:
-                diagnostics.pop_count += 1
+        for priority_key, node_id, version in heap:
             with diagnostic_phase("select.heap_update.stale_check"):
                 current_version = self.candidate_versions_by_node_id.get(node_id)
                 if version != current_version:
@@ -243,8 +239,11 @@ class LinooCandidateHeap:
             self.candidate_heap_present_by_node_id[node_id] = (
                 node_id in valid_entries_by_node_id
             )
+        # Sorted order is also a valid heap. Compact once and sort once rather
+        # than draining via O(log n) pops, heapifying, and sorting a second list.
+        # Later heappush calls still work; rank is always (-priority, node_id).
+        compacted_heap.sort(key=lambda entry: (entry[0], entry[1]))
         self.candidates_by_depth[depth] = compacted_heap
-        heapify(self.candidates_by_depth[depth])
         if diagnostics is not None:
             diagnostics.total_heap_entries = self.total_heap_entries()
             diagnostics.max_heap_size = max(
@@ -252,8 +251,4 @@ class LinooCandidateHeap:
                 len(self.candidates_by_depth[depth]),
             )
 
-        ranked_candidates = sorted(
-            compacted_heap,
-            key=lambda entry: (entry[0], entry[1]),
-        )
-        return ranked_candidates, stale_candidates_skipped
+        return compacted_heap, stale_candidates_skipped
