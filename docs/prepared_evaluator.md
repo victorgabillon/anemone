@@ -87,6 +87,8 @@ Staging checks the actual owner recipe, complete ordered structure, codec handle
 incumbent values/proofs/caches, versions, expansions, selector and actual independent
 RNG objects/states. It preallocates native evaluation/index objects bound to owner
 structure and reconstructs the prepared selector with owner RNG/instructor bindings.
+Linoo frontier references are rebound to the live owner nodes during staging;
+no detached read-only node can become a subsequent opening target.
 It performs no candidate inference. A plan retains only its staged objects and a
 weak owner reference; it does not retain a second runnable search.
 

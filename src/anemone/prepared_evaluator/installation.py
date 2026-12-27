@@ -505,11 +505,16 @@ def stage_evaluator_context(
         encode(derived(arena.tree, arena.selector)) == prepared._derived_bytes,  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
         "derived payload failed exact native round trip",
     )
-    # Built-in Linoo caches own ids, scalar signatures and counts, never node
-    # references. Rebind its three native ownership handles to the staged owner.
+    # Prepared frontier references belong to the detached arena. Rebind them
+    # to the live owner before installing the staged selector and evaluations.
     base = arena.selector
     owner_selector = cast("ComposedNodeSelector[Any]", search.node_selector)
     owner_base = cast("Linoo[Any]", owner_selector.base)
+    owner_by_id = {node.id: node for node in owner_nodes}
+    base._frontier_nodes_by_depth = {  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
+        depth: {node_id: owner_by_id[node_id] for node_id in frontier}
+        for depth, frontier in base._frontier_nodes_by_depth.items()  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
+    }
     base.random_generator = owner_base.random_generator
     base.opening_instructor = owner_base.opening_instructor
     base._cache_tree_identity = id(search.tree.root_node)  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
