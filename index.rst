@@ -120,3 +120,12 @@ default branch. For the examples, use the package version in the tutorial.
    Contribute to the docs <docs/README>
    docs/ecosystem
    Historical material <docs/history>
+
+
+.. toctree::
+   :caption: Native Rust
+   :maxdepth: 1
+
+   docs/native_rust
+   specs/search-v1
+   specs/parity

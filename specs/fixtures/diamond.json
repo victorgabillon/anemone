@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "profile": "max-exact-patches-v1",
+  "nodes": [
+    {
+      "id": "root",
+      "estimate": 0,
+      "children": [
+        [
+          "A",
+          "a"
+        ],
+        [
+          "B",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "a",
+      "estimate": 0,
+      "children": [
+        [
+          "X",
+          "x"
+        ],
+        [
+          "Y",
+          "y"
+        ]
+      ]
+    },
+    {
+      "id": "b",
+      "estimate": 0,
+      "children": [
+        [
+          "X",
+          "x"
+        ],
+        [
+          "Z",
+          "z"
+        ]
+      ]
+    },
+    {
+      "id": "x",
+      "estimate": 4,
+      "children": [
+        [
+          "later",
+          "end"
+        ]
+      ]
+    },
+    {
+      "id": "y",
+      "estimate": 2,
+      "children": [
+        [
+          "later",
+          "end"
+        ]
+      ]
+    },
+    {
+      "id": "z",
+      "estimate": 3,
+      "children": [
+        [
+          "later",
+          "end"
+        ]
+      ]
+    },
+    {
+      "id": "end",
+      "terminal": 0
+    }
+  ],
+  "open_nodes": [
+    "root",
+    "a",
+    "b"
+  ],
+  "patch_node": "x",
+  "patches": [
+    {
+      "score": 7,
+      "root": 7,
+      "a": 7,
+      "b": 7
+    },
+    {
+      "score": 1,
+      "root": 3,
+      "a": 2,
+      "b": 3
+    }
+  ]
+}

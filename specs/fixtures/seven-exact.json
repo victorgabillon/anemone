@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "profile": "max-exact-patches-v1",
+  "nodes": [
+    {
+      "id": "root",
+      "estimate": 0,
+      "children": [
+        [
+          "A",
+          "a"
+        ],
+        [
+          "B",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "a",
+      "estimate": 9,
+      "children": [
+        [
+          "a1",
+          "a1"
+        ],
+        [
+          "a2",
+          "a2"
+        ]
+      ]
+    },
+    {
+      "id": "b",
+      "estimate": 5,
+      "children": [
+        [
+          "b1",
+          "b1"
+        ],
+        [
+          "b2",
+          "b2"
+        ]
+      ]
+    },
+    {
+      "id": "a1",
+      "terminal": 3
+    },
+    {
+      "id": "a2",
+      "terminal": 2
+    },
+    {
+      "id": "b1",
+      "terminal": 6
+    },
+    {
+      "id": "b2",
+      "terminal": 4
+    }
+  ],
+  "open_nodes": [
+    "root",
+    "a",
+    "b"
+  ],
+  "expected": [
+    {
+      "score": 9,
+      "action": "A",
+      "certainty": "estimate"
+    },
+    {
+      "score": 5,
+      "action": "B",
+      "certainty": "estimate"
+    },
+    {
+      "score": 6,
+      "action": "B",
+      "certainty": "forced"
+    }
+  ]
+}

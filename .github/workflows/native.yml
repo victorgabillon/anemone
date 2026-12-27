@@ -1,0 +1,40 @@
+name: Native Rust
+
+on:
+  pull_request:
+    paths: ["rust/**", "specs/**", ".github/workflows/native.yml"]
+  push:
+    branches: [main]
+    paths: ["rust/**", "specs/**", ".github/workflows/native.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: anemone
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: victorgabillon/valanga
+          ref: 374bfb2c14f84edaa2ae8babb26864d8fff030e2
+          path: valanga
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: victorgabillon/atomheart
+          ref: 2c1641ca077f4cd6c2770037ba635849957dc54c
+          path: atomheart
+      - name: Prepare pinned Rust tools
+        run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --component clippy
+      - name: Native checks
+        working-directory: anemone
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.0
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --check
+          cargo test --manifest-path rust/Cargo.toml --locked
+          cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings

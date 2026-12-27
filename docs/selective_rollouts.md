@@ -171,7 +171,10 @@ partial initial pre-trimming, intersects the consumer's branch capacity with the
 native limit, and refuses the complete batch before opening anything when it
 cannot fit. The no-priority composed Linoo selector supports refusal rollback:
 search RNG, parity and previous selection report are restored; derived frontier
-caches are invalidated rather than copied. Unsupported selectors are refused.
+caches are invalidated rather than copied. No-priority composed Uniform also
+supports rollback: refusal restores its depth cursor, while sufficient capacity
+accepts the whole eligible layer in proposal order. Its ordinary partial trimming
+keeps its existing reverse order. Unsupported selectors are refused.
 Catch `InitialExpansionRejectedError` at the consumer's stop/publication boundary;
 its `reason` distinguishes initial node capacity, branch capacity and resources.
 

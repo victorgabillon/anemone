@@ -1,0 +1,21 @@
+[package]
+name = "algorhino-anemone"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "GPL-3.0-only"
+description = "Independent deterministic native single-agent graph search"
+publish = false
+
+[lib]
+name = "anemone"
+
+[dependencies]
+valanga = { package = "algorhino-valanga", version = "0.1", path = "../../valanga/rust" }
+
+[dev-dependencies]
+atomheart = { package = "algorhino-atomheart", version = "0.1", path = "../../atomheart/rust" }
+serde_json = "=1.0.133"
+
+[lints.rust]
+unsafe_code = "forbid"

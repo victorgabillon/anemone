@@ -20,7 +20,7 @@ from anemone.node_selector.opening_instructions import (
 from anemone.nodes.algorithm_node import AlgorithmNode
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from valanga import BranchKey
 
@@ -49,6 +49,15 @@ class Uniform[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         """
         self.opening_instructor = opening_instructor
         self.current_depth_to_expand = 0
+
+    def prepare_selection_rollback(self) -> Callable[[], None]:
+        """Restore the depth cursor if complete initial admission is refused."""
+        depth = self.current_depth_to_expand
+
+        def rollback() -> None:
+            self.current_depth_to_expand = depth
+
+        return rollback
 
     def get_current_depth_to_expand(self) -> int:
         """Get the current depth to expand.
