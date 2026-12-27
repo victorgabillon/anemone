@@ -3,7 +3,7 @@ use super::*;
 use valanga::StateCodec;
 
 const MAGIC: &[u8; 8] = b"ANEMONE\0";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// The profile ID binds the supplied terminal scorer and objective callbacks.
 /// Change it when their mathematical meaning changes; function addresses are not
@@ -118,6 +118,184 @@ impl<'a> Reader<'a> {
     }
 }
 
+fn policy_tag(policy: DepthPolicy) -> u8 {
+    match policy {
+        DepthPolicy::InverseDepth => 0,
+        DepthPolicy::OpenedCountDepthIndex => 1,
+        DepthPolicy::AlternatingByStep => 2,
+    }
+}
+impl Writer {
+    fn random(&mut self, rng: &randomness::RandomStream) {
+        use randomness::{RandomDraw, RandomKind};
+        self.u64(rng.draws);
+        match &rng.kind {
+            RandomKind::ChaCha(rng) => {
+                self.u8(0);
+                self.0.extend(rng.get_seed());
+                self.u64(rng.get_stream());
+                let position = rng.get_word_pos();
+                self.u64(position as u64);
+                self.u64((position >> 64) as u64);
+            }
+            RandomKind::Tape(draws) => {
+                self.u8(1);
+                self.u64(draws.len() as u64);
+                for draw in draws {
+                    match *draw {
+                        RandomDraw::Unit(x) => {
+                            self.u8(0);
+                            self.u64(x.to_bits());
+                        }
+                        RandomDraw::Below { bound, value } => {
+                            self.u8(1);
+                            self.u64(bound as u64);
+                            self.u64(value as u64);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fn stochastic(&mut self, state: Option<&Stochastic>) {
+        let Some(state) = state else {
+            self.u8(0);
+            return;
+        };
+        self.u8(1);
+        self.u8(policy_tag(state.policy));
+        self.u64(state.step);
+        self.random(&state.random.selection);
+        self.random(&state.random.allocation);
+        self.random(&state.random.continuation);
+        let Some(report) = state.latest else {
+            self.u8(0);
+            return;
+        };
+        self.u8(1);
+        self.u32(report.node.id.0);
+        self.u32(report.depth);
+        self.u64(report.step);
+        self.u8(policy_tag(report.policy));
+        self.u64(report.rank as u64);
+        self.u64(report.candidate_count as u64);
+        self.value(Some(report.candidate.value));
+        self.u8(match report.candidate.source {
+            CandidateSource::Direct => 0,
+            CandidateSource::TreeChild => 1,
+        });
+    }
+}
+impl Reader<'_> {
+    fn policy(&mut self) -> Result<DepthPolicy, &'static str> {
+        match self.u8()? {
+            0 => Ok(DepthPolicy::InverseDepth),
+            1 => Ok(DepthPolicy::OpenedCountDepthIndex),
+            2 => Ok(DepthPolicy::AlternatingByStep),
+            _ => Err("invalid depth policy"),
+        }
+    }
+    fn random(&mut self) -> Result<randomness::RandomStream, &'static str> {
+        use randomness::{RandomDraw, RandomKind, RandomStream};
+        let consumed = self.u64()?;
+        let mut rng = match self.u8()? {
+            0 => {
+                let seed = self.take(32)?.try_into().unwrap();
+                let stream = self.u64()?;
+                let position = u128::from(self.u64()?) | (u128::from(self.u64()?) << 64);
+                if position >= 1u128 << 68 {
+                    return Err("invalid random position");
+                }
+                let mut rng = RandomStream::seeded(seed, stream);
+                if let RandomKind::ChaCha(inner) = &mut rng.kind {
+                    inner.set_word_pos(position);
+                }
+                rng
+            }
+            1 => {
+                let count = self.count()?;
+                if count > self.0.len() / 9 || consumed > count as u64 {
+                    return Err("invalid random tape length/cursor");
+                }
+                let mut draws = Vec::with_capacity(count);
+                for _ in 0..count {
+                    draws.push(match self.u8()? {
+                        0 => RandomDraw::Unit(f64::from_bits(self.u64()?)),
+                        1 => RandomDraw::Below {
+                            bound: self.count()?,
+                            value: self.count()?,
+                        },
+                        _ => return Err("invalid random draw tag"),
+                    });
+                }
+                RandomStream::tape(draws).map_err(|_| "invalid random tape")?
+            }
+            _ => return Err("invalid random profile"),
+        };
+        rng.draws = consumed;
+        Ok(rng)
+    }
+    fn stochastic(&mut self) -> Result<Option<Stochastic>, &'static str> {
+        match self.u8()? {
+            0 => return Ok(None),
+            1 => {}
+            _ => return Err("invalid stochastic tag"),
+        }
+        let policy = self.policy()?;
+        let step = self.u64()?;
+        let random = randomness::RandomStreams {
+            selection: self.random()?,
+            allocation: self.random()?,
+            continuation: self.random()?,
+        };
+        let latest = match self.u8()? {
+            0 if step == 0 => None,
+            1 if step > 0 => {
+                let node = NodeHandle {
+                    graph: 0,
+                    id: NodeId(self.u32()?),
+                };
+                let depth = self.u32()?;
+                let report_step = self.u64()?;
+                let report_policy = self.policy()?;
+                let rank = self.count()?;
+                let candidate_count = self.count()?;
+                let value = self.value()?.ok_or("missing candidate value")?;
+                let source = match self.u8()? {
+                    0 => CandidateSource::Direct,
+                    1 => CandidateSource::TreeChild,
+                    _ => return Err("invalid candidate source"),
+                };
+                if rank == 0
+                    || rank > candidate_count
+                    || value.is_exact()
+                    || report_step != step
+                    || report_policy != policy.effective(step)
+                {
+                    return Err("invalid selection report");
+                }
+                Some(LinooReport {
+                    node,
+                    depth,
+                    step,
+                    policy: report_policy,
+                    rank,
+                    candidate_count,
+                    candidate: CandidateValue { value, source },
+                })
+            }
+            _ => return Err("invalid selector counter/report"),
+        };
+        Ok(Some(Stochastic {
+            policy,
+            step,
+            random,
+            latest,
+            frontier: linoo::Frontier::default(),
+        }))
+    }
+}
+
 impl<G: StateCodec> Search<G> {
     /// Capture only a settled graph. Caller owns any file write/publication policy.
     pub fn snapshot(&self, profile_id: &str) -> ResultFor<G, Vec<u8>> {
@@ -137,6 +315,7 @@ impl<G: StateCodec> Search<G> {
         w.u64(self.uniform_depth as u64);
         w.u64(self.generation);
         w.u64(self.next_batch);
+        w.stochastic(self.stochastic.as_ref());
         w.u64(self.nodes.len() as u64);
         w.u64(self.edges.len() as u64);
         for n in &self.nodes {
@@ -181,7 +360,11 @@ impl<G: StateCodec> Search<G> {
     ) -> ResultFor<G, Self> {
         use RecoveryError::{Invalid, Search as SearchFailure};
         let mut r = Reader(bytes);
-        if r.take(8).map_err(Invalid)? != MAGIC || r.u32().map_err(Invalid)? != VERSION {
+        if r.take(8).map_err(Invalid)? != MAGIC {
+            return Err(Invalid("unsupported snapshot magic"));
+        }
+        let version = r.u32().map_err(Invalid)?;
+        if version != 1 && version != VERSION {
             return Err(Invalid("unsupported snapshot version"));
         }
         if r.bytes().map_err(Invalid)? != game.codec_id().as_bytes() {
@@ -200,6 +383,14 @@ impl<G: StateCodec> Search<G> {
         let uniform_depth = r.count().map_err(Invalid)?;
         let generation = r.u64().map_err(Invalid)?;
         let next_batch = r.u64().map_err(Invalid)?;
+        let stochastic = if version == 1 {
+            None
+        } else {
+            r.stochastic().map_err(Invalid)?
+        };
+        if stochastic.is_some() && !matches!(profile.objective, Objective::Maximize) {
+            return Err(Invalid("incompatible Linoo objective"));
+        }
         let count = r.count().map_err(Invalid)?;
         let edge_count = r.count().map_err(Invalid)?;
         if count == 0
@@ -232,6 +423,7 @@ impl<G: StateCodec> Search<G> {
             next_batch,
             pending: None,
             limits: stored_limits,
+            stochastic,
         };
         for index in 0..count {
             let encoded = r.bytes().map_err(Invalid)?;
@@ -383,6 +575,19 @@ impl<G: StateCodec> Search<G> {
                 }
             }
         }
+        if let Some(state) = &mut search.stochastic
+            && let Some(latest) = &mut state.latest
+        {
+            let node = search
+                .nodes
+                .get(latest.node.id.0 as usize)
+                .ok_or(Invalid("invalid selector node"))?;
+            if latest.depth != node.depth {
+                return Err(Invalid("invalid selector depth"));
+            }
+            latest.node.graph = search.graph;
+        }
+        search.rebuild_frontier();
         Ok(search)
     }
 }
@@ -394,6 +599,76 @@ mod tests {
 
     fn terminal(_: &State, _: &ReachedOne) -> f64 {
         1.0
+    }
+
+    #[test]
+    fn v1_nonstochastic_snapshots_remain_readable() {
+        let mut live = Search::new(IntegerReduction, State::new(8).unwrap(), terminal).unwrap();
+        live.evaluate_pending(|_, _| 0.0).unwrap();
+        let v2 = live.snapshot("legacy-integer").unwrap();
+        let mut reader = Reader(&v2);
+        reader.take(12).unwrap();
+        reader.bytes().unwrap();
+        reader.bytes().unwrap();
+        reader.take(1 + 8 + 24).unwrap(); // objective, capacities, three cursors
+        let offset = v2.len() - reader.0.len();
+        assert_eq!(reader.u8().unwrap(), 0);
+        // v1 is exactly this layout without the stochastic presence byte.
+        let mut v1 = v2.clone();
+        v1.remove(offset);
+        v1[8..12].copy_from_slice(&1u32.to_le_bytes());
+        let restored = Search::restore(
+            IntegerReduction,
+            &v1,
+            RecoveryProfile {
+                id: "legacy-integer",
+                terminal_score: terminal,
+                objective: Objective::Maximize,
+            },
+            Limits::default(),
+        )
+        .unwrap();
+        assert_eq!(restored.snapshot("legacy-integer").unwrap(), v2);
+        assert!(restored.random_streams().is_none());
+    }
+
+    #[test]
+    fn random_profiles_validate_and_restore_tape_cursors_and_word_boundaries() {
+        use randomness::{RandomDraw, RandomStream};
+        for consumed in [0, 1, 7, 31, 32, 33, 65] {
+            let mut rng = RandomStream::seeded([5; 32], 2);
+            for _ in 0..consumed {
+                rng.below(3).unwrap();
+            }
+            let mut writer = Writer(Vec::new());
+            writer.random(&rng);
+            let mut restored = Reader(&writer.0).random().unwrap();
+            for bound in [1, 2, 3, 7, 31, 255] {
+                assert_eq!(rng.below(bound), restored.below(bound));
+                assert_eq!(rng.unit(), restored.unit());
+            }
+        }
+        let mut tape = RandomStream::tape(vec![
+            RandomDraw::Unit(0.5),
+            RandomDraw::Below { bound: 3, value: 2 },
+        ])
+        .unwrap();
+        tape.unit().unwrap();
+        let mut writer = Writer(Vec::new());
+        writer.random(&tape);
+        let mut restored = Reader(&writer.0).random().unwrap();
+        assert_eq!(restored.below(3).unwrap(), 2);
+        let mut invalid = writer.0.clone();
+        invalid[..8].copy_from_slice(&3u64.to_le_bytes());
+        assert!(Reader(&invalid).random().is_err());
+        invalid = writer.0.clone();
+        invalid[8] = 99;
+        assert!(Reader(&invalid).random().is_err());
+        let mut rng = Writer(Vec::new());
+        rng.random(&RandomStream::seeded([0; 32], 0));
+        let last = rng.0.len() - 1;
+        rng.0[last] = 255;
+        assert!(Reader(&rng.0).random().is_err());
     }
 
     #[test]

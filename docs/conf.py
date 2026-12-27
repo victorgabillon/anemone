@@ -29,6 +29,7 @@ include_patterns = [
     "docs/native_rust.md",
     "specs/search-v1.md",
     "specs/recovery-v1.md",
+    "specs/stochastic-v1.md",
     "specs/parity.md",
     "index.rst",
     "docs/getting_started.md",

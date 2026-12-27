@@ -29,7 +29,8 @@ cargo +1.99.0 run --manifest-path rust/Cargo.toml --example first_search
 
 Add `--offline` when using a populated Cargo cache, as in R1 validation. Cargo may
 download development dependencies otherwise; follow local environment policy.
-The engine's only normal dependency is native Valanga. Atomheart and `serde_json`
+The engine depends on native Valanga and pinned `rand_chacha`/`rand_core` for
+recoverable independent random streams. Atomheart and `serde_json`
 are development dependencies for the example/fixtures. A native consumer uses
 `anemone` as the library name (`algorhino-anemone` is the package name).
 
@@ -89,7 +90,8 @@ model fingerprints and scientific acceptance remain separate responsibilities.
 Read [the exact contract](../specs/search-v1.md) and
 [supported features/contributor map](../specs/parity.md) before extending it.
 Nim/minimax, settled native recovery and Morpion 5T/5D are now available below.
-Bindings, neural inference, stochastic selectors and production Bootstrap are absent.
+Linoo and selective rollouts are described below. Bindings, neural inference and
+production Bootstrap remain absent.
 
 ## Focused development
 
@@ -209,3 +211,81 @@ variants and action modes, eight transformed interior starts, terminal roots,
 PV transport and deterministic recovery. Atomheart's `specs/morpion-v1.md` owns
 the shared game contract and its Python/Rust fixture. No change to generic graph,
 evaluation, selection or propagation code was needed for this integration.
+
+
+## Linoo and selective natural rollouts
+
+```bash
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example morpion_b2
+```
+
+The [complete example](../rust/examples/morpion_b2.rs) performs six steps for each
+Morpion variant with representative actions, alternating Linoo depths, all-child
+initial expansion and one uniformly allocated natural continuation. It reports
+selected depths and ranks, graph growth, path lengths, terminal scores, shared
+nodes and complete original-coordinate record witnesses. Every witness is replayed
+with Atomheart's independent reference rules. A settled snapshot after step three
+must reproduce the next three steps, including random-stream positions.
+
+Use the existing graph and evaluator driver:
+
+```rust
+use anemone::{DepthPolicy, Selection, RolloutConfig, RolloutBudget};
+use anemone::randomness::RandomStreams;
+
+// First answer the root's evaluation request, then configure a settled search.
+search.configure_linoo(
+    DepthPolicy::AlternatingByStep, RandomStreams::seeded([17; 32]),
+)?;
+let result = search.advance_rollouts(
+    Selection::Linoo,
+    RolloutConfig::default(),
+    RolloutBudget { max_edges: 1024, max_new_nodes: Some(1024) },
+    || false, // true requests resource interruption
+)?;
+// Feed result.step's ordered tickets to your evaluator, or use evaluate_pending.
+// result.report contains an outcome for each allocated initial action.
+```
+
+`DepthPolicy` also offers `InverseDepth` and `OpenedCountDepthIndex`. Linoo uses
+single-agent effective values, with direct/tree provenance in its latest report.
+Use `advance(Selection::Linoo, budget)` when only initial expansion is wanted.
+No neural framework or Python callback is required. The three seeded streams
+separate selection, allocation and continuation. `RandomStream::tape` instead
+accepts checked `Unit`/`Below` decisions for conformance tests.
+
+`RolloutConfig::default()` describes the B2 search policy: `count=1`, no extra-step
+horizon, traverse existing nodes, retain edge traces. Set `count` for several
+continuations and `max_extra_steps=Some(n)` for a finite horizon. This native
+convenience default is **not** a claim about Python's default rollout configuration.
+Use resource limits on games without guaranteed finite play. Every accepted path
+reports terminal, horizon, branch/node-budget, cancellation or optional collision
+termination. Terminal values represent actual reached terminal states; a forced
+backed-up value is not a terminal record. Endpoint estimates are captured before
+final batch evaluation, and can be absent for newly created active nodes.
+
+A refused complete initial batch changes neither graph nor selector/RNG state.
+After admission, resource interruption retains the materialized prefix; answer its
+evaluation tickets before the next step or snapshot. A game error or invalid draw
+tape after admission is an error, not a retryable refusal: its prefix is finalized
+and any pending evaluation remains accessible through `pending_evaluation`.
+
+Snapshots preserve Linoo's policy, counter, last report and all three stream
+positions. Per-call rollout configuration, resource callbacks and budgets remain
+caller inputs; supply the same inputs to compare continuation. Restoring a partial
+but settled step starts the next normal selection, not an unfinished rollout.
+Profile IDs should identify the application's scoring and continuation semantics.
+Read the [precise stochastic contract](../specs/stochastic-v1.md) for ordering,
+numerical profiles and the limits of cross-language reproducibility.
+
+The incremental frontier touches records visited by ordinary graph propagation.
+Selection scans active depths, then binary-searches cached Zipf cumulative weights;
+it does not rebuild a graph index or sort the population per decision. Sorted
+per-depth vectors keep the implementation small but shift entries on updates;
+wide-depth update cost is linear. Graph-wide work remains at initial configuration
+and restoration. No large-graph speed or memory claim has been measured.
+
+Focused checks add `--test stochastic` and `--lib` to native testing, and
+`tests/test_native_r4_policies.py` to the prepared Python fixture checks. The current
+Read the Docs native learning path links this page, contracts and parity inventory;
+Rust API reference publication on docs.rs remains a later release decision.

@@ -1,0 +1,2350 @@
+{
+  "schema": "python-r4-policies-v1",
+  "source_revision": "3692be5",
+  "rng_contract": "ordered Python random() and _randbelow(n) decisions",
+  "cases": {
+    "linoo": [
+      {
+        "name": "effective_tree_tie_id",
+        "policy": "inverse_depth",
+        "seed": 1,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 100,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 1,
+            "tree": 9
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 8,
+            "tree": 2
+          },
+          {
+            "id": 7,
+            "depth": 1,
+            "direct": 9,
+            "tree": 9
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.13436424411240122
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 7,
+                  "direct": 9,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 10,
+                  "direct": 1,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 11,
+                  "direct": 8,
+                  "candidate": 8,
+                  "source": "direct_self",
+                  "priority": 8
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 7,
+              "depth": 1,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 9,
+              "candidate": 9,
+              "source": "tree_child",
+              "priority": 9,
+              "rank": 1,
+              "ranked_count": 3,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 0,
+                  "frontier_count": 3,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 1.0
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "effective_direct_rank_three",
+        "policy": "inverse_depth",
+        "seed": 0,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 100,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 1,
+            "tree": 9
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 8,
+            "tree": 2
+          },
+          {
+            "id": 7,
+            "depth": 1,
+            "direct": 9,
+            "tree": 9
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.8444218515250481
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 7,
+                  "direct": 9,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 10,
+                  "direct": 1,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 11,
+                  "direct": 8,
+                  "candidate": 8,
+                  "source": "direct_self",
+                  "priority": 8
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 11,
+              "depth": 1,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 8,
+              "candidate": 8,
+              "source": "direct_self",
+              "priority": 8,
+              "rank": 3,
+              "ranked_count": 3,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 0,
+                  "frontier_count": 3,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 1.0
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "effective_tree_rank_two",
+        "policy": "inverse_depth",
+        "seed": 5,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 100,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 1,
+            "tree": 9
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 8,
+            "tree": 2
+          },
+          {
+            "id": 7,
+            "depth": 1,
+            "direct": 9,
+            "tree": 9
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.6229016948897019
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 7,
+                  "direct": 9,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 10,
+                  "direct": 1,
+                  "candidate": 9,
+                  "source": "tree_child",
+                  "priority": 9
+                },
+                {
+                  "node": 11,
+                  "direct": 8,
+                  "candidate": 8,
+                  "source": "direct_self",
+                  "priority": 8
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 10,
+              "depth": 1,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 9,
+              "source": "tree_child",
+              "priority": 9,
+              "rank": 2,
+              "ranked_count": 3,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 0,
+                  "frontier_count": 3,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 1.0
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "inverse_depth",
+        "policy": "inverse_depth",
+        "seed": 4,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 0,
+            "opened": true,
+            "exact": true
+          },
+          {
+            "id": 12,
+            "depth": 1,
+            "direct": 1
+          },
+          {
+            "id": 20,
+            "depth": 2,
+            "direct": 2
+          },
+          {
+            "id": 21,
+            "depth": 2,
+            "direct": 99,
+            "exact": true
+          },
+          {
+            "id": 22,
+            "depth": 2,
+            "direct": null
+          },
+          {
+            "id": 23,
+            "depth": 2,
+            "direct": 99,
+            "opened": true,
+            "exact": true,
+            "terminal": true
+          },
+          {
+            "id": 30,
+            "depth": 3,
+            "direct": 99,
+            "exact": true
+          }
+        ],
+        "steps": 4,
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.23604808973743452
+            },
+            {
+              "kind": "unit",
+              "value": 0.1031660342307158
+            },
+            {
+              "kind": "unit",
+              "value": 0.396058242610681
+            },
+            {
+              "kind": "unit",
+              "value": 0.15497227080241027
+            },
+            {
+              "kind": "unit",
+              "value": 0.06651509567958991
+            },
+            {
+              "kind": "unit",
+              "value": 0.40159101448507484
+            },
+            {
+              "kind": "unit",
+              "value": 0.9179550430877189
+            },
+            {
+              "kind": "unit",
+              "value": 0.8004523514958085
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 12,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            },
+            {
+              "depth": 2,
+              "candidates": [
+                {
+                  "node": 20,
+                  "direct": 2,
+                  "candidate": 2,
+                  "source": "direct_self",
+                  "priority": 2
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 12,
+              "depth": 1,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 4,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 2
+            },
+            {
+              "node": 12,
+              "depth": 1,
+              "step": 2,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 4,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 4
+            },
+            {
+              "node": 12,
+              "depth": 1,
+              "step": 3,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 4,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 6
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 4,
+              "effective_policy": "inverse_depth",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 8
+            }
+          ]
+        }
+      },
+      {
+        "name": "opened_count_depth_index",
+        "policy": "opened_count_depth_index",
+        "seed": 4,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 0,
+            "opened": true,
+            "exact": true
+          },
+          {
+            "id": 12,
+            "depth": 1,
+            "direct": 1
+          },
+          {
+            "id": 20,
+            "depth": 2,
+            "direct": 2
+          },
+          {
+            "id": 21,
+            "depth": 2,
+            "direct": 99,
+            "exact": true
+          },
+          {
+            "id": 22,
+            "depth": 2,
+            "direct": null
+          },
+          {
+            "id": 23,
+            "depth": 2,
+            "direct": 99,
+            "opened": true,
+            "exact": true,
+            "terminal": true
+          },
+          {
+            "id": 30,
+            "depth": 3,
+            "direct": 99,
+            "exact": true
+          }
+        ],
+        "steps": 4,
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.23604808973743452
+            },
+            {
+              "kind": "unit",
+              "value": 0.1031660342307158
+            },
+            {
+              "kind": "unit",
+              "value": 0.396058242610681
+            },
+            {
+              "kind": "unit",
+              "value": 0.15497227080241027
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 12,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            },
+            {
+              "depth": 2,
+              "candidates": [
+                {
+                  "node": 20,
+                  "direct": 2,
+                  "candidate": 2,
+                  "source": "direct_self",
+                  "priority": 2
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 1,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 1
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 2,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 2
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 3,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 3
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 4,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 4
+            }
+          ]
+        }
+      },
+      {
+        "name": "alternating_by_step",
+        "policy": "alternating_by_step",
+        "seed": 4,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 0,
+            "opened": true
+          },
+          {
+            "id": 11,
+            "depth": 1,
+            "direct": 0,
+            "opened": true,
+            "exact": true
+          },
+          {
+            "id": 12,
+            "depth": 1,
+            "direct": 1
+          },
+          {
+            "id": 20,
+            "depth": 2,
+            "direct": 2
+          },
+          {
+            "id": 21,
+            "depth": 2,
+            "direct": 99,
+            "exact": true
+          },
+          {
+            "id": 22,
+            "depth": 2,
+            "direct": null
+          },
+          {
+            "id": 23,
+            "depth": 2,
+            "direct": 99,
+            "opened": true,
+            "exact": true,
+            "terminal": true
+          },
+          {
+            "id": 30,
+            "depth": 3,
+            "direct": 99,
+            "exact": true
+          }
+        ],
+        "steps": 4,
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.23604808973743452
+            },
+            {
+              "kind": "unit",
+              "value": 0.1031660342307158
+            },
+            {
+              "kind": "unit",
+              "value": 0.396058242610681
+            },
+            {
+              "kind": "unit",
+              "value": 0.15497227080241027
+            },
+            {
+              "kind": "unit",
+              "value": 0.06651509567958991
+            },
+            {
+              "kind": "unit",
+              "value": 0.40159101448507484
+            }
+          ],
+          "populations": [
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 12,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            },
+            {
+              "depth": 2,
+              "candidates": [
+                {
+                  "node": 20,
+                  "direct": 2,
+                  "candidate": 2,
+                  "source": "direct_self",
+                  "priority": 2
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 12,
+              "depth": 1,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 4,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 2
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 2,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 3
+            },
+            {
+              "node": 12,
+              "depth": 1,
+              "step": 3,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 4,
+              "rows": [
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 5
+            },
+            {
+              "node": 20,
+              "depth": 2,
+              "step": 4,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 2,
+              "candidate": 2,
+              "source": "direct_self",
+              "priority": 2,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 2,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 1,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 1,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 0.3333333333333333,
+                  "selection_probability": 0.4
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 3,
+                  "opened_count": 2,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 4,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": 0.5,
+                  "selection_probability": 0.6000000000000001
+                },
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 1,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 3,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 0,
+                  "terminal_count": 0,
+                  "exact_count": 1,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": null,
+                  "active": false,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 6
+            }
+          ]
+        }
+      },
+      {
+        "name": "compensated_zipf_boundary",
+        "policy": "inverse_depth",
+        "seed": 0,
+        "unit_draws": [
+          0.48
+        ],
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 1
+          },
+          {
+            "id": 1,
+            "depth": 0,
+            "direct": 1
+          },
+          {
+            "id": 2,
+            "depth": 0,
+            "direct": 1
+          },
+          {
+            "id": 3,
+            "depth": 0,
+            "direct": 1
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.48
+            }
+          ],
+          "populations": [
+            {
+              "depth": 0,
+              "candidates": [
+                {
+                  "node": 0,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                },
+                {
+                  "node": 1,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                },
+                {
+                  "node": 2,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                },
+                {
+                  "node": 3,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 1,
+              "depth": 0,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 2,
+              "ranked_count": 4,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 0,
+                  "total_nodes": 4,
+                  "opened_count": 0,
+                  "frontier_count": 4,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 1.0,
+                  "selection_probability": 1.0
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "single_depth_single_candidate_still_draws",
+        "policy": "inverse_depth",
+        "seed": 7,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 1
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.32383276483316237
+            }
+          ],
+          "populations": [
+            {
+              "depth": 0,
+              "candidates": [
+                {
+                  "node": 0,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 0,
+              "depth": 0,
+              "step": 1,
+              "effective_policy": "inverse_depth",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": 1.0,
+                  "selection_probability": 1.0
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "equal_indices_choose_smaller_depth",
+        "policy": "opened_count_depth_index",
+        "seed": 7,
+        "nodes": [
+          {
+            "id": 0,
+            "depth": 0,
+            "direct": 1
+          },
+          {
+            "id": 10,
+            "depth": 1,
+            "direct": 9
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "unit",
+              "value": 0.32383276483316237
+            }
+          ],
+          "populations": [
+            {
+              "depth": 0,
+              "candidates": [
+                {
+                  "node": 0,
+                  "direct": 1,
+                  "candidate": 1,
+                  "source": "direct_self",
+                  "priority": 1
+                }
+              ]
+            },
+            {
+              "depth": 1,
+              "candidates": [
+                {
+                  "node": 10,
+                  "direct": 9,
+                  "candidate": 9,
+                  "source": "direct_self",
+                  "priority": 9
+                }
+              ]
+            }
+          ],
+          "selections": [
+            {
+              "node": 0,
+              "depth": 0,
+              "step": 1,
+              "effective_policy": "opened_count_depth_index",
+              "direct": 1,
+              "candidate": 1,
+              "source": "direct_self",
+              "priority": 1,
+              "rank": 1,
+              "ranked_count": 1,
+              "depth_index": 0,
+              "rows": [
+                {
+                  "depth": 0,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": true,
+                  "selection_weight": null,
+                  "selection_probability": null
+                },
+                {
+                  "depth": 1,
+                  "total_nodes": 1,
+                  "opened_count": 0,
+                  "frontier_count": 1,
+                  "terminal_count": 0,
+                  "exact_count": 0,
+                  "uncached_terminal_candidates": 0,
+                  "non_openable_count": 0,
+                  "selection_index": 0,
+                  "active": true,
+                  "selected": false,
+                  "selection_weight": null,
+                  "selection_probability": null
+                }
+              ],
+              "draws_consumed": 1
+            }
+          ]
+        }
+      }
+    ],
+    "allocation": [
+      {
+        "name": "empty",
+        "seed": 17,
+        "candidates": [],
+        "count": 1,
+        "expected": {
+          "draws": [],
+          "selected": []
+        }
+      },
+      {
+        "name": "zero_count",
+        "seed": 17,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4"
+        ],
+        "count": 0,
+        "expected": {
+          "draws": [],
+          "selected": []
+        }
+      },
+      {
+        "name": "singleton",
+        "seed": 17,
+        "candidates": [
+          "a0"
+        ],
+        "count": 1,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 1,
+              "value": 0
+            }
+          ],
+          "selected": [
+            "a0"
+          ]
+        }
+      },
+      {
+        "name": "uniform_allocate_one",
+        "seed": 17,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4"
+        ],
+        "count": 1,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 5,
+              "value": 4
+            }
+          ],
+          "selected": [
+            "a4"
+          ]
+        }
+      },
+      {
+        "name": "pool_partial_and_shuffle",
+        "seed": 17,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4"
+        ],
+        "count": 3,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 5,
+              "value": 4
+            },
+            {
+              "kind": "below",
+              "bound": 4,
+              "value": 3
+            },
+            {
+              "kind": "below",
+              "bound": 3,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 3,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 1
+            }
+          ],
+          "selected": [
+            "a4",
+            "a1",
+            "a3"
+          ]
+        }
+      },
+      {
+        "name": "pool_saturated_and_shuffle",
+        "seed": 17,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4"
+        ],
+        "count": 8,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 5,
+              "value": 4
+            },
+            {
+              "kind": "below",
+              "bound": 4,
+              "value": 3
+            },
+            {
+              "kind": "below",
+              "bound": 3,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 1,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 5,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 4,
+              "value": 2
+            },
+            {
+              "kind": "below",
+              "bound": 3,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 0
+            }
+          ],
+          "selected": [
+            "a0",
+            "a2",
+            "a4",
+            "a1",
+            "a3"
+          ]
+        }
+      },
+      {
+        "name": "set_rejection_and_shuffle",
+        "seed": 60,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4",
+          "a5",
+          "a6",
+          "a7",
+          "a8",
+          "a9",
+          "a10",
+          "a11",
+          "a12",
+          "a13",
+          "a14",
+          "a15",
+          "a16",
+          "a17",
+          "a18",
+          "a19",
+          "a20",
+          "a21"
+        ],
+        "count": 2,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 22,
+              "value": 9
+            },
+            {
+              "kind": "below",
+              "bound": 22,
+              "value": 9
+            },
+            {
+              "kind": "below",
+              "bound": 22,
+              "value": 18
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 0
+            }
+          ],
+          "selected": [
+            "a18",
+            "a9"
+          ]
+        }
+      },
+      {
+        "name": "larger_pool_count_threshold",
+        "seed": 17,
+        "candidates": [
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          "a4",
+          "a5",
+          "a6",
+          "a7",
+          "a8",
+          "a9",
+          "a10",
+          "a11",
+          "a12",
+          "a13",
+          "a14",
+          "a15",
+          "a16",
+          "a17",
+          "a18",
+          "a19",
+          "a20",
+          "a21",
+          "a22",
+          "a23",
+          "a24",
+          "a25",
+          "a26",
+          "a27",
+          "a28",
+          "a29"
+        ],
+        "count": 8,
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 30,
+              "value": 16
+            },
+            {
+              "kind": "below",
+              "bound": 29,
+              "value": 13
+            },
+            {
+              "kind": "below",
+              "bound": 28,
+              "value": 25
+            },
+            {
+              "kind": "below",
+              "bound": 27,
+              "value": 9
+            },
+            {
+              "kind": "below",
+              "bound": 26,
+              "value": 11
+            },
+            {
+              "kind": "below",
+              "bound": 25,
+              "value": 9
+            },
+            {
+              "kind": "below",
+              "bound": 24,
+              "value": 5
+            },
+            {
+              "kind": "below",
+              "bound": 23,
+              "value": 22
+            },
+            {
+              "kind": "below",
+              "bound": 8,
+              "value": 4
+            },
+            {
+              "kind": "below",
+              "bound": 7,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 6,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 5,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 4,
+              "value": 3
+            },
+            {
+              "kind": "below",
+              "bound": 3,
+              "value": 2
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 1
+            }
+          ],
+          "selected": [
+            "a26",
+            "a22",
+            "a25",
+            "a9",
+            "a13",
+            "a5",
+            "a16",
+            "a11"
+          ]
+        }
+      }
+    ],
+    "continuation": [
+      {
+        "name": "prefer_openable_then_opened_and_singletons",
+        "seed": 23,
+        "contexts": [
+          {
+            "legal": [
+              "z",
+              "a",
+              "y",
+              "b"
+            ],
+            "opened": [
+              "a",
+              "b"
+            ],
+            "openable": [
+              "z",
+              "y"
+            ]
+          },
+          {
+            "legal": [
+              "b",
+              "a"
+            ],
+            "opened": [
+              "b",
+              "a"
+            ],
+            "openable": []
+          },
+          {
+            "legal": [
+              "z"
+            ],
+            "opened": [],
+            "openable": [
+              "z"
+            ]
+          },
+          {
+            "legal": [
+              "b"
+            ],
+            "opened": [
+              "b"
+            ],
+            "openable": []
+          },
+          {
+            "legal": [],
+            "opened": [],
+            "openable": []
+          }
+        ],
+        "expected": {
+          "draws": [
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 1
+            },
+            {
+              "kind": "below",
+              "bound": 2,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 1,
+              "value": 0
+            },
+            {
+              "kind": "below",
+              "bound": 1,
+              "value": 0
+            }
+          ],
+          "selected": [
+            "y",
+            "b",
+            "z",
+            "b",
+            null
+          ]
+        }
+      }
+    ]
+  }
+}
