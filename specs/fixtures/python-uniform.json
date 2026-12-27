@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "profile": "python-uniform-growth-scalar-v1",
+  "nodes": [
+    {
+      "id": "root",
+      "estimate": 0,
+      "children": [
+        [
+          "A",
+          "a"
+        ],
+        [
+          "B",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "a",
+      "estimate": 9,
+      "children": [
+        [
+          "a1",
+          "a1"
+        ],
+        [
+          "a2",
+          "a2"
+        ]
+      ]
+    },
+    {
+      "id": "b",
+      "estimate": 5,
+      "children": [
+        [
+          "b1",
+          "b1"
+        ],
+        [
+          "b2",
+          "b2"
+        ]
+      ]
+    },
+    {
+      "id": "a1",
+      "terminal": 1
+    },
+    {
+      "id": "a2",
+      "terminal": 0
+    },
+    {
+      "id": "b1",
+      "terminal": 6
+    },
+    {
+      "id": "b2",
+      "terminal": 4
+    }
+  ],
+  "cases": [
+    {
+      "budget": 2,
+      "score": 9.000000090000002,
+      "action": "A",
+      "certainty": "estimate",
+      "edges": [
+        [
+          "root",
+          "B",
+          "b"
+        ],
+        [
+          "root",
+          "A",
+          "a"
+        ]
+      ]
+    },
+    {
+      "budget": 4,
+      "score": 5.000000050000001,
+      "action": "B",
+      "certainty": "estimate",
+      "edges": [
+        [
+          "root",
+          "B",
+          "b"
+        ],
+        [
+          "root",
+          "A",
+          "a"
+        ],
+        [
+          "a",
+          "a2",
+          "a2"
+        ],
+        [
+          "a",
+          "a1",
+          "a1"
+        ]
+      ]
+    },
+    {
+      "budget": 6,
+      "score": 6,
+      "action": "B",
+      "certainty": "forced",
+      "edges": [
+        [
+          "root",
+          "B",
+          "b"
+        ],
+        [
+          "root",
+          "A",
+          "a"
+        ],
+        [
+          "a",
+          "a2",
+          "a2"
+        ],
+        [
+          "a",
+          "a1",
+          "a1"
+        ],
+        [
+          "b",
+          "b2",
+          "b2"
+        ],
+        [
+          "b",
+          "b1",
+          "b1"
+        ]
+      ]
+    }
+  ]
+}

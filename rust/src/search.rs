@@ -1,0 +1,839 @@
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::{BTreeSet, HashMap},
+    error::Error,
+    fmt,
+    sync::atomic::{AtomicU64, Ordering as AtomicOrdering},
+};
+use valanga::{Certainty, Game, Score, Status, Value};
+
+static NEXT_GRAPH: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct NodeId(u32);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdgeId(u32);
+
+/// A checked external handle. IDs from another search are never accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct NodeHandle {
+    graph: u64,
+    id: NodeId,
+}
+impl NodeHandle {
+    pub fn index(self) -> u32 {
+        self.id.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Admission {
+    /// Python TreeBranchLimit: take the last instructions, in reverse order.
+    TrimFromEnd,
+    /// Preserve proposal order; refuse the entire batch if it does not fit.
+    Complete,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Budget {
+    pub max_edges: usize,
+    pub admission: Admission,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Selection {
+    /// Python Uniform's whole-depth proposal, ascending value then creation order.
+    Uniform,
+    /// Explicit node opening; useful to drive a controlled mathematical fixture.
+    Node(NodeHandle),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub nodes: u32,
+    pub edges: u32,
+}
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            nodes: u32::MAX,
+            edges: u32::MAX,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub new_nodes: usize,
+    pub new_edges: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FinishReason {
+    TerminalRoot,
+    ExactRoot,
+    Budget,
+    NoEligibleOpening,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ticket {
+    node: NodeHandle,
+    revision: u64,
+    generation: u64,
+}
+impl Ticket {
+    pub fn node(self) -> NodeHandle {
+        self.node
+    }
+    pub fn generation(self) -> u64 {
+        self.generation
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvaluationBatch {
+    id: u64,
+    pub tickets: Vec<Ticket>,
+}
+impl EvaluationBatch {
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+    pub fn response(
+        &self,
+        scores: impl IntoIterator<Item = f64>,
+    ) -> Result<EvaluationResponse, ResponseLengthError> {
+        let scores: Vec<_> = scores.into_iter().collect();
+        if scores.len() != self.tickets.len() {
+            return Err(ResponseLengthError);
+        }
+        Ok(EvaluationResponse {
+            batch_id: self.id,
+            predictions: self
+                .tickets
+                .iter()
+                .copied()
+                .zip(scores)
+                .map(|(ticket, score)| Prediction { ticket, score })
+                .collect(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResponseLengthError;
+impl fmt::Display for ResponseLengthError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("one score per ordered ticket is required")
+    }
+}
+impl Error for ResponseLengthError {}
+
+#[derive(Debug, Clone)]
+pub struct Prediction {
+    pub ticket: Ticket,
+    pub score: f64,
+}
+#[derive(Debug, Clone)]
+pub struct EvaluationResponse {
+    pub batch_id: u64,
+    pub predictions: Vec<Prediction>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Step {
+    NeedEvaluation(EvaluationBatch),
+    Settled(Progress),
+    Finished(FinishReason),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SearchError<E> {
+    Game(E),
+    Capacity,
+    InvalidGame(&'static str),
+    ForeignNode,
+    AwaitingEvaluation,
+    NoPendingEvaluation,
+    InvalidPrediction,
+    StaleEvaluator,
+    ExactValue,
+    DuplicateNode,
+    InitialBatchRefused,
+}
+impl<E: fmt::Debug> fmt::Display for SearchError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "search error: {self:?}")
+    }
+}
+impl<E: Error + 'static> Error for SearchError<E> {}
+
+pub struct Node<G: Game> {
+    state: G::State,
+    status: Status<G::Player, G::Outcome>,
+    depth: u32,
+    actions: Vec<G::Action>,
+    branches: Vec<Option<EdgeId>>,
+    outgoing: Vec<EdgeId>,
+    incoming: Vec<EdgeId>,
+    direct: Option<Value>,
+    tree: Option<Value>,
+    effective: Option<Value>,
+    best: Option<EdgeId>,
+    best_child_pv_revision: u64,
+    pv_revision: u64,
+    prediction_revision: u64,
+    evaluator_generation: Option<u64>,
+}
+impl<G: Game> Node<G> {
+    pub fn state(&self) -> &G::State {
+        &self.state
+    }
+    pub fn status(&self) -> &Status<G::Player, G::Outcome> {
+        &self.status
+    }
+    pub fn depth(&self) -> u32 {
+        self.depth
+    }
+    pub fn direct_value(&self) -> Option<Value> {
+        self.direct
+    }
+    pub fn tree_value(&self) -> Option<Value> {
+        self.tree
+    }
+    pub fn effective_value(&self) -> Option<Value> {
+        self.effective
+    }
+    pub fn evaluator_generation(&self) -> Option<u64> {
+        self.evaluator_generation
+    }
+    pub fn opening_complete(&self) -> bool {
+        self.outgoing.len() == self.actions.len()
+    }
+    pub fn incoming_count(&self) -> usize {
+        self.incoming.len()
+    }
+    pub fn outgoing_count(&self) -> usize {
+        self.outgoing.len()
+    }
+    pub fn pv_revision(&self) -> u64 {
+        self.pv_revision
+    }
+}
+
+struct Edge {
+    parent: NodeId,
+    child: NodeId,
+    action: usize,
+}
+pub struct EdgeView<'a, A> {
+    pub parent: NodeHandle,
+    pub child: NodeHandle,
+    pub action: &'a A,
+}
+pub struct Recommendation<'a, A> {
+    pub action: &'a A,
+    pub child: NodeHandle,
+    pub value: Value,
+}
+struct Pending {
+    batch: EvaluationBatch,
+    dirty: Vec<NodeId>,
+    progress: Progress,
+}
+
+/// One graph owner; no state clones, reference-counted nodes or neural dependency.
+pub struct Search<G: Game> {
+    game: G,
+    terminal_score: fn(&G::State, &G::Outcome) -> f64,
+    graph: u64,
+    nodes: Vec<Node<G>>,
+    edges: Vec<Edge>,
+    lookup: HashMap<(u32, G::Key), NodeId>,
+    layers: Vec<Vec<NodeId>>,
+    uniform_depth: usize,
+    generation: u64,
+    next_batch: u64,
+    pending: Option<Pending>,
+    limits: Limits,
+}
+
+impl<G: Game> Search<G> {
+    pub fn new(
+        game: G,
+        root: G::State,
+        terminal_score: fn(&G::State, &G::Outcome) -> f64,
+    ) -> Result<Self, SearchError<G::Error>> {
+        Self::with_limits(game, root, terminal_score, Limits::default())
+    }
+
+    pub fn with_limits(
+        game: G,
+        root: G::State,
+        terminal_score: fn(&G::State, &G::Outcome) -> f64,
+        limits: Limits,
+    ) -> Result<Self, SearchError<G::Error>> {
+        if limits.nodes == 0 {
+            return Err(SearchError::Capacity);
+        }
+        let graph = NEXT_GRAPH
+            .try_update(AtomicOrdering::Relaxed, AtomicOrdering::Relaxed, |n| {
+                n.checked_add(1)
+            })
+            .map_err(|_| SearchError::Capacity)?;
+        let key = game.identity(&root);
+        let node = Self::make_node(&game, terminal_score, root, 0)?;
+        let unresolved = node.direct.is_none();
+        let mut search = Self {
+            game,
+            terminal_score,
+            graph,
+            nodes: vec![node],
+            edges: vec![],
+            lookup: HashMap::from([((0, key), NodeId(0))]),
+            layers: vec![vec![NodeId(0)]],
+            uniform_depth: 0,
+            generation: 0,
+            next_batch: 1,
+            pending: None,
+            limits,
+        };
+        if unresolved {
+            search.set_pending(vec![NodeId(0)], vec![NodeId(0)], Progress::default());
+        }
+        Ok(search)
+    }
+
+    fn make_node(
+        game: &G,
+        terminal_score: fn(&G::State, &G::Outcome) -> f64,
+        state: G::State,
+        depth: u32,
+    ) -> Result<Node<G>, SearchError<G::Error>> {
+        let status = game.status(&state);
+        let mut actions = Vec::new();
+        game.legal_actions(&state, &mut actions)
+            .map_err(SearchError::Game)?;
+        if actions.iter().collect::<BTreeSet<_>>().len() != actions.len() {
+            return Err(SearchError::InvalidGame("duplicate legal action"));
+        }
+        let direct = match &status {
+            Status::Terminal(outcome) => {
+                if !actions.is_empty() {
+                    return Err(SearchError::InvalidGame("terminal state has actions"));
+                }
+                Some(Value {
+                    score: Score::new(terminal_score(&state, outcome))
+                        .map_err(|_| SearchError::InvalidPrediction)?,
+                    certainty: Certainty::Terminal,
+                })
+            }
+            Status::Active(_) => {
+                if actions.is_empty() {
+                    return Err(SearchError::InvalidGame("active state has no actions"));
+                }
+                None
+            }
+        };
+        Ok(Node {
+            state,
+            status,
+            depth,
+            branches: vec![None; actions.len()],
+            actions,
+            outgoing: vec![],
+            incoming: vec![],
+            direct,
+            tree: None,
+            effective: direct,
+            best: None,
+            best_child_pv_revision: 0,
+            pv_revision: 0,
+            prediction_revision: 0,
+            evaluator_generation: None,
+        })
+    }
+
+    fn handle(&self, id: NodeId) -> NodeHandle {
+        NodeHandle {
+            graph: self.graph,
+            id,
+        }
+    }
+    fn checked(&self, handle: NodeHandle) -> Result<NodeId, SearchError<G::Error>> {
+        if handle.graph != self.graph || handle.id.0 as usize >= self.nodes.len() {
+            return Err(SearchError::ForeignNode);
+        }
+        Ok(handle.id)
+    }
+    pub fn root(&self) -> NodeHandle {
+        self.handle(NodeId(0))
+    }
+    pub fn node(&self, handle: NodeHandle) -> Result<&Node<G>, SearchError<G::Error>> {
+        Ok(&self.nodes[self.checked(handle)?.0 as usize])
+    }
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+    pub fn edge_count(&self) -> usize {
+        self.edges.len()
+    }
+    pub fn uniform_depth(&self) -> usize {
+        self.uniform_depth
+    }
+    pub fn evaluator_generation(&self) -> u64 {
+        self.generation
+    }
+    pub fn game(&self) -> &G {
+        &self.game
+    }
+    pub fn find(&self, depth: u32, key: G::Key) -> Option<NodeHandle> {
+        self.lookup.get(&(depth, key)).map(|&id| self.handle(id))
+    }
+    pub fn nodes(&self) -> impl Iterator<Item = (NodeHandle, &Node<G>)> {
+        self.nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (self.handle(NodeId(i as u32)), n))
+    }
+    pub fn edges(&self) -> impl Iterator<Item = EdgeView<'_, G::Action>> {
+        self.edges.iter().map(|e| self.edge_view(e))
+    }
+    fn edge_view(&self, edge: &Edge) -> EdgeView<'_, G::Action> {
+        EdgeView {
+            parent: self.handle(edge.parent),
+            child: self.handle(edge.child),
+            action: &self.nodes[edge.parent.0 as usize].actions[edge.action],
+        }
+    }
+    pub fn pending_evaluation(&self) -> Option<EvaluationBatch> {
+        self.pending.as_ref().map(|p| p.batch.clone())
+    }
+
+    fn set_pending(&mut self, requests: Vec<NodeId>, dirty: Vec<NodeId>, progress: Progress) {
+        let tickets = requests
+            .into_iter()
+            .map(|id| Ticket {
+                node: self.handle(id),
+                revision: self.nodes[id.0 as usize].prediction_revision,
+                generation: self.generation,
+            })
+            .collect();
+        let batch = EvaluationBatch {
+            id: self.next_batch,
+            tickets,
+        };
+        self.next_batch += 1; // capacity checked before every caller mutates topology
+        self.pending = Some(Pending {
+            batch,
+            dirty,
+            progress,
+        });
+    }
+
+    /// Native callback adapter; the callback supplies raw profile scores in order.
+    pub fn evaluate_pending(
+        &mut self,
+        mut evaluate: impl FnMut(&G::State, u32) -> f64,
+    ) -> Result<Option<Progress>, SearchError<G::Error>> {
+        let Some(batch) = self.pending_evaluation() else {
+            return Ok(None);
+        };
+        let scores: Vec<_> = batch
+            .tickets
+            .iter()
+            .map(|t| {
+                let n = &self.nodes[t.node.id.0 as usize];
+                evaluate(&n.state, n.depth)
+            })
+            .collect();
+        self.apply(
+            batch
+                .response(scores)
+                .map_err(|_| SearchError::InvalidPrediction)?,
+        )
+        .map(Some)
+    }
+
+    /// Atomic validation precedes all writes. Invalid responses remain retryable.
+    pub fn apply(
+        &mut self,
+        response: EvaluationResponse,
+    ) -> Result<Progress, SearchError<G::Error>> {
+        let pending = self
+            .pending
+            .as_ref()
+            .ok_or(SearchError::NoPendingEvaluation)?;
+        if response.batch_id != pending.batch.id
+            || response.predictions.len() != pending.batch.tickets.len()
+        {
+            return Err(SearchError::InvalidPrediction);
+        }
+        let mut staged = Vec::with_capacity(response.predictions.len());
+        for (prediction, expected) in response.predictions.iter().zip(&pending.batch.tickets) {
+            if prediction.ticket != *expected
+                || expected.generation != self.generation
+                || self.nodes[expected.node.id.0 as usize].prediction_revision != expected.revision
+            {
+                return Err(SearchError::InvalidPrediction);
+            }
+            if expected.revision == u64::MAX {
+                return Err(SearchError::Capacity);
+            }
+            staged.push((
+                expected.node.id,
+                Score::new(prediction.score).map_err(|_| SearchError::InvalidPrediction)?,
+            ));
+        }
+        for (id, score) in staged {
+            self.install_estimate(id, score);
+        }
+        let pending = self.pending.take().expect("validated pending batch");
+        self.propagate(pending.dirty);
+        Ok(pending.progress)
+    }
+
+    fn install_estimate(&mut self, id: NodeId, score: Score) {
+        let node = &mut self.nodes[id.0 as usize];
+        node.direct = Some(Value {
+            score,
+            certainty: Certainty::Estimate,
+        });
+        node.prediction_revision += 1;
+        node.evaluator_generation = Some(self.generation);
+    }
+
+    /// Existing values retain provenance. Pending unresolved requests are reissued.
+    pub fn set_evaluator_for_future(&mut self) -> Result<u64, SearchError<G::Error>> {
+        let generation = self
+            .generation
+            .checked_add(1)
+            .ok_or(SearchError::Capacity)?;
+        if self.next_batch == u64::MAX {
+            return Err(SearchError::Capacity);
+        }
+        self.generation = generation;
+        if let Some(pending) = self.pending.take() {
+            let requests = pending.batch.tickets.iter().map(|t| t.node.id).collect();
+            self.set_pending(requests, pending.dirty, pending.progress);
+        }
+        Ok(generation)
+    }
+
+    /// Explicit estimate patch, not a way to revoke terminal or forced evidence.
+    pub fn patch_estimates(
+        &mut self,
+        generation: u64,
+        updates: &[(NodeHandle, f64)],
+    ) -> Result<(), SearchError<G::Error>> {
+        if self.pending.is_some() {
+            return Err(SearchError::AwaitingEvaluation);
+        }
+        if generation != self.generation {
+            return Err(SearchError::StaleEvaluator);
+        }
+        let mut seen = BTreeSet::new();
+        let mut staged = Vec::with_capacity(updates.len());
+        for &(handle, score) in updates {
+            let id = self.checked(handle)?;
+            if !seen.insert(id) {
+                return Err(SearchError::DuplicateNode);
+            }
+            let node = &self.nodes[id.0 as usize];
+            if node.effective.is_some_and(Value::is_exact) {
+                return Err(SearchError::ExactValue);
+            }
+            if node.prediction_revision == u64::MAX {
+                return Err(SearchError::Capacity);
+            }
+            staged.push((
+                id,
+                Score::new(score).map_err(|_| SearchError::InvalidPrediction)?,
+            ));
+        }
+        for &(id, score) in &staged {
+            self.install_estimate(id, score);
+        }
+        self.propagate(staged.iter().map(|(id, _)| *id).collect());
+        Ok(())
+    }
+
+    pub fn advance(
+        &mut self,
+        selection: Selection,
+        budget: Budget,
+    ) -> Result<Step, SearchError<G::Error>> {
+        if self.pending.is_some() {
+            return Err(SearchError::AwaitingEvaluation);
+        }
+        if matches!(self.nodes[0].status, Status::Terminal(_)) {
+            return Ok(Step::Finished(FinishReason::TerminalRoot));
+        }
+        if self.nodes[0].effective.is_some_and(Value::is_exact) {
+            return Ok(Step::Finished(FinishReason::ExactRoot));
+        }
+        if budget.max_edges == 0 && budget.admission == Admission::TrimFromEnd {
+            return Ok(Step::Finished(FinishReason::Budget));
+        }
+        let mut parents = match selection {
+            Selection::Node(handle) => vec![self.checked(handle)?],
+            Selection::Uniform => self
+                .layers
+                .get(self.uniform_depth)
+                .cloned()
+                .unwrap_or_default(),
+        };
+        parents.retain(|id| {
+            !self.nodes[id.0 as usize]
+                .effective
+                .is_some_and(Value::is_exact)
+        });
+        if matches!(selection, Selection::Uniform) {
+            parents.sort_by(|a, b| {
+                self.nodes[a.0 as usize]
+                    .effective
+                    .unwrap()
+                    .score
+                    .get()
+                    .total_cmp(&self.nodes[b.0 as usize].effective.unwrap().score.get())
+            });
+        }
+        let mut instructions = Vec::new();
+        for parent in parents {
+            for (action, branch) in self.nodes[parent.0 as usize].branches.iter().enumerate() {
+                if branch.is_none() {
+                    instructions.push((parent, action));
+                }
+            }
+        }
+        if instructions.is_empty() {
+            return Ok(Step::Finished(FinishReason::NoEligibleOpening));
+        }
+        match budget.admission {
+            Admission::Complete if instructions.len() > budget.max_edges => {
+                return Err(SearchError::InitialBatchRefused);
+            }
+            Admission::TrimFromEnd => {
+                instructions.reverse();
+                instructions.truncate(budget.max_edges);
+            }
+            Admission::Complete => {}
+        }
+        if self
+            .edges
+            .len()
+            .checked_add(instructions.len())
+            .is_none_or(|n| n > self.limits.edges as usize)
+            || self.next_batch == u64::MAX
+        {
+            return Err(SearchError::Capacity);
+        }
+
+        // Stage every fallible transition before mutating graph or selector state.
+        // Only new states are retained; existing transpositions discard the result.
+        let mut fresh = Vec::new();
+        let mut keys = HashMap::new();
+        let mut plan = Vec::with_capacity(instructions.len());
+        for (parent, action) in instructions {
+            let parent_node = &self.nodes[parent.0 as usize];
+            let depth = parent_node
+                .depth
+                .checked_add(1)
+                .ok_or(SearchError::Capacity)?;
+            let state = self
+                .game
+                .transition(&parent_node.state, &parent_node.actions[action])
+                .map_err(SearchError::Game)?
+                .state;
+            let key = (depth, self.game.identity(&state));
+            let child = if let Some(&id) = self.lookup.get(&key).or_else(|| keys.get(&key)) {
+                id
+            } else {
+                let index = self
+                    .nodes
+                    .len()
+                    .checked_add(fresh.len())
+                    .ok_or(SearchError::Capacity)?;
+                if index >= self.limits.nodes as usize {
+                    return Err(SearchError::Capacity);
+                }
+                let id = NodeId(u32::try_from(index).map_err(|_| SearchError::Capacity)?);
+                fresh.push(Self::make_node(
+                    &self.game,
+                    self.terminal_score,
+                    state,
+                    depth,
+                )?);
+                keys.insert(key, id);
+                id
+            };
+            plan.push(Edge {
+                parent,
+                child,
+                action,
+            });
+        }
+        let progress = Progress {
+            new_nodes: fresh.len(),
+            new_edges: plan.len(),
+        };
+        let mut requests = Vec::new();
+        let mut dirty = Vec::new();
+        for node in fresh {
+            let id = NodeId(self.nodes.len() as u32);
+            if node.direct.is_none() {
+                requests.push(id);
+            }
+            let depth = node.depth as usize;
+            if self.layers.len() <= depth {
+                self.layers.resize_with(depth + 1, Vec::new);
+            }
+            self.layers[depth].push(id);
+            dirty.push(id);
+            self.nodes.push(node);
+        }
+        self.lookup.extend(keys);
+        for edge in plan {
+            let id = EdgeId(self.edges.len() as u32);
+            let parent = &mut self.nodes[edge.parent.0 as usize];
+            parent.branches[edge.action] = Some(id);
+            parent.outgoing.push(id);
+            self.nodes[edge.child.0 as usize].incoming.push(id);
+            dirty.push(edge.parent);
+            self.edges.push(edge);
+        }
+        if matches!(selection, Selection::Uniform) {
+            self.uniform_depth += 1;
+        }
+        if requests.is_empty() {
+            self.propagate(dirty);
+            Ok(Step::Settled(progress))
+        } else {
+            self.set_pending(requests, dirty, progress);
+            Ok(Step::NeedEvaluation(self.pending_evaluation().unwrap()))
+        }
+    }
+
+    fn preferred(&self, left: EdgeId, right: EdgeId) -> Ordering {
+        let (l, r) = (&self.edges[left.0 as usize], &self.edges[right.0 as usize]);
+        let (ln, rn) = (
+            &self.nodes[l.child.0 as usize],
+            &self.nodes[r.child.0 as usize],
+        );
+        ln.effective
+            .unwrap()
+            .compare_max(rn.effective.unwrap())
+            .then_with(|| r.child.cmp(&l.child))
+            .then_with(|| {
+                self.nodes[r.parent.0 as usize].actions[r.action]
+                    .cmp(&self.nodes[l.parent.0 as usize].actions[l.action])
+            })
+    }
+
+    fn recompute(&mut self, id: NodeId) -> bool {
+        let node = &self.nodes[id.0 as usize];
+        let best = node
+            .outgoing
+            .iter()
+            .copied()
+            .max_by(|&a, &b| self.preferred(a, b));
+        let tree = best.map(|edge| {
+            let score = self.nodes[self.edges[edge.0 as usize].child.0 as usize]
+                .effective
+                .unwrap()
+                .score;
+            let exact = node.opening_complete()
+                && node.outgoing.iter().all(|e| {
+                    self.nodes[self.edges[e.0 as usize].child.0 as usize]
+                        .effective
+                        .unwrap()
+                        .is_exact()
+                });
+            Value {
+                score,
+                certainty: if exact {
+                    Certainty::Forced
+                } else {
+                    Certainty::Estimate
+                },
+            }
+        });
+        let effective = match (node.direct, tree) {
+            (Some(direct), Some(backed))
+                if !node.opening_complete() && direct.compare_max(backed) == Ordering::Greater =>
+            {
+                Some(direct)
+            }
+            (_, Some(backed)) => Some(backed),
+            (direct, None) => direct,
+        };
+        let child_revision = best.map_or(0, |e| {
+            self.nodes[self.edges[e.0 as usize].child.0 as usize].pv_revision
+        });
+        let pv_changed = best != node.best || child_revision != node.best_child_pv_revision;
+        let changed = effective != node.effective || tree != node.tree || pv_changed;
+        let node = &mut self.nodes[id.0 as usize];
+        node.tree = tree;
+        node.effective = effective;
+        node.best = best;
+        node.best_child_pv_revision = child_revision;
+        if pv_changed {
+            node.pv_revision += 1;
+        }
+        changed
+    }
+
+    fn propagate(&mut self, seeds: Vec<NodeId>) {
+        let mut dirty = BTreeSet::new();
+        for id in seeds {
+            dirty.insert((Reverse(self.nodes[id.0 as usize].depth), id));
+            for edge in &self.nodes[id.0 as usize].incoming {
+                let parent = self.edges[edge.0 as usize].parent;
+                dirty.insert((Reverse(self.nodes[parent.0 as usize].depth), parent));
+            }
+        }
+        while let Some((_, id)) = dirty.pop_first() {
+            if self.recompute(id) {
+                for edge in &self.nodes[id.0 as usize].incoming {
+                    let parent = self.edges[edge.0 as usize].parent;
+                    dirty.insert((Reverse(self.nodes[parent.0 as usize].depth), parent));
+                }
+            }
+        }
+    }
+
+    pub fn recommendation(
+        &self,
+    ) -> Result<Option<Recommendation<'_, G::Action>>, SearchError<G::Error>> {
+        if self.pending.is_some() {
+            return Err(SearchError::AwaitingEvaluation);
+        }
+        Ok(self.nodes[0].best.map(|id| {
+            let view = self.edge_view(&self.edges[id.0 as usize]);
+            Recommendation {
+                action: view.action,
+                child: view.child,
+                value: self.nodes[0].effective.unwrap(),
+            }
+        }))
+    }
+
+    /// Child-backed best path; an incomplete node's direct estimate may be higher.
+    pub fn principal_variation(
+        &self,
+        start: NodeHandle,
+    ) -> Result<Vec<&G::Action>, SearchError<G::Error>> {
+        if self.pending.is_some() {
+            return Err(SearchError::AwaitingEvaluation);
+        }
+        let mut id = self.checked(start)?;
+        let mut result = Vec::new();
+        while let Some(best) = self.nodes[id.0 as usize].best {
+            let edge = &self.edges[best.0 as usize];
+            result.push(&self.nodes[id.0 as usize].actions[edge.action]);
+            id = edge.child;
+        }
+        Ok(result)
+    }
+}

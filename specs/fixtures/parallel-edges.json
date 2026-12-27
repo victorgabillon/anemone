@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "profile": "max-exact-patches-v1",
+  "nodes": [
+    {
+      "id": "root",
+      "estimate": 0,
+      "children": [
+        [
+          "z",
+          "x"
+        ],
+        [
+          "a",
+          "x"
+        ]
+      ]
+    },
+    {
+      "id": "x",
+      "estimate": 4,
+      "children": [
+        [
+          "end",
+          "end"
+        ]
+      ]
+    },
+    {
+      "id": "end",
+      "terminal": 1
+    }
+  ]
+}

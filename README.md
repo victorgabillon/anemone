@@ -201,3 +201,16 @@ Anemone owns search; [Atomheart](https://github.com/victorgabillon/atomheart)
 supplies example game implementations, [Valanga](https://github.com/victorgabillon/valanga)
 defines shared interfaces, and [Chipiron](https://github.com/victorgabillon/chipiron)
 is one application combining search and learning.
+
+## Independent native Rust
+
+The `rust/` crate is an unpublished native 0.1.0 implementation requiring Rust
+1.99+, independent of Python and neural libraries. Python packaging is unchanged.
+See [native Rust setup and supported scope](docs/native_rust.md) for sibling-checkout
+build instructions, focused checks and the shared behavioral specification.
+
+From a documented three-repository checkout:
+
+```bash
+cargo run --manifest-path rust/Cargo.toml --example first_search
+```
