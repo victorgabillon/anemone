@@ -488,7 +488,6 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
             return True, 0
 
         incremental_nodes = self._incremental_nodes_from_expansions(
-            tree,
             latest_tree_expansions,
         )
         if incremental_nodes is None:
@@ -640,7 +639,6 @@ class Linoo[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
 
     def _incremental_nodes_from_expansions(
         self,
-        tree: trees.Tree[NodeT],
         latest_tree_expansions: tree_man.TreeExpansions[NodeT],
     ) -> tuple[dict[int, NodeT], set[int]] | None:
         """Collect touched nodes using the explicit ``TreeExpansions`` API."""
