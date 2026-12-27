@@ -219,3 +219,10 @@ The native learning path also includes two-player Nim and settled recovery:
 `cargo +1.99.0 run --manifest-path rust/Cargo.toml --example nim_search` and
 `cargo +1.99.0 run --manifest-path rust/Cargo.toml --example resume_search`.
 See [native usage and architecture](docs/native_rust.md) for the supported subset.
+
+Native Morpion 5T/5D demonstrates canonical graph sharing, legal principal-variation
+replay and deterministic recovery:
+
+```bash
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example morpion_search
+```

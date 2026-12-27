@@ -20,9 +20,10 @@ native subset; it does not claim full API parity or block Python research.
 | General multiplayer/non-zero-sum objectives | Unsupported | No implied multi-agent payoff contract |
 | Full/scoped reevaluation and prepared transactions | Unsupported beyond explicit estimate patches | No borrowed Python API claim |
 | RecurZipf/Sequool/Linoo, RNG streams, rollouts | Unsupported | Deferred later selector milestone |
-| Settled native snapshot/restore | Supported for codec-enabled games; both reference games supplied | Multiple-expansion continuation, fresh handles, malformed input |
+| Settled native snapshot/restore | Supported for codec-enabled games; integer reduction, Nim and Morpion supplied | Multiple-expansion continuation, fresh handles, malformed input |
 | Python historical checkpoints/cold states/pruning/re-rooting | Unsupported | Native recovery is a separate format |
-| Morpion/Chess/Checkers | Unsupported native games | Atomheart-owned later work |
+| Morpion 5T/5D, rooted canonical graph, raw/representative modes | Supported native Atomheart integration | Shared Atomheart rules fixture; every-parent replay, interior PV and recovery tests |
+| Chess/Checkers | Unsupported native games | Atomheart-owned later work |
 | Training export, actor/neural adapters, bindings | Unsupported | Inspection is not scientific export |
 | Parallel search | Unsupported | Serial deterministic graph owner |
 
@@ -70,3 +71,14 @@ Recovery changes require `rust/src/search/recovery.rs`, `rust/tests/recovery.rs`
 and `recovery-v1.md`. Its state-codec producers live in Atomheart; the optional
 trait lives in Valanga. No Python format compatibility or exact-evidence replacement
 API is claimed. Shared search semantics still require both fixture adapters.
+
+R3 adds game integration, not a second search engine. Atomheart owns geometry,
+raw inventories, rooted symmetry, action witnesses, codecs and the bilingual
+`morpion-v1.json` fixture. Anemone's `rust/tests/morpion.rs` checks raw and canonical
+layer counts, parallel action edges, every incoming parent's legal witness,
+original-frame PV replay and three-expansion restored continuation. A canonical
+graph stores canonical successor geometry; a canonical key on an untransformed
+state would be insufficient. The lines-count example uses a symmetry-invariant
+evaluation profile. No equivalence to a coordinate-sensitive evaluator, Python's
+representative string ordering, stochastic selectors or scientific Bootstrap is
+claimed. Valanga and generic Anemone source contracts are unchanged.

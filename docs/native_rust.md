@@ -88,8 +88,7 @@ model fingerprints and scientific acceptance remain separate responsibilities.
 
 Read [the exact contract](../specs/search-v1.md) and
 [supported features/contributor map](../specs/parity.md) before extending it.
-Nim/minimax and settled native recovery are now available below. Native Morpion
-remains future work, beginning with exhaustive geometry and symmetry-action tests.
+Nim/minimax, settled native recovery and Morpion 5T/5D are now available below.
 Bindings, neural inference, stochastic selectors and production Bootstrap are absent.
 
 ## Focused development
@@ -162,7 +161,7 @@ application responsibilities.
 Capture refuses unresolved evaluations. Restore validates game/action identities,
 transitions, values and proofs, and rejects incompatible codec/profile IDs. Old
 handles are rejected; reacquire nodes through the restored root/find/inspection
-API. Both reference games implement `StateCodec`; ordinary `Game` implementations
+API. Integer reduction, Nim and Morpion implement `StateCodec`; ordinary `Game` implementations
 need no codec. Profile IDs identify your scoring/objective semantics and must change
 when those semantics change. This native format does not read Python checkpoints.
 Read the [format and validation contract](../specs/recovery-v1.md) before persisting
@@ -171,3 +170,42 @@ long-lived data.
 Focused R2 checks are `cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline --test
 minimax --test recovery` and the Python `tests/test_native_nim.py` adapter. No neural
 framework or Python installation is needed for either native example.
+
+## Morpion: shared geometry, legal replay and recovery
+
+```bash
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example morpion_search
+```
+
+The [example](../rust/examples/morpion_search.rs) opens two complete Uniform layers
+for both 5T and 5D, retaining all 28 distinct root action edges. Canonical graph
+sharing produces 61 nodes for 5T and 60 for 5D (root, four one-move states, then
+56 or 55 two-move states). Without canonical sharing, the same layers contain
+411 or 403 nodes. These are shallow enumeration counts, not solved-game results.
+The evaluator estimates the number of played lines; terminal values use the final
+line count. The printed recommendation is an estimate, not a certified record.
+
+Morpion lives entirely in Atomheart. Its `CoordinateMode::Canonical` and
+`ActionMode::Raw` are independent settings. A move remains in its parent's stored
+coordinate frame. `transition_with_witness` supplies the rooted transformation into
+the successor's canonical frame. The example's [small helper](../rust/examples/support/morpion.rs)
+uses inverse mappings to replay its principal variation legally in the original
+board coordinates. Every edge retains its action even when several edges share
+the same child. For arbitrary interior starts, canonicalize the initial state too.
+Use canonical/orbit reduction only with symmetry-invariant evaluation semantics.
+
+The example also restores a settled snapshot into fresh graph handles and compares
+three further node expansions with uninterrupted execution. The game codec records
+full variant/point/line geometry, distinguishes coordinate/action modes and rebuilds
+caches. It does not import historical Python checkpoints. Persistence remains the
+application's responsibility.
+
+```bash
+cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline --test morpion
+```
+
+These tests verify raw/canonical counts, all incoming-parent witnesses, both
+variants and action modes, eight transformed interior starts, terminal roots,
+PV transport and deterministic recovery. Atomheart's `specs/morpion-v1.md` owns
+the shared game contract and its Python/Rust fixture. No change to generic graph,
+evaluation, selection or propagation code was needed for this integration.
