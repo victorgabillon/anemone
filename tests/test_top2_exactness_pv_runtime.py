@@ -675,3 +675,48 @@ def test_runtime_falls_back_on_multiple_value_deltas() -> None:
     assert not result.pv_changed
     assert not result.over_changed
     assert result.node_delta.is_empty()
+
+
+def test_runtime_refresh_reuses_the_existing_full_order(monkeypatch: Any) -> None:
+    """One sorted order supplies both ranks even for a nontransitive objective."""
+    parent, children, _policy = _make_parent_eval()
+    children[_branch(2)] = _make_child(
+        node_id=12,
+        value=Value(score=2.0, certainty=Certainty.ESTIMATE),
+        pv_tail=[],
+    )
+    for branch, child in children.items():
+        _set_child_value(
+            child, Value(score=float(branch), certainty=Certainty.ESTIMATE)
+        )
+        parent.tree_node.set_child_for_branch(branch, child)
+    parent.objective = SimpleNamespace(
+        evaluate_value=lambda value, _state: value.score,
+        semantic_compare=lambda left, right, _state: (
+            0
+            if left.score == right.score
+            else (1 if (left.score - right.score) % 3 == 2 else -1)
+        ),
+        terminal_score=lambda _event, _state: 0.0,
+    )
+    parent.update_branches_values(set(children))
+    expected = parent.decision_ordered_branches()
+    calls = 0
+    original = NodeMinmaxEvaluation.decision_ordered_branches
+
+    def ordered(self: Any) -> list[BranchKey]:
+        nonlocal calls
+        calls += 1
+        return original(self)
+
+    def forbidden(*_args: Any) -> Any:
+        message = "Runtime refresh ranked the same candidates again"
+        raise AssertionError(message)
+
+    monkeypatch.setattr(NodeMinmaxEvaluation, "decision_ordered_branches", ordered)
+    monkeypatch.setattr(NodeMinmaxEvaluation, "best_branch", forbidden)
+    monkeypatch.setattr(NodeMinmaxEvaluation, "second_best_branch", forbidden)
+    parent.backup_runtime.refresh_from_node_eval(node_eval=parent)
+    assert calls == 1
+    assert parent.backup_runtime.best_branch == expected[0]
+    assert parent.backup_runtime.second_best_branch == expected[1]

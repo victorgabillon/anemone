@@ -117,3 +117,8 @@ children retain their branch identity and ordering. The existing optional
 state-free objective projection avoids lazy state resolution when supported.
 This changes work performed, not values, proof rules, PV ties or random draws;
 Rust remains independently implemented.
+
+The parent backup runtime refresh reuses one existing complete decision ordering
+for its best and second-best branches. It preserves generic comparator behavior,
+including stable ties; it does not require a stronger ordering contract or alter
+the all-parent dirty-ancestor scheduler and full-child fallback boundary.

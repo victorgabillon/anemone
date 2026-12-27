@@ -148,3 +148,30 @@ def test_missing_backup_policy_does_not_load_or_enumerate(
     with pytest.raises(RuntimeError, match=r"node 7.*no backup_policy"):
         evaluation.backup_from_children(set(), set())
     assert handle.reads == 0
+
+
+@pytest.mark.parametrize("family", [NodeMaxEvaluation, NodeMinmaxEvaluation])
+@pytest.mark.parametrize("width", [0, 1, 3])
+def test_runtime_top_two_matches_existing_order_for_sparse_shared_links(
+    family: type[Any],
+    width: int,
+) -> None:
+    """Empty slots and parallel exact children retain order and edge counts."""
+    handle = _LazyState(allow=True)
+    node = _node(handle)
+    shared = SimpleNamespace(id=11, tree_evaluation=FakeChildEvaluation(1.0))
+    shared.tree_evaluation.direct_value = Value(score=1.0, certainty=Certainty.FORCED)
+    shared.tree_evaluation.minmax_value = shared.tree_evaluation.direct_value
+    other = SimpleNamespace(id=12, tree_evaluation=FakeChildEvaluation(2.0))
+    for branch in range(width):
+        node.set_child_for_branch(branch, shared if branch < 2 else other)
+    node.set_child_for_branch(-1, None)
+    evaluation = family(tree_node=node)
+    evaluation.update_branches_values(set(range(width)))
+    expected = evaluation.decision_ordered_branches()
+    evaluation.backup_runtime.refresh_from_node_eval(node_eval=evaluation)
+    assert evaluation.backup_runtime.best_branch == (expected[0] if expected else None)
+    assert evaluation.backup_runtime.second_best_branch == (
+        expected[1] if len(expected) > 1 else None
+    )
+    assert evaluation.backup_runtime.exact_child_count == min(width, 2)
