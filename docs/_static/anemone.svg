@@ -1,18 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">Anemone — branching search</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="anemone-title">
+  <title id="anemone-title">Anemone — five search paths</title>
   <style>
-    svg { color: #21644e; }
-    @media (prefers-color-scheme: dark) { svg { color: #a1d9bd; } }
+    @media (prefers-color-scheme: dark) {
+      .plum { stroke: #E7A8C6 }
+      .rose { stroke: #CB8097 }
+      .tips { fill: #B5A2FF }
+    }
   </style>
-<!-- A shared stem divides into five upright organic branches. -->
-  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M32 57 V28 M32 45 Q14 39 10 24 M32 45 Q50 39 54 24 M32 34 Q22 25 21 13 M32 34 Q42 25 43 13"/>
+  <g fill="none" stroke-width="7.5" stroke-linecap="round">
+    <g class="rose" stroke="#B46177">
+      <path d="M40 89 C39 73 33 65 21 65 S7 59 7 51"/>
+      <path d="M54 89 C58 72 67 66 78 68 Q89 70 93 60"/>
+      <path d="M48 89 C48 78 64 66 50 53 S48 33 54 26 Q62 18 61 8"/>
+    </g>
+    <g class="plum" stroke="#722C57">
+      <path d="M46 89 C37 76 48 59 31 47 Q18 37 25 22"/>
+      <path d="M47 89 Q40 74 46 62 M58 45 C68 40 77 45 82 34"/>
+      <path d="M40 89 Q47 90 54 89" stroke-width="10"/>
+    </g>
   </g>
-  <g fill="currentColor">
-    <ellipse cx="10" cy="21" rx="4.5" ry="7" transform="rotate(-20 10 21)"/>
-    <ellipse cx="21" cy="11" rx="4.5" ry="7" transform="rotate(-12 21 11)"/>
-    <ellipse cx="32" cy="20" rx="4.5" ry="8"/>
-    <ellipse cx="43" cy="11" rx="4.5" ry="7" transform="rotate(12 43 11)"/>
-    <ellipse cx="54" cy="21" rx="4.5" ry="7" transform="rotate(20 54 21)"/>
+  <g class="tips" fill="#7953E8">
+    <circle cx="7" cy="51" r="5.6"/><circle cx="25" cy="22" r="5.6"/>
+    <circle cx="61" cy="8" r="5.6"/><circle cx="82" cy="34" r="5.6"/>
+    <circle cx="93" cy="60" r="5.6"/>
   </g>
 </svg>

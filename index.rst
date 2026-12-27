@@ -1,78 +1,75 @@
 .. _anemone-documentation:
+.. _explore-game-trees-and-graphs-in-python:
 
-Explore game trees and graphs in Python
-=======================================
+Choosing a move with Anemone
+============================
 
-Bring your game rules and an evaluator. **Anemone** helps you choose where to
-search, propagate what you learn, and recommend an action.
+**Anemone is a Python library for game search.** You tell it which moves are
+legal and how to score a position. It looks ahead and recommends a move.
 
-Use it to study search policies, explore shared positions in a graph, or build
-a game-playing application without coupling your game rules to the search engine.
-Ordinary search needs neither a neural model nor a GPU.
+.. _see-why-looking-further-changes-a-recommendation:
 
-.. container:: entry-grid
+Would you choose A or B?
+------------------------
 
-   .. container:: entry-card
-
-      **1 · Run a search**
-
-      Install, save one file and see a result before reading the implementation.
-      :doc:`First success in about two minutes <docs/getting_started>`.
-
-   .. container:: entry-card
-
-      **2 · Build your own game**
-
-      Implement a complete two-player subtraction game with state, rules and evaluation.
-      :doc:`Write and run your game <docs/build_your_game>`.
-
-   .. container:: entry-card
-
-      **3 · Understand the choices**
-
-      Follow values through a graph and compare what four selectors actually explore.
-      :doc:`Understand one iteration <docs/concepts>` ·
-      :doc:`Compare selectors <docs/exploration>`.
-
-   .. container:: entry-card
-
-      **Use the reference**
-
-      Find construction signatures, configuration and checkpoint contracts.
-      :doc:`Public API <docs/api>` · :doc:`Save and restore <docs/recovery>`.
-
-See why looking further changes a recommendation
-------------------------------------------------
-
-Switch between the two search budgets below. These are actual results from the
-:doc:`downloadable first example <docs/getting_started>`: a prediction favors A,
-but exploring the outcomes reveals B's better reward.
+In this game, **you make both moves**. First pick A or B. Then choose one of
+the two endings on that side. Your goal is to get the highest score.
 
 .. raw:: html
    :file: docs/_includes/first-search.html
 
-Install and explore
--------------------
+.. _install-and-explore:
 
-Python **3.14 or newer**. The distribution is ``algorhino-anemone``;
-its Python import is ``anemone``.
+Run the example in Python
+-------------------------
+
+:doc:`Download and run the A/B example <docs/getting_started>` with Python
+**3.14 or newer**. The script runs both searches and prints the move each
+one recommends. The starting estimates are numbers written into the example.
 
 .. code-block:: bash
 
-   python -m pip install algorhino-anemone
+   python -m pip install 'algorhino-anemone==0.9.0'
 
-The :doc:`first-search tutorial <docs/getting_started>` uses the public 0.9.0 API
-and supplies a complete downloadable script. Choose a package version and its
-matching documentation when reproducing an example.
+The package is called ``algorhino-anemone``. In Python, you import ``anemone``.
+
+Try a two-player game
+---------------------
+
+:doc:`Build the five-stone game <docs/build_your_game>`. Take turns removing
+one or two stones. Whoever takes the last stone wins. Can you find a first
+move that wins against either reply?
+
+Two different sequences can leave you in **the same position**. Take one
+stone and let your opponent take two, or take two and let them take one.
+Either way, two stones remain and it's your turn again.
+
+Both routes take two moves. Anemone can store that position once and reuse
+its search results through both paths. This is called a :doc:`transposition <docs/graphs>`.
+
+How does the search work?
+-------------------------
+
+* :doc:`Follow one move through the search <docs/concepts>` to see how a
+  score found later can change an earlier decision.
+* :doc:`Compare four search strategies <docs/exploration>` to see which
+  moves each explores first when it cannot check every ending.
+
+Reference
+---------
+
+:doc:`Python classes and functions <docs/api>` ·
+:doc:`Search settings <docs/configuration>` ·
+:doc:`Save and resume a search <docs/recovery>` ·
+:doc:`Related libraries <docs/ecosystem>`
 
 `PyPI <https://pypi.org/project/algorhino-anemone/>`_ ·
 `GitHub <https://github.com/victorgabillon/anemone>`_ ·
 `Stable documentation <https://algorhino-anemone.readthedocs.io/en/stable/>`_ ·
 `Latest documentation <https://algorhino-anemone.readthedocs.io/en/latest/>`_
 
-``stable`` follows the highest eligible release tag; ``latest`` follows the
-default branch. Use :doc:`docs/ecosystem` to find optional game, evaluation and application
-libraries. The tutorials identify the public package version they use.
+``stable`` follows the highest eligible release tag. ``latest`` follows the
+default branch. For the examples, use the package version in the tutorial.
 
 .. toctree::
    :caption: Learn

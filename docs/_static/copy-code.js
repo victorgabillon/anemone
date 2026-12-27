@@ -3,19 +3,26 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".search-demo").forEach((demo) => {
     const controls = demo.querySelector(".demo-controls");
     const states = demo.querySelectorAll(".demo-state");
-    const buttons = controls.querySelectorAll("button");
+    const reveal = controls.querySelector("[data-reveal]");
+    const buttons = controls.querySelectorAll("button[data-budget]");
     const show = (budget, announce) => {
       states.forEach((state) => { state.hidden = state.dataset.budget !== budget; });
       buttons.forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.budget === budget));
       });
+      if (reveal) {
+        reveal.textContent = budget === "2" ? "Reveal the four final scores" : "Back to the estimates";
+      }
       if (announce) {
         const state = demo.querySelector(`.demo-state[data-budget="${budget}"]`);
         demo.querySelector(".demo-status").textContent = state.querySelector(".demo-explanation").textContent;
       }
     };
     buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.budget, true)));
-    show(buttons[0].dataset.budget, false);
+    if (reveal) {
+      reveal.addEventListener("click", () => show(states[0].hidden ? "2" : "6", true));
+    }
+    show(states[0].dataset.budget, false);
     controls.hidden = false;
   });
   if (!navigator.clipboard) return;

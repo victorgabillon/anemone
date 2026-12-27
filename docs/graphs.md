@@ -1,9 +1,14 @@
 # Trees, transpositions and shared updates
 
-**What if two different move sequences reach the same position?** A tree stores
-one occurrence per path. A directed acyclic graph can connect both paths to the
-same node: a transposition. This shares position information and creates more
-than one route through which an update can affect ancestors.
+Start with five stones and White to move, as in [the subtraction game](build_your_game.md).
+White takes one and Black takes two; two stones remain, with White to move again.
+Taking two and then one reaches exactly the same situation after the same number
+of moves.
+
+Anemone can store this position once and reuse its search results along both
+paths. This shared position is called a **transposition**. A tree would store a
+separate occurrence for each path; a **directed acyclic graph** can connect both
+paths to one stored node. The diagram calls the shared position S.
 
 <figure>
   <picture>

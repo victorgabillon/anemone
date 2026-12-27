@@ -5,8 +5,10 @@
 ```{index} !first search, !quickstart
 ```
 
-Run a complete search first, then inspect how it works. You need Python **3.14+**.
-The example uses Anemone **0.9.0** and ordinary Python dependencies.
+You make two moves and want the highest final score. Ask Anemone to compare
+your choices, first using estimates and then looking all the way to the endings.
+Run the example below, then see why its recommendation changes. You need Python
+**3.14+**; the example uses Anemone **0.9.0** and ordinary Python dependencies.
 
 (install)=
 
@@ -40,7 +42,10 @@ budget=6: action=B, root value=6.0
 
 **That is your first successful search.** With little information, it recommends
 A from an optimistic prediction. Looking further reveals B's better outcome.
-The value falls from 9 to 6 because search corrects that prediction.
+`action` is the recommended first move; `root value` is the score currently
+assigned to the starting position. `budget` limits how many move connections
+search can explore: two reach A and B, and six reach every ending. The score
+falls from 9 to 6 because search corrects the prediction.
 
 If Python reports `No module named anemone`, use the same `python` command for
 installation and execution. If it reports unsupported syntax or a Python version
@@ -55,9 +60,10 @@ separate programs.** Copy buttons are reserved for executable commands and compl
 
 ## The game: trust a prediction, or look further?
 
-You choose **A** or **B**, then one more action. The objective is to maximize the
-terminal reward. A looks better to the evaluator: its prediction is 9, versus 5
-for B. But A's terminal rewards are only 1 and 0; B can reach 6 or 4.
+Choose **A** or **B**, then choose one of its two endings. **You make both
+decisions; there is no opponent.** Higher scores are better. Before looking at
+the endings, the example predicts 9 for A and 5 for B. Looking further reveals
+A's scores of 1 and 0, and B's scores of 6 and 4.
 
 <figure>
   <picture>
@@ -67,10 +73,13 @@ for B. But A's terminal rewards are only 1 and 0; B can reach 6 or 4.
   <figcaption>Predictions are estimates. Terminal rewards are outcomes supplied by the game.</figcaption>
 </figure>
 
-The companion uses Anemone's public `ToyScenarioSpec`, `ToyDynamics`, `ToyState`
-and `ToyStateValueEvaluator` adapters. These define a small domain; **selection,
-opening, evaluation and backup run through the production search engine**.
-The adapters do not start a debugger or implement a second search engine.
+A score at an ending is a **terminal reward**. Before reaching an ending, a
+function called an **evaluator** supplies an estimate. In this example, both
+come from numbers written into the game description.
+
+The file describes the game with Anemone's `ToyScenarioSpec`, `ToyDynamics`,
+`ToyState` and `ToyStateValueEvaluator` helpers. They supply the rules and
+scores; Anemone performs the search.
 
 ```{literalinclude} examples/first_search.py
 :language: python
@@ -93,7 +102,8 @@ reward explicitly; a heuristic alone would not establish a terminal score.
 :end-before: end-configuration-function
 ```
 
-The configuration has four decisions:
+Choose how much to explore and how to pick a move from the results. This
+configuration makes four decisions:
 
 - **Uniform selection** visits eligible depth layers; it is not random uniform
   sampling. The no-op priority check adds no priority override.
@@ -123,8 +133,9 @@ The helper receives a seeded `Random` instance. The complete script creates it
 with `rng = Random(0)`, builds a fresh runtime with `build_search(configuration(budget), rng)`,
 and calls `runtime.explore(rng)`. The same instance drives search and final recommendation. No
 state representation is required by this evaluator, so its factory is `None`.
-The returned recommendation includes an action name and the **root value**;
-that value is not a separate measurement of the sampled action's return.
+The returned recommendation includes an action name and the **root value**:
+the score assigned to the starting position from what search currently knows.
+It is not a separately observed score from playing the recommended move.
 
 ## Change one parameter and interpret the result
 
@@ -158,7 +169,9 @@ shows the public construction signatures and runtime operations.
 
 ### Optional neural evaluation
 
-Ordinary search does not require Torch or Coral. The `nn` extra declares
+The A/B example gets its estimates from the numbers in `GAME`. To score
+positions with a neural network instead, Anemone offers the optional `nn`
+extra. It declares
 `algorhino-coral>=0.3.0,<0.4.0` and `torch>=2.16.0`. Select the intended Torch
 backend before installing the extra; reuse a compatible environment and preserve
 frozen scientific runtimes. A declared minimum is not a qualification of every backend.

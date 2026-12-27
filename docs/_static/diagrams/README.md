@@ -8,7 +8,7 @@ text editor and browser; no specialized graphics tool is required.
 - Coordinates start at the upper-left; x grows right, y grows down. Rectangles
   supply x/y/width/height. Text x is the horizontal center and y is its baseline.
 - `M x y L x y` draws an edge; the shared `arrow` marker supplies its head.
-- Neutral boxes denote positions; green denotes terminal rewards; blue highlights
+- Plum-neutral boxes denote positions; green denotes terminal rewards; blue highlights
   an active branch or an update. Labels carry meaning independently of color.
 - Solid arrows denote forward search connections. Dashed arrows denote backward
   propagation. Preserve direction and all incoming paths at a transposition.
