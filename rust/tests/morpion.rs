@@ -5,6 +5,29 @@ use atomheart::morpion::{ActionMode, CoordinateMode, Morpion, State, Symmetry, V
 use std::collections::BTreeSet;
 use valanga::{Game, StateCodec};
 
+#[test]
+fn complete_representative_layers_match_independent_depth_three_targets() {
+    for (variant, expected) in [
+        (Variant::Touching5T, [(1, 0), (5, 4), (61, 98), (489, 1317)]),
+        (Variant::Disjoint5D, [(1, 0), (5, 4), (60, 97), (464, 1268)]),
+    ] {
+        let mut search = Search::new(
+            Morpion::new(CoordinateMode::Canonical, ActionMode::Representatives),
+            State::initial(variant),
+            morpion::terminal,
+        )
+        .unwrap();
+        morpion::evaluate(&mut search);
+        for (depth, counts) in expected.into_iter().enumerate() {
+            if depth != 0 {
+                morpion::expand(&mut search, Selection::Uniform);
+            }
+            assert_eq!((search.node_count(), search.edge_count()), counts);
+        }
+        verify_edges(&search);
+    }
+}
+
 fn verify_edges(search: &Search<Morpion>) {
     for edge in search.edges() {
         let parent = search.node(edge.parent).unwrap();
