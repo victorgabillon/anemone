@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-only"
-description = "Independent deterministic native single-agent graph search"
+description = "Independent deterministic native max/minimax graph search"
 publish = false
 
 [lib]
