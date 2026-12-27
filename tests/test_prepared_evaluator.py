@@ -275,6 +275,10 @@ def test_real_install_cold_export_and_next_growth(index_computation: Any) -> Non
     state = rng.getstate()
     plan = stage(source, prepared, candidate, owner)
     report = plan.install()
+    owner_by_id = {node.id: node for node in nodes}
+    for frontier in owner.node_selector.base._frontier_nodes_by_depth.values():
+        for node_id, node in frontier.items():
+            assert node is owner_by_id[node_id]
     assert report.installed_nodes == len(nodes)
     assert owner.node_selector.base.random_generator is rng and rng.getstate() == state
     assert [n.state_handle for n in nodes] == handles

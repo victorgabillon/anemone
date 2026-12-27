@@ -334,7 +334,7 @@ def test_linoo_selection_report_describes_candidate_depth_table() -> None:
     assert report.heap_candidates_registered == 2
     assert report.heap_update_candidate_count == 2
     assert report.heap_update_push_count == 2
-    assert report.heap_update_pop_count == 2
+    assert report.heap_update_pop_count == 0
     assert report.heap_update_stale_skip_count == 0
     assert report.heap_update_signature_check_count == 2
     assert report.heap_update_signature_recompute_count == 2
@@ -511,7 +511,7 @@ def test_linoo_enters_optional_diagnostic_phase_context() -> None:
     assert "select.heap_update.signature" in entered_phases
     assert "select.heap_update.push" in entered_phases
     assert "select.choose_node" in entered_phases
-    assert "select.heap_update.pop" in entered_phases
+    assert "select.heap_update.pop" not in entered_phases
     assert "select.heap_update.stale_check" in entered_phases
     assert "select.report" in entered_phases
 
@@ -632,31 +632,129 @@ def test_linoo_candidate_heap_stores_node_ids_only() -> None:
     )
 
 
-def test_linoo_builds_nodes_by_id_once_per_selection(
+def test_linoo_selection_never_builds_whole_graph_lookup(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One selection should build a node-id lookup once, not scan per candidate."""
+    """Ordinary selection uses the frontier index, including its touched parent."""
     selector = _selector()
+    root = _node(0, 0, opened=True)
+    frontier = [_node(100 + index, 1, score=float(index)) for index in range(1, 40)]
+    tree = _tree(root, *frontier)
+
+    def fail_lookup(_tree: object) -> dict[int, _FakeNode]:
+        message = "selection rebuilt a whole-graph node lookup"
+        raise AssertionError(message)
+
+    monkeypatch.setattr(selector, "_nodes_by_id_from_tree", fail_lookup)
+    first = selector.choose_node_and_branch_to_open(tree, TreeExpansions())
+    first_id = _selected_node_id(first)
+    tree.descendants[1][first_id].all_branches_generated = True
+
+    class NoTraversal(dict):
+        def __iter__(self) -> Iterator[int]:
+            message = "ordinary selection traversed all descendants"
+            raise AssertionError(message)
+
+    tree.descendants = NoTraversal(tree.descendants)
+    second = selector.choose_node_and_branch_to_open(tree, TreeExpansions())
+    assert _selected_node_id(second) != first_id
+    assert selector.latest_selection_report is not None
+    assert not selector.latest_selection_report.state_rebuilt
+    assert selector.latest_selection_report.nodes_incrementally_updated == 1
+    assert first_id not in selector._frontier_nodes_by_depth[1]
+
+
+@pytest.mark.parametrize("accepted_steps", [0, 1])
+def test_linoo_refusal_retry_uses_frontier_index_without_whole_graph_lookup(
+    monkeypatch: pytest.MonkeyPatch, accepted_steps: int
+) -> None:
+    """Refused selections restore the same next draw before a cache rebuild."""
+    from copy import deepcopy
+
+    live = Linoo(_FakeOpeningInstructor(), Random(17))
+    control = Linoo(_FakeOpeningInstructor(), Random(17))
     tree = _tree(
         _node(0, 0, opened=True),
-        *[_node(100 + index, 1, score=float(index)) for index in range(1, 40)],
+        *[_node(10 + i, 1, score=float(i)) for i in range(5)],
     )
-    call_count = 0
-    original = selector._nodes_by_id_from_tree
+    control_tree = deepcopy(tree)
 
-    def _counted_nodes_by_id(tree_arg: SimpleNamespace) -> dict[int, _FakeNode]:
-        nonlocal call_count
-        call_count += 1
-        return original(tree_arg)
+    def fail_lookup(_tree: object) -> dict[int, _FakeNode]:
+        raise AssertionError
 
-    monkeypatch.setattr(selector, "_nodes_by_id_from_tree", _counted_nodes_by_id)
+    monkeypatch.setattr(live, "_nodes_by_id_from_tree", fail_lookup)
+    for _ in range(accepted_steps):
+        a = live.choose_node_and_branch_to_open(tree, TreeExpansions())
+        b = control.choose_node_and_branch_to_open(control_tree, TreeExpansions())
+        assert _selected_node_id(a) == _selected_node_id(b)
+    before = live.random_generator.getstate()
+    rollback = live.prepare_selection_rollback()
+    refused = live.choose_node_and_branch_to_open(tree, TreeExpansions())
+    rollback()
+    assert live.random_generator.getstate() == before
+    assert not live._frontier_nodes_by_depth
+    retried = live.choose_node_and_branch_to_open(tree, TreeExpansions())
+    expected = control.choose_node_and_branch_to_open(control_tree, TreeExpansions())
+    assert _selected_node_id(refused) == _selected_node_id(retried)
+    assert _selected_node_id(retried) == _selected_node_id(expected)
+    assert live.random_generator.getstate() == control.random_generator.getstate()
+    assert live._selection_step_count == control._selection_step_count
 
-    selector.choose_node_and_branch_to_open(
-        tree=tree,
-        latest_tree_expansions=TreeExpansions(),
+
+@pytest.mark.parametrize(
+    "policy", ["inverse_depth", "opened_count_depth_index", "alternating_by_step"]
+)
+def test_linoo_frontier_index_matches_rebuild_after_value_and_evidence_changes(
+    policy: str,
+) -> None:
+    """Incremental membership agrees with fresh classification and RNG decisions."""
+    from copy import deepcopy
+
+    live = Linoo(_FakeOpeningInstructor(), Random(2345), depth_selection_policy=policy)
+    oracle = Linoo(
+        _FakeOpeningInstructor(), Random(2345), depth_selection_policy=policy
     )
-
-    assert call_count == 1
+    tree = _tree(
+        _node(0, 0, opened=True),
+        _node(10, 1, effective_score=3.0),
+        _node(11, 1, effective_score=2.0),
+        _node(12, 1, effective_score=1.0),
+        _node(20, 2, score=4.0),
+    )
+    control = deepcopy(tree)
+    for step in range(6):
+        waves = []
+        for current in (tree, control):
+            wave: TreeExpansions[_FakeNode] = TreeExpansions()
+            if step:
+                node_id = 10 if step in (1, 4) else 11 if step == 2 else 12
+                node = current.descendants[1][node_id]
+                if step == 1:
+                    node.tree_evaluation.effective_value = _value(-2.0)
+                elif step == 2:
+                    node.tree_evaluation.exact = True
+                elif step == 3:
+                    node.tree_evaluation.terminal = True
+                elif step == 4:
+                    node.all_branches_generated = True
+                else:
+                    node.tree_evaluation.terminal = False
+                    node.tree_evaluation.effective_value = _value(8.0)
+                wave.record_connection(TreeExpansion(node, None, None, False, 0))
+            waves.append(wave)
+        oracle.invalidate()
+        actual = live.choose_node_and_branch_to_open(tree, waves[0])
+        expected = oracle.choose_node_and_branch_to_open(control, waves[1])
+        assert _selected_node_id(actual) == _selected_node_id(expected)
+        assert live.random_generator.getstate() == oracle.random_generator.getstate()
+        a, b = live.latest_selection_report, oracle.latest_selection_report
+        assert a is not None and b is not None
+        assert a.depth_rows == b.depth_rows
+        assert a.selected_node_rank == b.selected_node_rank
+        assert a.selected_node_priority == b.selected_node_priority
+        assert a.selected_node_candidate_source == b.selected_node_candidate_source
+        if step:
+            assert not a.state_rebuilt
 
 
 def test_linoo_sparse_state_discards_node_that_returns_to_default() -> None:

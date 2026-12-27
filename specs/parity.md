@@ -100,3 +100,13 @@ only; minimax still uses Uniform or explicit-node selection. Equal seeds do not
 imply equal cross-language trajectories. Native numeric action order, Python repr
 order and Morpion coordinate frames need an explicit shared ordering adapter before
 claiming exact stochastic Morpion traces.
+
+
+R6 changes Python Linoo's derived storage and candidate maintenance without
+changing the shared policy contract. A single frontier-reference index replaces
+per-selection whole-graph ID reconstruction; linear candidate validation and one
+sort replace heap draining/reconstruction. Shared policy fixtures retain the
+same controlled decisions, floating-point Zipf boundary and RNG semantics.
+Checkpoint records remain ID-based and version-compatible. Refusal still drops
+derived caches and restores the cursor and RNG before retry. Native code and
+public Python objective, evaluation and selection semantics are unchanged.

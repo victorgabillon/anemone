@@ -272,17 +272,6 @@ def depth_stats_match_payload(
     )
 
 
-def frontier_ids_from_node_states(
-    node_states: Mapping[int, LinooNodeState],
-) -> dict[int, set[int]]:
-    """Rebuild frontier id buckets from restored node states."""
-    frontier_ids_by_depth: dict[int, set[int]] = {}
-    for node_id, node_state in node_states.items():
-        if node_state.status == "frontier":
-            frontier_ids_by_depth.setdefault(node_state.depth, set()).add(node_id)
-    return frontier_ids_by_depth
-
-
 def restore_candidate_payloads[NodeT: ITreeNode[Any]](
     *,
     tree: trees.Tree[NodeT],
