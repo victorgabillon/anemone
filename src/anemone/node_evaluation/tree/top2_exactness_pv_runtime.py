@@ -48,8 +48,9 @@ class Top2ExactnessPvRuntime[BranchKeyT: BranchKey]:
         node_eval: BackupRuntimeNodeEvaluation[BranchKeyT],
     ) -> None:
         """Refresh cached state from the node after a full local recompute."""
-        self.best_branch = node_eval.best_branch()
-        self.second_best_branch = self._current_second_best_branch(node_eval=node_eval)
+        ordered = node_eval.decision_ordered_branches()
+        self.best_branch = ordered[0] if ordered else None
+        self.second_best_branch = ordered[1] if len(ordered) > 1 else None
         self.exact_child_count = self._count_exact_children(node_eval=node_eval)
         self.selected_child_pv_version = node_eval.pv_cached_best_child_version
         self.is_initialized = True
@@ -424,17 +425,6 @@ class Top2ExactnessPvRuntime[BranchKeyT: BranchKey]:
         if canonical_value.is_exact_value(value_delta.new):
             exact_child_count += 1
         return exact_child_count
-
-    def _current_second_best_branch(
-        self,
-        *,
-        node_eval: BackupRuntimeNodeEvaluation[BranchKeyT],
-    ) -> BranchKeyT | None:
-        """Return the current second-best branch when one exists."""
-        try:
-            return node_eval.second_best_branch()
-        except RuntimeError:
-            return None
 
     def _count_exact_children(
         self,

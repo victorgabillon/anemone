@@ -161,16 +161,6 @@ class ChildTreeEvaluation(Protocol):
         ...
 
 
-@dataclass(frozen=True, slots=True)
-class _TreeEvaluationContext:
-    """Read-only node-local inputs repeatedly needed by tree-evaluation helpers."""
-
-    node_id: int
-    state: AnyTurnState
-    child_node_getter: Callable[[BranchKey], TreeEvaluationChild[Any] | None]
-    child_branches: tuple[BranchKey, ...]
-
-
 @dataclass(slots=True, frozen=True)
 class _NodeDeltaSnapshot:
     """Relevant observable node fields captured around one backup call."""
@@ -375,17 +365,6 @@ class NodeTreeEvaluationState[
         """Cached pv_version of the best child when PV was last materialized."""
         return self.pv_state.cached_best_child_version
 
-    def _context(self) -> _TreeEvaluationContext:
-        """Bundle read-only node-local inputs used by internal helpers."""
-        return _TreeEvaluationContext(
-            node_id=self.tree_node.id,
-            state=self.tree_node.state,
-            child_node_getter=self.tree_node.child_for_branch,
-            child_branches=tuple(
-                branch for branch, _child in self.tree_node.iter_child_links()
-            ),
-        )
-
     def _capture_node_delta_snapshot(self) -> _NodeDeltaSnapshot:
         """Capture the node-observable fields tracked by ``NodeDelta``."""
         return _NodeDeltaSnapshot(
@@ -460,8 +439,7 @@ class NodeTreeEvaluationState[
         branch_key: BranchKey,
     ) -> ChildTreeEvaluation | None:
         """Return one child evaluation when the branch currently exists."""
-        context = self._context()
-        child = context.child_node_getter(branch_key)
+        child = self.tree_node.child_for_branch(branch_key)
         if child is None:
             return None
         return child.tree_evaluation
@@ -542,10 +520,11 @@ class NodeTreeEvaluationState[
         preferred_ordered_branches: Iterable[BranchKey],
     ) -> tuple[BranchKey, ...]:
         """Return preferred branches first, then any remaining child branches."""
-        context = self._context()
         return branch_ordering_runtime.ordered_candidate_branches_with_child_fallback(
             preferred_ordered_branches=preferred_ordered_branches,
-            available_child_branches=context.child_branches,
+            available_child_branches=(
+                branch for branch, _child in self.tree_node.iter_child_links()
+            ),
         )
 
     def _ordered_candidate_branches_for_frontier(self) -> tuple[BranchKey, ...]:
@@ -625,9 +604,8 @@ class NodeTreeEvaluationState[
         child_deltas: Mapping[BranchKey, NodeDelta[BranchKey]] | None = None,
     ) -> BackupResult[BranchKey]:
         """Delegate backup work to the configured tree-evaluation backup policy."""
-        context = self._context()
         if self.backup_policy is None:
-            raise _missing_backup_policy_error(context.node_id)
+            raise _missing_backup_policy_error(self.tree_node.id)
         before = self._capture_node_delta_snapshot()
         backup_result = self._backup_from_children_with_runtime(
             branches_with_updated_value=branches_with_updated_value,
@@ -969,8 +947,7 @@ class NodeTreeEvaluationState[
     ) -> int:
         """Return whether one exact outcome is favorable, unfavorable, or neutral."""
         del child_value
-        context = self._context()
-        role = context.state.turn
+        role = self.tree_node.state.turn
 
         if over_event.is_win_for(role):
             return 1
@@ -1017,17 +994,20 @@ class NodeTreeEvaluationState[
 
     def _compute_branch_ordering_key(self, branch_key: BranchKey) -> BranchOrderingKey:
         """Build the cached branch-ordering key for one child branch."""
-        context = self._context()
         objective = self.required_objective
-        state = self.tree_node.state
+        state_free_score = getattr(objective, "evaluate_value_without_state", None)
+
+        def primary_score(key: BranchKey) -> float:
+            value = cast("Value", self.child_value_candidate(key))
+            if callable(state_free_score):
+                return cast("float", state_free_score(value))
+            return objective.evaluate_value(value, self.tree_node.state)
+
         return branch_ordering_runtime.compute_branch_ordering_key(
             branch_key=branch_key,
-            child_node_getter=context.child_node_getter,
+            child_node_getter=self.tree_node.child_for_branch,
             child_value_candidate_getter=self.child_value_candidate,
-            primary_score_getter=lambda key: objective.evaluate_value(
-                cast("Value", self.child_value_candidate(key)),
-                state,
-            ),
+            primary_score_getter=primary_score,
             tactical_quality_getter=self._branch_exact_line_tactical_quality,
         )
 
@@ -1035,10 +1015,9 @@ class NodeTreeEvaluationState[
         self, branches_with_updated_best_branch_seq: set[BranchKey]
     ) -> bool:
         """Update the current principal variation from the best child when needed."""
-        context = self._context()
         best_branch_key = self.best_branch()
         best_child = (
-            context.child_node_getter(best_branch_key)
+            self.tree_node.child_for_branch(best_branch_key)
             if best_branch_key is not None
             else None
         )
@@ -1065,10 +1044,9 @@ class NodeTreeEvaluationState[
 
     def one_of_best_children_becomes_best_next_node(self) -> bool:
         """Rebuild the PV head from the current best child."""
-        context = self._context()
         best_branch_key = self.best_branch()
         if best_branch_key is None:
-            raise _missing_best_branch_for_pv_rebuild_error(context.node_id)
+            raise _missing_best_branch_for_pv_rebuild_error(self.tree_node.id)
         has_best_branch_seq_changed = self.set_best_branch_sequence(
             self.best_branch_line_from_child(best_branch_key)
         )

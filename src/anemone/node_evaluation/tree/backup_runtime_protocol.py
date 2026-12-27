@@ -34,12 +34,8 @@ class BackupRuntimeNodeEvaluation[BranchKeyT: BranchKey](Protocol):
         """Return the stored PV version for the currently selected child."""
         ...
 
-    def best_branch(self) -> BranchKeyT | None:
-        """Return the current best child branch."""
-        ...
-
-    def second_best_branch(self) -> BranchKeyT:
-        """Return the current second-best child branch."""
+    def decision_ordered_branches(self) -> list[BranchKeyT]:
+        """Return the complete existing decision order for one top-two refresh."""
         ...
 
     def child_value_candidate(self, branch_key: BranchKeyT) -> Value | None:
