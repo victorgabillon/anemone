@@ -73,6 +73,14 @@ to each node: candidate/canonical value access, branch ordering, branch
 frontier, and PV tracking. Family-specific backup semantics are injected through
 backup policies.
 
+Child-local evaluation access uses ``TreeNode.child_for_branch`` directly. It
+neither enumerates siblings nor resolves the parent game state. Branch fallback
+still enumerates child links when it needs their complete order. Ranking uses
+an objective's existing optional ``evaluate_value_without_state`` hook when
+available; state-dependent objectives and exact outcome polarity still resolve
+state when their semantics require it. These choices do not cache child values
+or change backup, proof, certainty or PV rules.
+
 Exploration indices
 ~~~~~~~~~~~~~~~~~~~
 

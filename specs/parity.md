@@ -110,3 +110,10 @@ same controlled decisions, floating-point Zipf boundary and RNG semantics.
 Checkpoint records remain ID-based and version-compatible. Refusal still drops
 derived caches and restores the cursor and RNG before retry. Native code and
 public Python objective, evaluation and selection semantics are unchanged.
+
+R7 removes Python's transient complete-child context from child-local lookups.
+Absent links and empty slots still return no child; parallel edges and shared
+children retain their branch identity and ordering. The existing optional
+state-free objective projection avoids lazy state resolution when supported.
+This changes work performed, not values, proof rules, PV ties or random draws;
+Rust remains independently implemented.
