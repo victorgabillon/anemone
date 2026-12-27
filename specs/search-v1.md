@@ -58,10 +58,10 @@ opened layer is **not automatically revisited** by Uniform on a later call.
 the entire initial proposal cannot fit, including zero capacity. A refusal or
 staged transition/capacity error preserves graph and selector cursor. Native
 complete admission supports Uniform because selection is computed before commit.
-Current Python composed Uniform **does not support** complete admission: it raises
-`TypeError` because its base lacks `prepare_selection_rollback`. The shared Python
-regression records that refusal. Do not equate complete admission with ordinary
-trimming or advertise it as Python Uniform capability parity.
+Python no-priority composed Uniform supports the same complete admission through
+its reversible depth cursor. R1 originally exposed a missing rollback capability;
+the separate integration fix and shared refusal/retry fixture resolve that gap.
+Complete admission remains distinct from ordinary trimming and ordering.
 
 Zero ordinary budget returns `Budget`; a terminal root returns `TerminalRoot`,
 and a forced nonterminal root returns `ExactRoot`. No eligible opening returns an

@@ -146,5 +146,53 @@
         ]
       ]
     }
+  ],
+  "complete_batches": [
+    {
+      "capacity": 2,
+      "edges": [
+        [
+          "root",
+          "A",
+          "a"
+        ],
+        [
+          "root",
+          "B",
+          "b"
+        ]
+      ],
+      "score": 9.000000090000002,
+      "action": "A",
+      "certainty": "estimate"
+    },
+    {
+      "capacity": 4,
+      "edges": [
+        [
+          "b",
+          "b1",
+          "b1"
+        ],
+        [
+          "b",
+          "b2",
+          "b2"
+        ],
+        [
+          "a",
+          "a1",
+          "a1"
+        ],
+        [
+          "a",
+          "a2",
+          "a2"
+        ]
+      ],
+      "score": 6,
+      "action": "B",
+      "certainty": "forced"
+    }
   ]
 }

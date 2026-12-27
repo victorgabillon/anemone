@@ -117,3 +117,64 @@ fn diamond_updates_every_parent() {
         }
     }
 }
+
+#[test]
+fn complete_uniform_shared_batches_refuse_then_retry() {
+    let fixture = support::fixture("uniform");
+    let mut search = support::search(&fixture);
+    support::python_profile(&mut search);
+    for batch in fixture["complete_batches"].as_array().unwrap() {
+        let capacity = batch["capacity"].as_u64().unwrap() as usize;
+        let before = (
+            search.node_count(),
+            search.edge_count(),
+            search.uniform_depth(),
+        );
+        assert_eq!(
+            search
+                .advance(
+                    Selection::Uniform,
+                    Budget {
+                        max_edges: capacity - 1,
+                        admission: Admission::Complete,
+                    }
+                )
+                .unwrap_err(),
+            anemone::SearchError::InitialBatchRefused
+        );
+        assert_eq!(
+            before,
+            (
+                search.node_count(),
+                search.edge_count(),
+                search.uniform_depth()
+            )
+        );
+        search
+            .advance(
+                Selection::Uniform,
+                Budget {
+                    max_edges: capacity,
+                    admission: Admission::Complete,
+                },
+            )
+            .unwrap();
+        support::python_profile(&mut search);
+        let edges: Vec<_> = search
+            .edges()
+            .skip(before.1)
+            .map(|e| {
+                vec![
+                    search.node(e.parent).unwrap().state().name.clone(),
+                    e.action.clone(),
+                    search.node(e.child).unwrap().state().name.clone(),
+                ]
+            })
+            .collect();
+        assert_eq!(serde_json::to_value(edges).unwrap(), batch["edges"]);
+        let rec = search.recommendation().unwrap().unwrap();
+        assert_eq!(*rec.action, batch["action"].as_str().unwrap());
+        assert!((rec.value.score.get() - batch["score"].as_f64().unwrap()).abs() < 1e-14);
+        assert_eq!(rec.value.is_exact(), batch["certainty"] == "forced");
+    }
+}

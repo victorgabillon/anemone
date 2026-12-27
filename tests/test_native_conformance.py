@@ -33,7 +33,7 @@ from anemone.progress_monitor.progress_monitor import (
     TreeBranchLimitArgs,
 )
 from anemone.recommender_rule.recommender_rule import AlmostEqualLogistic
-from anemone.tree_manager import OpeningExpansionBudget
+from anemone.tree_manager import InitialExpansionRejectedError, OpeningExpansionBudget
 
 
 def _fixture(name: str) -> dict[str, Any]:
@@ -178,18 +178,70 @@ def test_diamond_shared_fixture() -> None:
             assert nodes[name].tree_evaluation.get_value().score == patch[name]
 
 
-def test_current_python_uniform_complete_admission_refuses_before_mutation() -> None:
-    """Record the current unsupported capability instead of claiming native parity."""
-    runtime = _runtime(_fixture("python-uniform.json"))
-    before = (runtime.tree.nodes_count, runtime.tree.branch_count)
-    with pytest.raises(TypeError, match="requires a reversible no-priority selector"):
-        runtime.step(
-            expansion_budget=OpeningExpansionBudget(
-                remaining_branch_openings=2, require_complete_initial_batch=True
+def _uniform_snapshot(runtime: Any) -> tuple[Any, ...]:
+    """Include graph values, ordered links and selection state in refusal checks."""
+    return (
+        runtime.tree.nodes_count,
+        runtime.tree.branch_count,
+        runtime.node_selector.base.current_depth_to_expand,
+        runtime.node_selector.latest_selection_report,
+        tuple(
+            (
+                node.id,
+                node.state.node_id,
+                node.all_branches_generated,
+                node.tree_evaluation.get_value(),
+                tuple((action, child.id) for action, child in node.iter_child_links()),
+                tuple(
+                    (parent.id, tuple(sorted(actions)))
+                    for parent, actions in node.iter_parent_items()
+                ),
             )
-        )
-    assert (runtime.tree.nodes_count, runtime.tree.branch_count) == before
-    assert runtime.node_selector.base.current_depth_to_expand == 0
+            for node in _nodes(runtime).values()
+        ),
+    )
+
+
+@pytest.mark.parametrize("field", ["remaining_branch_openings", "remaining_new_nodes"])
+def test_uniform_complete_admission_fixture_and_retry(field: str) -> None:
+    """Refused depth layers leave no trace; retry matches uninterrupted selection."""
+    fixture = _fixture("python-uniform.json")
+    live, control = _runtime(fixture), _runtime(fixture)
+    for batch in fixture["complete_batches"]:
+        before = _uniform_snapshot(live)
+        previous_expansions = live.latest_tree_expansions
+        with pytest.raises(InitialExpansionRejectedError):
+            live.step(
+                expansion_budget=OpeningExpansionBudget(
+                    require_complete_initial_batch=True,
+                    **{field: batch["capacity"] - 1},
+                )
+            )
+        assert _uniform_snapshot(live) == before
+        assert live.latest_tree_expansions is previous_expansions
+        for runtime in (live, control):
+            runtime.step(
+                expansion_budget=OpeningExpansionBudget(
+                    require_complete_initial_batch=True,
+                    **{field: batch["capacity"]},
+                )
+            )
+            edges = [
+                [
+                    edge.parent_node.state.node_id,
+                    edge.branch_key,
+                    edge.child_node.state.node_id,
+                ]
+                for edge in runtime.latest_tree_expansions
+            ]
+            assert edges == batch["edges"]
+            value = runtime.tree.root_node.tree_evaluation.get_value()
+            assert value.score == pytest.approx(batch["score"], rel=0, abs=1e-14)
+            assert value.certainty.name.lower() == batch["certainty"]
+            assert (
+                runtime.tree.root_node.tree_evaluation.best_branch() == batch["action"]
+            )
+        assert _uniform_snapshot(live) == _uniform_snapshot(control)
 
 
 def test_parallel_edge_propagation_fixture() -> None:

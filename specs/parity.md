@@ -10,7 +10,7 @@ native subset; it does not claim full API parity or block Python research.
 | Max direct/tree/effective values, decreases/completeness | Supported | Seven exact fixture, recomputation oracle |
 | Terminal/forced certainty, best-path propagation | Supported; terminal outcome stays with game state | Exact tie/PV tests, terminal root tests |
 | Uniform whole-layer proposals + ordinary branch limits | Supported named Python profile | `python-uniform.json`, both adapters |
-| Complete initial admission | Native extension; current Python Uniform refuses | Native refusal/retry and Python capability regression |
+| Complete initial admission | Supported for Python no-priority Uniform and native Uniform | Native refusal/retry and Python capability regression |
 | Explicit node openings | Supported control interface | Exact seven-position trace |
 | Deterministic best-action recommendation | Supported | Fixture action comparisons |
 | AlmostEqualLogistic/softmax random recommendation | Unsupported | Python remains independently maintained |
@@ -43,11 +43,12 @@ On disagreement, retain the smallest case, classify numerical/profile/API differ
 first, and compare the independent oracle and mathematical invariant. Correct an
 error explicitly; do not mirror an unexplained Python defect to make tests pass.
 
-Current identified gap: composed Python Uniform has no rollback capability, so
-complete admission refuses before selection even with enough budget. This is an
-unsupported capability, not evidence that ordinary Uniform search is wrong. A
-separate Python follow-up could add reversible depth-cursor state with refusal/retry
-tests; no production Python behavior was changed in R1.
+R1 identified that Python Uniform lacked complete-admission rollback. The separate
+integration fix adds `prepare_selection_rollback` for its depth cursor through the
+existing protocol. Sufficient capacity accepts the entire ordered layer; refusal
+restores selection before graph mutation. Both adapters now consume complete-batch
+cases in `python-uniform.json`. Ordinary reversed trimming and existing Linoo
+rollback remain unchanged; other selectors still require their own capability.
 
 Routine evidence is targeted language tests and both small fixture adapters when
 shared behavior changes. Native CI definitions pin exact compatible sibling commits;
