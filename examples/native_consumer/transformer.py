@@ -4,6 +4,7 @@ import hashlib
 import json
 import time
 from dataclasses import asdict
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -31,6 +32,43 @@ from examples.native_consumer.inference import numerical_profile
 if TYPE_CHECKING:
     from chipiron.environments.morpion.types import MorpionState
     from numpy.typing import NDArray
+
+
+def entity_tensor_rows(
+    request: dict[str, Any], *, relational: bool
+) -> list[tuple[torch.Tensor, ...]]:
+    """Decode the owned default entity25 wire layout for existing Python models."""
+
+    def view(data: Any, dtype: torch.dtype, width: int) -> torch.Tensor:
+        if isinstance(data, bytearray):
+            return (
+                torch.frombuffer(data, dtype=dtype)
+                if data
+                else torch.empty(0, dtype=dtype)
+            ).reshape(-1, width)
+        return torch.tensor(data, dtype=dtype).reshape(-1, width)
+
+    entities = view(request["data"], torch.float32, 25)
+    relations = view(request["relations"], torch.long, 3)
+    offsets, roffsets = request["entity_offsets"], request["relation_offsets"]
+    if (
+        len(offsets) != request["rows"] + 1
+        or len(roffsets) != len(offsets)
+        or offsets[0] != 0
+        or roffsets[0] != 0
+        or offsets[-1] != len(entities)
+        or roffsets[-1] != len(relations)
+        or any(a >= b for a, b in pairwise(offsets))
+        or any(a > b for a, b in pairwise(roffsets))
+    ):
+        message = "malformed native row offsets"
+        raise ValueError(message)
+    return [
+        (entities[a:b], relations[roffsets[i] : roffsets[i + 1]])
+        if relational
+        else (entities[a:b],)
+        for i, (a, b) in enumerate(pairwise(offsets))
+    ]
 
 
 class TransformerBank:
@@ -275,6 +313,16 @@ class TransformerBank:
         finally:
             self._metrics["features_s"] += time.perf_counter() - started
         return prepared
+
+    def from_native_buffers(
+        self, request: dict[str, Any]
+    ) -> list[tuple[torch.Tensor, ...]]:
+        """View owned native buffers without reconstructing game states or token objects."""
+        if self._representation != "morpion_entity_tokens_v1":
+            message = "native buffers require the default entity25 schema"
+            raise ValueError(message)
+
+        return entity_tensor_rows(request, relational=self.kind == "relational")
 
     def _validate(self, rows: list[tuple[torch.Tensor, ...]]) -> None:
         self._validate_runtime()

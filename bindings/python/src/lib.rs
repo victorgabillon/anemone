@@ -60,6 +60,15 @@ impl MorpionSearch {
         d.set_item("nodes", r.nodes)?;
         d.set_item("depths", r.depths)?;
         d.set_item("geometry", r.geometry.map(|g| g.to_string()))?;
+        d.set_item("entity_offsets", r.entity_offsets)?;
+        let relations = PyByteArray::new_with(py, r.relations.len() * 8, |bytes| {
+            for (dst, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(r.relations) {
+                dst.copy_from_slice(&value.to_ne_bytes());
+            }
+            Ok(())
+        })?;
+        d.set_item("relations", relations)?;
+        d.set_item("relation_offsets", r.relation_offsets)?;
         Ok(Some(d))
     }
     fn apply(

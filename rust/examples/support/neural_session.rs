@@ -1,4 +1,6 @@
 //! Optional Morpion consumer. Core search, rules and numerical models keep their owners.
+#[path = "morpion_entity_features.rs"]
+mod entity;
 #[path = "morpion_features.rs"]
 mod features;
 #[path = "evaluation_frames.rs"]
@@ -71,6 +73,14 @@ fn capacities(config: &J) -> Result<(Limits, usize), String> {
         },
         bounded("max_snapshot_bytes", 16 * 1024 * 1024, MAX_SNAPSHOT as u64)? as usize,
     ))
+}
+
+fn token_capacity(config: &J) -> Result<usize, String> {
+    match config["max_tokens"].as_u64() {
+        None if config["max_tokens"].is_null() => Ok(1536),
+        Some(n) if (1..=1536).contains(&n) => Ok(n as usize),
+        _ => Err("token capacity must be an integer in [1,1536]".into()),
+    }
 }
 
 /// Timing stays in this optional game wrapper, never in the game/search libraries.
@@ -149,6 +159,9 @@ pub struct Request {
     pub nodes: Vec<u32>,
     pub depths: Vec<u32>,
     pub geometry: Option<J>,
+    pub entity_offsets: Option<Vec<usize>>,
+    pub relations: Vec<i64>,
+    pub relation_offsets: Vec<usize>,
 }
 pub struct Session {
     search: Search<MeasuredGame>,
@@ -161,6 +174,7 @@ pub struct Session {
     next_request: u64,
     refresh_policy: EstimatePolicy,
     all_children: bool,
+    max_tokens: usize,
     limits: Limits,
     max_snapshot_bytes: usize,
     search_s: f64,
@@ -194,7 +208,10 @@ impl Session {
             .as_str()
             .ok_or("missing subset")?
             .to_string();
-        if subset != "geometry" {
+        if !matches!(
+            subset.as_str(),
+            "geometry" | "entity25" | "entity25_relations"
+        ) {
             features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
         }
         let contract = config["contract"]
@@ -217,6 +234,7 @@ impl Session {
             limits,
             max_snapshot_bytes,
             refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
+            max_tokens: token_capacity(config)?,
             all_children: match config["opening"].as_str().unwrap_or("selective_natural") {
                 "all_children" => true,
                 "selective_natural" => false,
@@ -286,12 +304,30 @@ impl Session {
         let mut nodes = Vec::new();
         let mut depths = Vec::new();
         let mut geometry = Vec::new();
+        let native_entities = matches!(self.subset.as_str(), "entity25" | "entity25_relations");
+        let mut entity_offsets = vec![0];
+        let mut relations = Vec::new();
+        let mut relation_offsets = vec![0];
         for ticket in &batch.tickets {
             let t = Instant::now();
             let state = self.frames.state(&self.search, ticket.node());
             self.frame_s += t.elapsed().as_secs_f64();
             let t = Instant::now();
-            if self.subset == "geometry" {
+            if native_entities {
+                let encoded = entity::extract(&state, self.max_tokens)?;
+                let related = self.subset == "entity25_relations";
+                let bytes = (data.len() + encoded.entities.len()) * 4
+                    + (relations.len() + if related { encoded.relations.len() } else { 0 }) * 8;
+                if bytes > 16 * 1024 * 1024 {
+                    return Err("prepared entity buffer exceeds 16 MiB".into());
+                }
+                data.extend(encoded.entities);
+                entity_offsets.push(data.len() / entity::WIDTH);
+                if related {
+                    relations.extend(encoded.relations);
+                }
+                relation_offsets.push(relations.len() / 3);
+            } else if self.subset == "geometry" {
                 geometry.push(json!({"variant": match state.variant() { Variant::Touching5T => "5T", Variant::Disjoint5D => "5D" }, "points": state.points(), "lines": state.played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>()}));
             } else {
                 data.extend(
@@ -304,7 +340,11 @@ impl Session {
             depths.push(self.search.node(ticket.node()).map_err(err)?.depth());
         }
         let rows = batch.tickets.len();
-        let columns = data.len() / rows;
+        let columns = if native_entities {
+            entity::WIDTH
+        } else {
+            data.len() / rows
+        };
         self.issued = Some((token.clone(), batch));
         Ok(Some(Request {
             token,
@@ -314,6 +354,9 @@ impl Session {
             nodes,
             depths,
             geometry: (self.subset == "geometry").then(|| json!(geometry)),
+            entity_offsets: native_entities.then_some(entity_offsets),
+            relations,
+            relation_offsets,
         }))
     }
     pub fn apply(&mut self, token: &str, scores: &[f32], nodes: &[u32]) -> Result<(), String> {
@@ -480,7 +523,7 @@ impl Session {
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         let graph = self.search.snapshot(PROFILE).map_err(err)?;
-        let metadata = serde_json::to_vec(&json!({"version":2,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"max_nodes":self.limits.nodes,"max_edges":self.limits.edges,"max_snapshot_bytes":self.max_snapshot_bytes})).map_err(err)?;
+        let metadata = serde_json::to_vec(&json!({"version":2,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"max_tokens":self.max_tokens,"max_nodes":self.limits.nodes,"max_edges":self.limits.edges,"max_snapshot_bytes":self.max_snapshot_bytes})).map_err(err)?;
         if metadata.len() > 16384 || 12 + metadata.len() + graph.len() > self.max_snapshot_bytes {
             return Err("snapshot exceeds configured capacity".into());
         }
@@ -533,7 +576,10 @@ impl Session {
         )
         .map_err(err)?;
         let subset = j["subset"].as_str().ok_or("subset")?.to_string();
-        if subset != "geometry" {
+        if !matches!(
+            subset.as_str(),
+            "geometry" | "entity25" | "entity25_relations"
+        ) {
             features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
         }
         let search = Search::restore(
@@ -564,6 +610,7 @@ impl Session {
             max_snapshot_bytes,
             refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
             all_children: j["all_children"].as_bool().unwrap_or(false),
+            max_tokens: token_capacity(&j)?,
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
