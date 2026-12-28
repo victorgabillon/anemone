@@ -142,3 +142,14 @@ are exact and all cached PVs are checked for legality/optimality. Equal seeds,
 shared historical snapshots, custom policies, minimax Linoo, dynamic evaluator
 replacement and scientific Bootstrap are not newly claimed. No Python/Rust engine
 source, default RNG, permanent index or binding is added by R8.
+
+## R9 evaluator lifecycle
+
+[Dynamic evaluation v1](dynamic-evaluation-v1.md) adds native bounded ordered
+reevaluation through existing tickets, generation/revision fences and all-parent
+propagation. Future-only replacement remains O(1) without pending work. Exact
+nodes are preserved, malformed responses are atomic and retryable, and existing
+snapshot v2 carries the required settled state unchanged. R8 adapters compare the
+shared diamond and dynamic 5T/5D traces, including later selection and recovery.
+Native frontier order, strict effective-exact filtering and revision tokens are
+explicitly distinguished from Python's broader refresh/prepared-context contracts.

@@ -289,3 +289,37 @@ Focused checks add `--test stochastic` and `--lib` to native testing, and
 `tests/test_native_r4_policies.py` to the prepared Python fixture checks. The current
 Read the Docs native learning path links this page, contracts and parity inventory;
 Rust API reference publication on docs.rs remains a later release decision.
+
+## Change a model, then choose what to reevaluate
+
+A new model does not retroactively change existing predictions:
+
+```rust,ignore
+let generation = search.set_evaluator_for_future()?;
+// Existing direct values still carry their original generation.
+if let Some(batch) = search.request_reevaluation(
+    anemone::ReevaluationScope::RootChildren, 32,
+)? {
+    let scores = batch.tickets.iter().map(|ticket| {
+        let node = search.node(ticket.node()).unwrap();
+        my_model.predict(node.state())
+    }).collect::<Vec<_>>();
+    search.apply(batch.response(scores)?)?;
+}
+```
+
+The request preserves current values until the whole ordered response is accepted.
+The same operation supports explicitly selected nodes, PV, configured Linoo
+frontier, structural leaves and all eligible nodes. Shared nodes are evaluated once
+and changes propagate through every parent. Exact effective values are skipped.
+The [dynamic contract](../specs/dynamic-evaluation-v1.md) explains ordering,
+revision/generation checks, recovery and the differences from Python refresh.
+
+The runnable conformance example uses actual engines. On the shared diamond,
+raising shared X to 7 raises both A and B to 7; lowering X to 1 exposes Y=2 under
+A and Z=3 under B, so the root recommendation changes from A to B. The Morpion
+cases then demonstrate the same lifecycle with real geometry and Linoo:
+
+```sh
+cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example dynamic_evaluation
+```

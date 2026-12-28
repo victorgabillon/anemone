@@ -1,3 +1,5 @@
+mod evaluation;
+pub use evaluation::ReevaluationScope;
 mod linoo;
 pub mod randomness;
 pub mod recovery;
@@ -99,6 +101,10 @@ impl Ticket {
     }
     pub fn generation(self) -> u64 {
         self.generation
+    }
+    /// Direct-prediction revision observed when this request was issued.
+    pub fn revision(self) -> u64 {
+        self.revision
     }
 }
 
@@ -231,6 +237,10 @@ impl<G: Game> Node<G> {
     }
     pub fn evaluator_generation(&self) -> Option<u64> {
         self.evaluator_generation
+    }
+    /// Revision of the direct prediction, independent of backup/PV changes.
+    pub fn prediction_revision(&self) -> u64 {
+        self.prediction_revision
     }
     pub fn opening_complete(&self) -> bool {
         self.outgoing.len() == self.actions.len()
@@ -585,7 +595,7 @@ impl<G: Game> Search<G> {
             .generation
             .checked_add(1)
             .ok_or(SearchError::Capacity)?;
-        if self.next_batch == u64::MAX {
+        if self.pending.is_some() && self.next_batch == u64::MAX {
             return Err(SearchError::Capacity);
         }
         self.generation = generation;
@@ -878,6 +888,8 @@ impl<G: Game> Search<G> {
     }
 
     fn recompute(&mut self, id: NodeId) -> bool {
+        #[cfg(test)]
+        evaluation::RECOMPUTATIONS.with(|count| count.set(count.get() + 1));
         let node = &self.nodes[id.0 as usize];
         let best = node
             .outgoing

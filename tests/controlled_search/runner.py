@@ -451,10 +451,33 @@ def run(
                         "population": populations(runtime),
                     }
                 )
+        if case.get("refresh"):
+            before = capture(runtime)
+            before_origins = origins(runtime)
+            evaluator = Evaluator(100.0 if step == 0 else -100.0)
+            runtime.set_evaluator(evaluator)
+            assert capture(runtime) == before
+            assert origins(runtime) == before_origins
+            targets = [
+                n
+                for n in all_nodes
+                if not n.all_branches_generated
+                and not n.tree_evaluation.has_exact_value()
+            ][:2]
+            report = runtime.reevaluate_nodes([*targets, targets[0]])
+            assert report.reevaluated_count == len(targets)
+            row["refresh"] = {
+                "generation": runtime.evaluator_version,
+                "before_origins": before_origins,
+                "requests": list(evaluator.requests),
+                "graph": capture(runtime),
+                "population": populations(runtime),
+                "origins": origins(runtime),
+            }
         trace.append(row)
         if restore and step == case["restore_after"]:
             payload = build_search_checkpoint_payload(runtime, state_codec=Codec())
-            evaluator = Evaluator()
+            evaluator = Evaluator(evaluator.offset)
             runtime = load_search_from_checkpoint_payload(
                 payload,
                 state_codec=Codec(),
@@ -473,6 +496,19 @@ def run(
         "steps": trace,
         "draws": {name: rng.events for name, rng in streams.items()},
     }
+
+
+def origins(runtime: Any) -> list:
+    """Prediction generations only; terminal facts have no model provenance."""
+    return [
+        [
+            key(n),
+            None
+            if n.state.is_terminal
+            else n.tree_evaluation.direct_evaluation_version,
+        ]
+        for n in nodes(runtime)
+    ]
 
 
 def graph_check(graph: dict) -> str:

@@ -97,9 +97,10 @@ class Dynamics:
 class Evaluator:
     """Cheap symmetry-invariant raw lines; engine default scaling remains intact."""
 
-    def __init__(self) -> None:
+    def __init__(self, offset: float = 0.0) -> None:
         """Initialize the existing game adapter without changing production defaults."""
         self.over = self
+        self.offset = offset
         self.requests: list[Any] = []
 
     def check_obvious_over_events(self, state: State) -> tuple[Any, Any]:
@@ -125,11 +126,14 @@ class Evaluator:
                         [list(x) for x in lines],
                         [list(x) for x in points],
                     ],
-                    float(node.state.board.moves),
+                    float(node.state.board.moves) + self.offset,
                 ]
             )
         return [
-            Value(score=float(node.state.board.moves), certainty=Certainty.ESTIMATE)
+            Value(
+                score=float(node.state.board.moves) + self.offset,
+                certainty=Certainty.ESTIMATE,
+            )
             for node in items
         ]
 
