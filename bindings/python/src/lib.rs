@@ -219,6 +219,21 @@ impl MorpionSearch {
         *self.session() = restored;
         Ok(())
     }
+    /// Restore a cold owner without constructing or evaluating a throwaway root.
+    #[staticmethod]
+    fn from_snapshot(
+        py: Python<'_>,
+        bytes: &[u8],
+        contract: &str,
+        session: &str,
+    ) -> PyResult<Self> {
+        let restored = py
+            .detach(|| session::Session::restore(bytes, contract, session))
+            .map_err(error)?;
+        Ok(Self {
+            inner: Mutex::new(restored),
+        })
+    }
 }
 #[pymodule]
 fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -63,6 +63,18 @@ def test_native_observation_source_and_write_fences(variant: str) -> None:
     assert row["direct"] == page["nodes"][0]["direct"]
     assert row["prediction_revision"] == page["nodes"][0]["prediction_revision"] + 1
     saved = owner.snapshot()
+    restored = type(owner).from_snapshot(
+        saved, "observation-test", "observation-new-owner"
+    )
+    restored_source = json.loads(restored.source())
+    assert restored_source["epoch"] != after["epoch"]
+    assert json.loads(
+        restored.observation_nodes(
+            restored_source["epoch"], restored_source["revision"], [0]
+        )
+    )["nodes"] == [row]
+    with pytest.raises(ValueError):
+        type(owner).from_snapshot(saved, "wrong-model", "observation-wrong")
     owner.restore(saved, "observation-test", "observation-cold")
     with pytest.raises(ValueError, match="stale"):
         owner.observation_nodes(after["epoch"], after["revision"], [0])
