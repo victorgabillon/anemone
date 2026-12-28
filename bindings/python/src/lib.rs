@@ -1,5 +1,6 @@
 //! Optional experimental transport over the same native consumer as the process example.
 //! No search algorithm or model implementation belongs here.
+mod integer;
 #[path = "../../../rust/examples/support/neural_session.rs"]
 mod session;
 use pyo3::buffer::PyBuffer;
@@ -237,5 +238,6 @@ impl MorpionSearch {
 }
 #[pymodule]
 fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<MorpionSearch>()
+    m.add_class::<MorpionSearch>()?;
+    m.add_class::<integer::IntegerSearch>()
 }
