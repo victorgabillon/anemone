@@ -127,6 +127,7 @@ default branch. For the examples, use the package version in the tutorial.
    :maxdepth: 1
 
    docs/native_rust
+   docs/native_interop
    docs/native_consumer
    docs/native_neural
    specs/morpion-features-v1

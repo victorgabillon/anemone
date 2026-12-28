@@ -165,6 +165,22 @@ def test_close_real_predictions_can_reverse_a_decision(
     wrong_frames = bank.predict(np.ascontiguousarray(frame_rows[::-1]))
     np.testing.assert_allclose(correct, wrong_frames, rtol=2e-6, atol=2e-6)
     assert np.argmax(correct) != np.argmax(wrong_frames)
+    from tests.scientific_refresh_helpers import runtime
+
+    # This is an actual backed-up principal variation, not just an array argmax.
+    graph = {0: [1, 2], 1: [3], 2: [4], 3: [], 4: []}
+    searches = [
+        runtime(
+            graph,
+            {0: 0.0, 1: float(scores[0]), 2: float(scores[1]), 3: 0.0, 4: 0.0},
+            steps=1,
+        )
+        for scores in (correct, wrong_frames)
+    ]
+    assert (
+        searches[0].tree.root_node.tree_evaluation.best_branch_sequence
+        != searches[1].tree.root_node.tree_evaluation.best_branch_sequence
+    )
 
 
 def test_input_validation_and_empty_request(

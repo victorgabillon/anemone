@@ -113,7 +113,7 @@ nonselective fallback behavior is not a general exact-continuation guarantee.
 
 ## Use the supported checkpoint entry points
 
-The [API reference](api.rst#checkpoints-and-evaluator-refresh) links the typed
+The {ref}`API reference <checkpoints-and-evaluator-refresh>` links the typed
 loader and payload functions. Serialization needs a domain codec appropriate to
 your state; a generic copy-paste loader cannot supply that contract for every game.
 Read [rollout RNG recovery](checkpoint_rollout_rng.md) and

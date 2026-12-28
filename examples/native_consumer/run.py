@@ -12,11 +12,20 @@ from examples.native_consumer.native_search import Extension, NativeSearch, Proc
 from tests.controlled_search.trace import first_difference
 
 
+def bank_for(kind: str, mode: str) -> Any:
+    """Choose an existing real model owner; no neural code belongs in Rust."""
+    if kind in {"transformer", "relational"}:
+        from examples.native_consumer.transformer import TransformerBank
+
+        return TransformerBank(kind, mode=mode)
+    return EvaluatorBank(kind, mode=mode)
+
+
 def run(args: Any, *, restore: bool) -> dict:
     """Use a fresh graph/model owner, with no historical experiment or training."""
     peer = Extension(args.extension) if args.extension else Process(args.binary)
     try:
-        bank = EvaluatorBank(args.model, mode=args.mode)
+        bank = bank_for(args.model, args.mode)
         search = NativeSearch(dict(variant=args.variant), bank, peer)
         for _ in range(args.steps):
             search.advance()
@@ -26,7 +35,7 @@ def run(args: Any, *, restore: bool) -> dict:
         search.refresh(ids, 32)
         snapshot = search.snapshot()
         if restore:
-            cold = EvaluatorBank(args.model, mode=args.mode)
+            cold = bank_for(args.model, args.mode)
             cold.replace(100.0)
             search.bank = cold
             search.restore(snapshot)
@@ -51,7 +60,11 @@ def main() -> None:
     )
     p.add_argument("--extension", type=Path)
     p.add_argument("--variant", choices=["5T", "5D"], default="5T")
-    p.add_argument("--model", choices=["linear", "mlp20", "mlp41"], default="mlp41")
+    p.add_argument(
+        "--model",
+        choices=["linear", "mlp20", "mlp41", "transformer", "relational"],
+        default="mlp41",
+    )
     p.add_argument("--mode", choices=["scalar", "batch"], default="batch")
     p.add_argument("--steps", type=int, default=3)
     args = p.parse_args()

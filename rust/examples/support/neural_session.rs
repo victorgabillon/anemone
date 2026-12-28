@@ -6,8 +6,8 @@ mod frames;
 use anemone::randomness::{RandomDraw, RandomStream, RandomStreams};
 use anemone::recovery::RecoveryProfile;
 use anemone::{
-    DepthPolicy, EvaluationBatch, Limits, Objective, ReevaluationScope, RolloutBudget,
-    RolloutConfig, Search, Selection,
+    DepthPolicy, EstimatePolicy, EvaluationBatch, Limits, Objective, ReevaluationScope,
+    RolloutBudget, RolloutConfig, Search, Selection,
 };
 use atomheart::morpion::{
     Action, ActionMode, CoordinateMode, Finished, Identity, Line, Morpion, MorpionError, State,
@@ -30,6 +30,19 @@ fn fresh_epoch(session: &str) -> Result<String, String> {
         session,
         EPOCH.fetch_add(1, Ordering::Relaxed)
     ))
+}
+fn policy(name: &str) -> Result<EstimatePolicy, String> {
+    match name {
+        "effective" => Ok(EstimatePolicy::ProtectExactEffective),
+        "estimated_direct" => Ok(EstimatePolicy::RefreshEstimatedDirect),
+        _ => Err("unknown refresh policy".into()),
+    }
+}
+fn policy_name(policy: EstimatePolicy) -> &'static str {
+    match policy {
+        EstimatePolicy::ProtectExactEffective => "effective",
+        EstimatePolicy::RefreshEstimatedDirect => "estimated_direct",
+    }
 }
 fn err(e: impl std::fmt::Debug) -> String {
     format!("{e:?}")
@@ -119,6 +132,7 @@ pub struct Request {
     pub data: Vec<f32>,
     pub nodes: Vec<u32>,
     pub depths: Vec<u32>,
+    pub geometry: Option<J>,
 }
 pub struct Session {
     search: Search<MeasuredGame>,
@@ -128,6 +142,8 @@ pub struct Session {
     subset: String,
     epoch: String,
     issued: Option<(String, EvaluationBatch)>,
+    next_request: u64,
+    refresh_policy: EstimatePolicy,
     search_s: f64,
     apply_s: f64,
     frame_s: f64,
@@ -159,7 +175,9 @@ impl Session {
             .as_str()
             .ok_or("missing subset")?
             .to_string();
-        features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        if subset != "geometry" {
+            features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        }
         let contract = config["contract"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -175,6 +193,8 @@ impl Session {
             subset,
             epoch: fresh_epoch(config["session"].as_str().ok_or("missing session")?)?,
             issued: None,
+            next_request: 0,
+            refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
@@ -219,27 +239,39 @@ impl Session {
         if batch.tickets.len() > 4096 {
             return Err("request exceeds 4096 rows".into());
         }
-        let token = format!(
-            "{}:{}:{}",
-            self.epoch,
-            batch.id(),
-            self.search.evaluator_generation()
-        );
+        let token = if let Some((token, _)) = &self.issued {
+            token.clone()
+        } else {
+            let nonce = self.next_request;
+            self.next_request = nonce.checked_add(1).ok_or("request identity exhausted")?;
+            format!(
+                "{}:{}:{}:{}",
+                self.epoch,
+                batch.id(),
+                self.search.evaluator_generation(),
+                nonce
+            )
+        };
         let t = Instant::now();
         self.frames.update(&self.search);
         self.frame_s += t.elapsed().as_secs_f64();
         let mut data = Vec::new();
         let mut nodes = Vec::new();
         let mut depths = Vec::new();
+        let mut geometry = Vec::new();
         for ticket in &batch.tickets {
             let t = Instant::now();
             let state = self.frames.state(&self.search, ticket.node());
             self.frame_s += t.elapsed().as_secs_f64();
             let t = Instant::now();
-            data.extend(
-                features::subset(&self.subset, &features::extract(&state))
-                    .ok_or("unknown subset")?,
-            );
+            if self.subset == "geometry" {
+                geometry.push(json!({"variant": match state.variant() { Variant::Touching5T => "5T", Variant::Disjoint5D => "5D" }, "points": state.points(), "lines": state.played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>()}));
+            } else {
+                data.extend(
+                    features::subset(&self.subset, &features::extract(&state))
+                        .ok_or("unknown subset")?,
+                );
+            }
             self.features_s += t.elapsed().as_secs_f64();
             nodes.push(ticket.node().index());
             depths.push(self.search.node(ticket.node()).map_err(err)?.depth());
@@ -254,11 +286,16 @@ impl Session {
             data,
             nodes,
             depths,
+            geometry: (self.subset == "geometry").then(|| json!(geometry)),
         }))
     }
-    pub fn apply(&mut self, token: &str, scores: &[f32]) -> Result<(), String> {
+    pub fn apply(&mut self, token: &str, scores: &[f32], nodes: &[u32]) -> Result<(), String> {
         let (expected, batch) = self.issued.as_ref().ok_or("no issued request")?;
         if token != expected
+            || nodes
+                .iter()
+                .copied()
+                .ne(batch.tickets.iter().map(|t| t.node().index()))
             || scores.len() != batch.tickets.len()
             || scores.iter().any(|s| !s.is_finite())
         {
@@ -275,8 +312,17 @@ impl Session {
         self.issued = None;
         Ok(())
     }
+    /// Abandon only an issued response. Materialized work still needs evaluation;
+    /// the next request has a new token and keeps the original pending population.
+    pub fn cancel_inference(&mut self) {
+        self.issued = None;
+    }
     pub fn advance(&mut self) -> Result<J, String> {
+        self.advance_until(None)
+    }
+    pub fn advance_until(&mut self, stop_after: Option<usize>) -> Result<J, String> {
         let t = Instant::now();
+        let mut calls = 0;
         let r = self
             .search
             .advance_rollouts(
@@ -289,7 +335,11 @@ impl Session {
                     max_edges: 10000,
                     max_new_nodes: Some(4096),
                 },
-                || false,
+                || {
+                    let stopped = stop_after.is_some_and(|n| calls >= n);
+                    calls += 1;
+                    stopped
+                },
             )
             .map_err(err)?;
         self.search_s += t.elapsed().as_secs_f64();
@@ -325,7 +375,11 @@ impl Session {
             })
             .collect::<Result<Vec<_>, _>>()?;
         self.search
-            .request_reevaluation(ReevaluationScope::Nodes(&handles), limit)
+            .request_reevaluation_with_policy(
+                ReevaluationScope::Nodes(&handles),
+                limit,
+                self.refresh_policy,
+            )
             .map_err(err)?;
         Ok(())
     }
@@ -334,7 +388,9 @@ impl Session {
             .search
             .nodes()
             .filter(|(_, n)| {
-                !n.opening_complete() && n.effective_value().is_some_and(|v| !v.is_exact())
+                self.refresh_policy.permits(n)
+                    && (self.refresh_policy == EstimatePolicy::RefreshEstimatedDirect
+                        || !n.opening_complete())
             })
             .map(|(h, _)| h.index())
             .collect();
@@ -366,7 +422,7 @@ impl Session {
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         let graph = self.search.snapshot(PROFILE).map_err(err)?;
-        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"graph":graph})).map_err(err)
+        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"graph":graph})).map_err(err)
     }
     pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {
         if bytes.len() > 16 * 1024 * 1024 {
@@ -384,7 +440,9 @@ impl Session {
         )
         .map_err(err)?;
         let subset = j["subset"].as_str().ok_or("subset")?.to_string();
-        features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        if subset != "geometry" {
+            features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        }
         let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
         let search = Search::restore(
             MeasuredGame::new(),
@@ -405,6 +463,8 @@ impl Session {
             subset,
             epoch: fresh_epoch(session)?,
             issued: None,
+            next_request: 0,
+            refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
@@ -421,7 +481,7 @@ mod tests {
 
     fn resolve(s: &mut Session, score: f32) {
         if let Some(r) = s.request().unwrap() {
-            s.apply(&r.token, &vec![score; r.rows]).unwrap();
+            s.apply(&r.token, &vec![score; r.rows], &r.nodes).unwrap();
         }
     }
     fn open(s: &mut Session, node: NodeHandle) {

@@ -4,13 +4,16 @@ import argparse
 import json
 import logging
 import resource
+from contextlib import nullcontext
 from pathlib import Path
+from typing import Any
 
 import torch
 
 from examples.native_consumer.inference import EvaluatorBank
 from examples.native_consumer.native_search import Extension, NativeSearch, Process
 from examples.native_consumer.python_search import PythonSearch
+from examples.native_consumer.run import bank_for
 
 
 def rss(pid: str = "self") -> dict[str, int]:
@@ -41,13 +44,30 @@ def main() -> None:
         type=Path,
         default=Path("bindings/python/target/release/libanemone_native_consumer.so"),
     )
+    p.add_argument(
+        "--model", choices=["mlp41", "transformer", "relational"], default="mlp41"
+    )
+    p.add_argument("--strict", action="store_true")
     args = p.parse_args()
     logging.disable(logging.INFO)
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
     source = json.loads(args.tape.read_text())
+    from chipiron.learning.torch_runtime import torch_execution_profile
+
+    scope = torch_execution_profile("strict_math") if args.strict else nullcontext()
+    with scope:
+        measure(args, source)
+
+
+def measure(args: Any, source: dict) -> None:
+    """Measure only one independently launched backend before diagnostic export."""
     before = rss()
-    bank = EvaluatorBank(mode=args.mode, chunk_size=16, cache_capacity=8)
+    bank = (
+        EvaluatorBank(mode=args.mode, chunk_size=16, cache_capacity=8)
+        if args.model == "mlp41"
+        else bank_for(args.model, args.mode)
+    )
     model = rss()
     peer = (
         None
@@ -58,12 +78,17 @@ def main() -> None:
     )
     try:
         config = dict(variant=source["variant"])
-        search = (
-            PythonSearch(config, bank, source["draws"])
-            if peer is None
-            else NativeSearch(config, bank, peer, source["draws"])
+        draws = (
+            source["observations"][args.mode]["draws"]
+            if "observations" in source
+            else source["draws"]
         )
-        for _ in range(source["rows"][0]["steps"]):
+        search = (
+            PythonSearch(config, bank, draws)
+            if peer is None
+            else NativeSearch(config, bank, peer, draws)
+        )
+        for _ in range(source.get("steps") or source["rows"][0]["steps"]):
             selected = search.advance()
         memory = rss()
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
@@ -72,6 +97,8 @@ def main() -> None:
             json.dumps(
                 dict(
                     backend=args.backend,
+                    model_kind=args.model,
+                    variant=source["variant"],
                     mode=args.mode,
                     startup=before,
                     model=model,

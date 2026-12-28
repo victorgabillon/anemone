@@ -1,7 +1,7 @@
 mod observations;
 pub use observations::EvaluationInput;
 mod evaluation;
-pub use evaluation::ReevaluationScope;
+pub use evaluation::{EstimatePolicy, ReevaluationScope};
 mod linoo;
 pub mod randomness;
 pub mod recovery;
@@ -608,6 +608,17 @@ impl<G: Game> Search<G> {
         generation: u64,
         updates: &[(NodeHandle, f64)],
     ) -> Result<(), SearchError<G::Error>> {
+        self.patch_estimates_with_policy(generation, updates, EstimatePolicy::ProtectExactEffective)
+    }
+
+    /// Refresh direct predictions under an explicit proof-preserving consumer policy.
+    /// Equal scores still advance the direct prediction revision and generation.
+    pub fn patch_estimates_with_policy(
+        &mut self,
+        generation: u64,
+        updates: &[(NodeHandle, f64)],
+        policy: EstimatePolicy,
+    ) -> Result<(), SearchError<G::Error>> {
         if self.pending.is_some() {
             return Err(SearchError::AwaitingEvaluation);
         }
@@ -622,7 +633,7 @@ impl<G: Game> Search<G> {
                 return Err(SearchError::DuplicateNode);
             }
             let node = &self.nodes[id.0 as usize];
-            if node.effective.is_some_and(Value::is_exact) {
+            if !policy.permits(node) {
                 return Err(SearchError::ExactValue);
             }
             if node.prediction_revision == u64::MAX {
