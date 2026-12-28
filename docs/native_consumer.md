@@ -52,7 +52,7 @@ ANEMONE_NATIVE_EXTENSION=bindings/python/target/release/libanemone_native_consum
 
 Always name the actual application interpreter in `PYO3_PYTHON`. The bridge build
 requires it and records its major/minor ABI; importing under a different Python
-ABI refuses before constructing a search. `BOOTSTRAP_CONTRACT=1` identifies the
+ABI refuses before constructing a search. `BOOTSTRAP_CONTRACT=2` identifies the
 bounded application observation/binding contract. A native seed is configured with
 `{"seed": 917}`; explicit shared decision tapes remain a separate mode. Snapshot
 restoration resumes stored streams and never reapplies a fresh constructor seed.
