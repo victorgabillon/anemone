@@ -284,7 +284,7 @@ fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {
         )));
     }
     m.add("PYTHON_ABI", abi)?;
-    m.add("BOOTSTRAP_CONTRACT", 1)?;
+    m.add("BOOTSTRAP_CONTRACT", 2)?;
     m.add_class::<MorpionSearch>()?;
     m.add_class::<integer::IntegerSearch>()
 }
