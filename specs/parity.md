@@ -182,3 +182,13 @@ The learner/feature recipe and envelope are examples, not additional base `Game`
 requirements or Python learning parity. Historical model archives, asynchronous
 training/EMA, neural inference, scientific publication and bindings remain
 application/future work. No Chipiron, Coral or Python production source is changed.
+
+## R12 real handcrafted inputs
+
+[Morpion feature compatibility v1](morpion-features-v1.md) reproduces the existing
+5/10/20/41 feature subsets outside the core engine. Fourteen positions, eight
+rooted frames, both variants and exact binary32 inputs are shared fixtures.
+Raw/canonical feature equality is explicitly **not** claimed: width/height and
+directional channels transform. Core5 is invariant; other subsets and entity-token
+inputs require an evaluation-frame policy. First-discovery frames preserve current
+Python semantics; scientific canonicalization/averaging remains a separate choice.
