@@ -275,7 +275,7 @@ fn capture(search: &Search<Morpion>) -> J {
         .collect();
     json!({"nodes":rows,"edges":search.edge_count()})
 }
-fn evaluate(search: &mut Search<Morpion>) -> J {
+fn evaluate(search: &mut Search<Morpion>, offset: f64) -> J {
     let Some(batch) = search.pending_evaluation() else {
         return json!([]);
     };
@@ -284,13 +284,17 @@ fn evaluate(search: &mut Search<Morpion>) -> J {
         .iter()
         .map(|t| {
             let n = search.node(t.node()).unwrap();
-            json!([key(search, t.node()), n.state().move_count() as f64])
+            json!([
+                key(search, t.node()),
+                n.state().move_count() as f64 + offset
+            ])
         })
         .collect();
     let response = batch
         .response(batch.tickets.iter().map(|t| {
             let n = search.node(t.node()).unwrap();
-            (1.0_f64 / 0.99999999_f64).powf(n.depth() as f64) * n.state().move_count() as f64
+            (1.0_f64 / 0.99999999_f64).powf(n.depth() as f64)
+                * (n.state().move_count() as f64 + offset)
         }))
         .unwrap();
     search.apply(response).unwrap();
@@ -306,7 +310,8 @@ pub fn run(case: &J, restore: bool) -> J {
     };
     let game = Morpion::new(CoordinateMode::Canonical, ActionMode::Representatives);
     let mut search = Search::new(game, State::initial(variant), terminal).unwrap();
-    evaluate(&mut search);
+    let mut offset = 0.0;
+    evaluate(&mut search, offset);
     search
         .configure_linoo(DepthPolicy::AlternatingByStep, streams(case))
         .unwrap();
@@ -362,7 +367,7 @@ pub fn run(case: &J, restore: bool) -> J {
             let a = search.node(path.initial.parent).unwrap().actions()[path.initial.action_index];
             paths.push(json!({"initial":a.tuple(),"endpoint":key(&search,path.endpoint),"stop":"terminal","extra":path.extra_steps,"traversals":path.traversals,"terminal":path.terminal_value.unwrap().score.get(),"witness":witness(&search,path,variant)}));
         }
-        let predictions = evaluate(&mut search);
+        let predictions = evaluate(&mut search, offset);
         let mut row = json!({"population":population,"selection":{"state":key(&search,selected.node),"depth":selected.depth,"step":selected.step,"rank":selected.rank,"count":selected.candidate_count,"priority":selected.candidate.value.score.get(),"source":source(selected.candidate.source)},"initial":initial,"allocations":result.report.allocations.iter().map(|a|json!({"parent":key(&search,a.parent),"candidates":a.candidates.iter().map(|e|search.node(e.parent).unwrap().actions()[e.action_index].tuple()).collect::<Vec<_>>(),"selected":a.selected.iter().map(|i|{let e=&a.candidates[*i];search.node(e.parent).unwrap().actions()[e.action_index].tuple()}).collect::<Vec<_>>()})).collect::<Vec<_>>(),"choices":choices,"paths":paths,"predictions":predictions,"graph":capture(&search),"draws":cursors(&search)});
         if case["patches"] == true && step == case["patch_step"].as_u64().unwrap_or(0) {
             let target = search
@@ -392,6 +397,34 @@ pub fn run(case: &J, restore: bool) -> J {
             }
             row["patches"] = json!(patches);
         }
+        if case["refresh"] == true {
+            let before = capture(&search);
+            let before_origins = origins(&search);
+            offset = if step == 0 { 100.0 } else { -100.0 };
+            search.set_evaluator_for_future().unwrap();
+            assert_eq!(capture(&search), before);
+            assert_eq!(origins(&search), before_origins);
+            let mut targets: Vec<_> = search
+                .nodes()
+                .filter(|(_, n)| !n.opening_complete() && !n.effective_value().unwrap().is_exact())
+                .take(2)
+                .map(|(h, _)| h)
+                .collect();
+            targets.push(targets[0]);
+            search
+                .request_reevaluation(anemone::ReevaluationScope::Nodes(&targets), 2)
+                .unwrap()
+                .unwrap();
+            let requests = evaluate(&mut search, offset);
+            row["refresh"] = json!({
+                "generation": search.evaluator_generation(),
+                "before_origins": before_origins,
+                "requests": requests,
+                "graph": capture(&search),
+                "population": populations(&search),
+                "origins": origins(&search)
+            });
+        }
         trace.push(row);
         if restore && step == case["restore_after"].as_u64().unwrap() {
             let bytes = search.snapshot(PROFILE).unwrap();
@@ -410,6 +443,15 @@ pub fn run(case: &J, restore: bool) -> J {
         );
     }
     json!({"name":case["name"],"steps":trace,"draws":case["draws"]})
+}
+
+fn origins(search: &Search<Morpion>) -> J {
+    json!(
+        search
+            .nodes()
+            .map(|(h, n)| json!([key(search, h), n.evaluator_generation()]))
+            .collect::<Vec<_>>()
+    )
 }
 
 fn graph_check(graph: &J) -> String {

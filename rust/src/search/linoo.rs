@@ -205,6 +205,14 @@ impl Frontier {
             candidate: selected.candidate,
         }))
     }
+    pub(super) fn candidates(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.active.iter().flat_map(|depth| {
+            self.depths[depth]
+                .candidates
+                .iter()
+                .map(|candidate| candidate.id)
+        })
+    }
     pub fn counts(&self) -> impl Iterator<Item = (u32, DepthCounts)> + '_ {
         self.depths.iter().map(|(d, s)| (*d, s.counts))
     }

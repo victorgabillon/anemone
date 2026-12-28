@@ -116,12 +116,19 @@ class _ExplicitNode:
         return create_instructions_to_open_all_branches(self.actions, self.node)
 
 
-def _open_exact(runtime: Any, fixture: dict[str, Any], name: str) -> None:
+def _open_exact(
+    runtime: Any, fixture: dict[str, Any], name: str, *, complete: bool = False
+) -> None:
     rows = {row["id"]: row for row in fixture["nodes"]}
     runtime.node_selector = _ExplicitNode(
         _nodes(runtime)[name], [action for action, _ in rows[name]["children"]]
     )
-    runtime.step()
+    if complete:
+        runtime.step(
+            expansion_budget=OpeningExpansionBudget(require_complete_initial_batch=True)
+        )
+    else:
+        runtime.step()
     # Normal Python inference scales nonterminal scores. This explicit external
     # patch profile sets the exact mathematical inputs without changing production.
     runtime.apply_node_value_updates(

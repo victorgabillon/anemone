@@ -1,3 +1,7 @@
+mod observations;
+pub use observations::EvaluationInput;
+mod evaluation;
+pub use evaluation::ReevaluationScope;
 mod linoo;
 pub mod randomness;
 pub mod recovery;
@@ -100,6 +104,10 @@ impl Ticket {
     pub fn generation(self) -> u64 {
         self.generation
     }
+    /// Direct-prediction revision observed when this request was issued.
+    pub fn revision(self) -> u64 {
+        self.revision
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,19 +123,20 @@ impl EvaluationBatch {
         &self,
         scores: impl IntoIterator<Item = f64>,
     ) -> Result<EvaluationResponse, ResponseLengthError> {
-        let scores: Vec<_> = scores.into_iter().collect();
-        if scores.len() != self.tickets.len() {
+        let mut scores = scores.into_iter();
+        let mut predictions = Vec::with_capacity(self.tickets.len());
+        for &ticket in &self.tickets {
+            predictions.push(Prediction {
+                ticket,
+                score: scores.next().ok_or(ResponseLengthError)?,
+            });
+        }
+        if scores.next().is_some() {
             return Err(ResponseLengthError);
         }
         Ok(EvaluationResponse {
             batch_id: self.id,
-            predictions: self
-                .tickets
-                .iter()
-                .copied()
-                .zip(scores)
-                .map(|(ticket, score)| Prediction { ticket, score })
-                .collect(),
+            predictions,
         })
     }
 }
@@ -231,6 +240,10 @@ impl<G: Game> Node<G> {
     }
     pub fn evaluator_generation(&self) -> Option<u64> {
         self.evaluator_generation
+    }
+    /// Revision of the direct prediction, independent of backup/PV changes.
+    pub fn prediction_revision(&self) -> u64 {
+        self.prediction_revision
     }
     pub fn opening_complete(&self) -> bool {
         self.outgoing.len() == self.actions.len()
@@ -512,23 +525,16 @@ impl<G: Game> Search<G> {
         &mut self,
         mut evaluate: impl FnMut(&G::State, u32) -> f64,
     ) -> Result<Option<Progress>, SearchError<G::Error>> {
-        let Some(batch) = self.pending_evaluation() else {
+        let Some(batch) = self.pending_evaluation_ref() else {
             return Ok(None);
         };
-        let scores: Vec<_> = batch
-            .tickets
-            .iter()
-            .map(|t| {
-                let n = &self.nodes[t.node.id.0 as usize];
-                evaluate(&n.state, n.depth)
-            })
-            .collect();
-        self.apply(
-            batch
-                .response(scores)
-                .map_err(|_| SearchError::InvalidPrediction)?,
-        )
-        .map(Some)
+        let response = batch
+            .response(
+                self.pending_inputs()
+                    .map(|input| evaluate(input.state, input.depth)),
+            )
+            .map_err(|_| SearchError::InvalidPrediction)?;
+        self.apply(response).map(Some)
     }
 
     /// Atomic validation precedes all writes. Invalid responses remain retryable.
@@ -585,7 +591,7 @@ impl<G: Game> Search<G> {
             .generation
             .checked_add(1)
             .ok_or(SearchError::Capacity)?;
-        if self.next_batch == u64::MAX {
+        if self.pending.is_some() && self.next_batch == u64::MAX {
             return Err(SearchError::Capacity);
         }
         self.generation = generation;
@@ -878,6 +884,8 @@ impl<G: Game> Search<G> {
     }
 
     fn recompute(&mut self, id: NodeId) -> bool {
+        #[cfg(test)]
+        evaluation::RECOMPUTATIONS.with(|count| count.set(count.get() + 1));
         let node = &self.nodes[id.0 as usize];
         let best = node
             .outgoing
