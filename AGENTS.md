@@ -4,6 +4,14 @@ Anemone owns game-independent tree search. Start at [create_search](src/anemone/
 and follow one step through [TreeExploration](src/anemone/tree_exploration.py).
 Keep game rules in the dynamics implementation and training policy in the consumer.
 
+Place a search decision where its inputs are available and its effect can be tested.
+Keep selection, opening, rollout allocation, continuation, evaluation, backup and
+recommendation distinct. Use parameters when values vary; look for an existing hook
+or callable before adding a strategy class. Compose behaviors at setup and keep
+graph mutation and recovery with their current owners. For a consequential interface,
+ordering, recovery or Python/Rust choice, read the
+[local design review](.agents/skills/anemone-design/SKILL.md).
+
 - Distinguish the direct evaluation, backed-up value and achieved terminal return.
   For a score change, show which one changed on a small tree and why.
 - For [selective rollouts](docs/selective_rollouts.md), trace initial allocation
