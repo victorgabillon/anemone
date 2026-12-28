@@ -248,6 +248,30 @@ searches and safe transfer/destruction are supported, concurrent mutation is ref
 Actual Chipiron entity/relational converters and Coral Transformers run in Python
 on ordered first-discovery geometry from native search. Modern 25/26/28-column
 schemas, heterogeneous padding/validity masks, relation biases, scalar/batch profiles,
-replacement and cold continuation have focused coverage. Native token encoding,
-legacy graph-token adaptation, training/EMA/provenance adoption and cross-machine
-bitwise inference are not claimed. A tolerance does not establish decision equivalence.
+replacement and cold continuation have focused coverage. R17 did not include native
+token encoding; the R19 addition below supersedes that limitation. Legacy graph-token
+adaptation, production training/EMA/provenance adoption and cross-machine bitwise
+inference remain outside the claim. A tolerance does not establish decision equivalence.
+
+### R18–R20 application shadow and default native entity inputs
+
+The [current review](../docs/native_readiness.md) separates experimental application
+semantics from scientific acceptance. Actual Chipiron Growth, model-only activation,
+EMA 0.1, repeat/stale protection and two cold subsequent decisions have a 5T/5D
+linear/MLP/Transformer matrix. Python owns the observation ledger and accepted
+binary64 patch operands; native Anemone owns backup and generation/epoch fences.
+The explicitly unaccepted shadow namespace is not qualified production provenance.
+
+| Feature | Supported scope | Evidence |
+|---|---|---|
+| Native entity25 / directed relations v1 | Default drawn-only schema; first physical frame; owned f32/i64 buffers | Encoder differential; `test_native_entity_buffers.py`; actual loaded Chipiron regressors |
+| Numerical parity | Exact tensor/prediction windows, topology, certainty and decisions; binary64 graph scores use absolute 1e-12 tolerance | Existing R8 comparator; scalar/batch profiles separate |
+| Accepted application patch | Ordered finite binary64 direct operands; exact-value policy; all parents and decreases | Optional bridge refusal tests and real Chipiron shadow |
+| Recovery | Version-2 bounded binary consumer envelope; version-1 reader; fresh handles; lazy requested discovery chains | Envelope regressions; frame complexity test; matched 10k continuation |
+| Scale | Paired 5T/5D about 10k; independent 5T with 99,993 nodes at complete-admission capacity | Bounded R20 receipts, including full export/finalization costs |
+
+Nondefault entity schemas use Python conversion. Native feature buffers do not
+change masks, ordering, target scaling, inference framework or model identity.
+Near-capacity warm/cold refusals are not counted as admitted expansions. Native
+scientific publication, B3 adoption and cross-backend checkpoint migration are
+not implemented or qualified. The independent Python 0.9.1 candidate is preserved.
