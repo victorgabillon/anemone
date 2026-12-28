@@ -289,7 +289,11 @@ def _cursor(stream: Any) -> int:
 
 
 def run(
-    case: dict[str, Any], *, record: bool = False, restore: bool = False
+    case: dict[str, Any],
+    *,
+    record: bool = False,
+    restore: bool = False,
+    evaluator_factory: Any = Evaluator,
 ) -> dict[str, Any]:
     """Run controlled decisions through real construction, expansion and backup."""
     streams = {
@@ -298,7 +302,9 @@ def run(
         else DecisionTape(case["draws"][name])
         for i, name in enumerate(("selection", "allocation", "continuation"))
     }
-    evaluator = Evaluator()
+    if record and "selection_tape" in case:
+        streams["selection"] = DecisionTape(case["selection_tape"])
+    evaluator = evaluator_factory(0.0)
     runtime = create_search_with_tree_eval_factory(
         state_type=State,
         dynamics=Dynamics(True),
@@ -454,16 +460,19 @@ def run(
         if case.get("refresh"):
             before = capture(runtime)
             before_origins = origins(runtime)
-            evaluator = Evaluator(100.0 if step == 0 else -100.0)
+            evaluator = evaluator_factory(100.0 if step == 0 else -100.0)
             runtime.set_evaluator(evaluator)
             assert capture(runtime) == before
             assert origins(runtime) == before_origins
-            targets = [
+            eligible = [
                 n
                 for n in all_nodes
                 if not n.all_branches_generated
                 and not n.tree_evaluation.has_exact_value()
-            ][:2]
+            ]
+            if case.get("refresh_shared"):
+                eligible.sort(key=lambda n: n.parent_count() <= 1)
+            targets = eligible[:2]
             report = runtime.reevaluate_nodes([*targets, targets[0]])
             assert report.reevaluated_count == len(targets)
             row["refresh"] = {
@@ -477,7 +486,7 @@ def run(
         trace.append(row)
         if restore and step == case["restore_after"]:
             payload = build_search_checkpoint_payload(runtime, state_codec=Codec())
-            evaluator = Evaluator(evaluator.offset)
+            evaluator = evaluator_factory(evaluator.offset)
             runtime = load_search_from_checkpoint_payload(
                 payload,
                 state_codec=Codec(),

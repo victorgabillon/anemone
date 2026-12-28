@@ -182,3 +182,35 @@ The learner/feature recipe and envelope are examples, not additional base `Game`
 requirements or Python learning parity. Historical model archives, asynchronous
 training/EMA, neural inference, scientific publication and bindings remain
 application/future work. No Chipiron, Coral or Python production source is changed.
+
+## R12 real handcrafted inputs
+
+[Morpion feature compatibility v1](morpion-features-v1.md) reproduces the existing
+5/10/20/41 feature subsets outside the core engine. Fourteen positions, eight
+rooted frames, both variants and exact binary32 inputs are shared fixtures.
+Raw/canonical feature equality is explicitly **not** claimed: width/height and
+directional channels transform. Core5 is invariant; other subsets and entity-token
+inputs require an evaluation-frame policy. First-discovery frames preserve current
+Python semantics; scientific canonicalization/averaging remains a separate choice.
+
+## R13 actual neural-guided search
+
+The optional [native neural guide](../docs/native_neural.md) runs existing Chipiron
+linear41/MLP20/MLP41 models with deterministic supplied weights and real CPU Torch
+inference. Both variants compare actual Python search, controlled native prediction
+replay, actual batched native/Python inference and cold native continuation through
+the unchanged R8 comparator. It also checks ordered first-discovery frames, evaluator
+replacement, bounded refresh, shared parents and stale-response refusal/retry.
+
+| Claim | Exact boundary |
+|---|---|
+| Feature order and binary32 inputs | All four handcrafted subsets; 14 geometries × 8 rooted frames; raw geometry is not silently canonicalized |
+| Matched batched outputs | Exact on the tested Torch 2.16 CPU profile with identical weights, order and chunk size |
+| Scalar/batch numerical agreement | Separate `2e-6` relative/absolute test; observed MLP difference up to `1.2e-10`; no scalar whole-trajectory equivalence claim |
+| Dynamic/cold traces | Controlled decision tapes, native epochs and response tickets; model recipe and tapes remain example-owned |
+| Proof correctness | Existing independent shared-DAG oracle and terminal contracts, not neural estimates treated as exact evidence |
+| Coral Transformer | Actual two-position entity-token forward control; native encoding, heterogeneous padding and Transformer search remain future work |
+
+Anemone core has no neural dependency or new game requirement. The process example
+is not a public bindings API, a production Bootstrap backend or an interoperable
+historical checkpoint format. Python R6/R7 production behavior remains unchanged.

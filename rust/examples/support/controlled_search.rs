@@ -275,33 +275,65 @@ fn capture(search: &Search<Morpion>) -> J {
         .collect();
     json!({"nodes":rows,"edges":search.edge_count()})
 }
-fn evaluate(search: &mut Search<Morpion>, offset: f64) -> J {
+fn evaluate(
+    search: &mut Search<Morpion>,
+    offset: f64,
+    provider: &mut impl FnMut(&Search<Morpion>, &anemone::EvaluationBatch, f64) -> Vec<f64>,
+    timing: &mut Timings,
+) -> J {
     let Some(batch) = search.pending_evaluation() else {
         return json!([]);
     };
+    let scores = provider(search, &batch, offset);
+    assert_eq!(scores.len(), batch.tickets.len());
     let predictions: Vec<_> = batch
         .tickets
         .iter()
-        .map(|t| {
-            let n = search.node(t.node()).unwrap();
-            json!([
-                key(search, t.node()),
-                n.state().move_count() as f64 + offset
-            ])
-        })
+        .zip(&scores)
+        .map(|(t, score)| json!([key(search, t.node()), score]))
         .collect();
     let response = batch
-        .response(batch.tickets.iter().map(|t| {
+        .response(batch.tickets.iter().zip(scores).map(|(t, score)| {
             let n = search.node(t.node()).unwrap();
-            (1.0_f64 / 0.99999999_f64).powf(n.depth() as f64)
-                * (n.state().move_count() as f64 + offset)
+            (1.0_f64 / 0.99999999_f64).powf(n.depth() as f64) * score
         }))
         .unwrap();
+    let start = std::time::Instant::now();
     search.apply(response).unwrap();
+    timing.apply += start.elapsed().as_secs_f64();
     json!(predictions)
 }
 
 pub fn run(case: &J, restore: bool) -> J {
+    run_with(
+        case,
+        restore,
+        &mut |search, batch, offset| {
+            batch
+                .tickets
+                .iter()
+                .map(|t| search.node(t.node()).unwrap().state().move_count() as f64 + offset)
+                .collect()
+        },
+        &mut Timings::default(),
+    )
+}
+
+/// Optional source-only probes; the ordinary engine has no timing overhead.
+#[derive(Default)]
+pub struct Timings {
+    pub search: f64,
+    pub apply: f64,
+    pub snapshot: f64,
+    pub restore: f64,
+}
+
+pub fn run_with(
+    case: &J,
+    restore: bool,
+    provider: &mut impl FnMut(&Search<Morpion>, &anemone::EvaluationBatch, f64) -> Vec<f64>,
+    timing: &mut Timings,
+) -> J {
     let variant = if case["variant"] == "5T" {
         Variant::Touching5T
     } else {
@@ -311,7 +343,7 @@ pub fn run(case: &J, restore: bool) -> J {
     let game = Morpion::new(CoordinateMode::Canonical, ActionMode::Representatives);
     let mut search = Search::new(game, State::initial(variant), terminal).unwrap();
     let mut offset = 0.0;
-    evaluate(&mut search, offset);
+    evaluate(&mut search, offset, provider, timing);
     search
         .configure_linoo(DepthPolicy::AlternatingByStep, streams(case))
         .unwrap();
@@ -319,6 +351,7 @@ pub fn run(case: &J, restore: bool) -> J {
     for step in 0..case["steps"].as_u64().unwrap() {
         let population = populations(&search);
         let mut opened: BTreeSet<_> = search.edges().map(|e| (e.parent, *e.action)).collect();
+        let started = std::time::Instant::now();
         let result = search
             .advance_rollouts(
                 Selection::Linoo,
@@ -337,6 +370,7 @@ pub fn run(case: &J, restore: bool) -> J {
                     cursors(&search)
                 )
             });
+        timing.search += started.elapsed().as_secs_f64();
         let selected = search.last_linoo_selection().unwrap();
         let mut initial = Vec::new();
         for allocation in &result.report.allocations {
@@ -367,7 +401,7 @@ pub fn run(case: &J, restore: bool) -> J {
             let a = search.node(path.initial.parent).unwrap().actions()[path.initial.action_index];
             paths.push(json!({"initial":a.tuple(),"endpoint":key(&search,path.endpoint),"stop":"terminal","extra":path.extra_steps,"traversals":path.traversals,"terminal":path.terminal_value.unwrap().score.get(),"witness":witness(&search,path,variant)}));
         }
-        let predictions = evaluate(&mut search, offset);
+        let predictions = evaluate(&mut search, offset, provider, timing);
         let mut row = json!({"population":population,"selection":{"state":key(&search,selected.node),"depth":selected.depth,"step":selected.step,"rank":selected.rank,"count":selected.candidate_count,"priority":selected.candidate.value.score.get(),"source":source(selected.candidate.source)},"initial":initial,"allocations":result.report.allocations.iter().map(|a|json!({"parent":key(&search,a.parent),"candidates":a.candidates.iter().map(|e|search.node(e.parent).unwrap().actions()[e.action_index].tuple()).collect::<Vec<_>>(),"selected":a.selected.iter().map(|i|{let e=&a.candidates[*i];search.node(e.parent).unwrap().actions()[e.action_index].tuple()}).collect::<Vec<_>>()})).collect::<Vec<_>>(),"choices":choices,"paths":paths,"predictions":predictions,"graph":capture(&search),"draws":cursors(&search)});
         if case["patches"] == true && step == case["patch_step"].as_u64().unwrap_or(0) {
             let target = search
@@ -404,18 +438,29 @@ pub fn run(case: &J, restore: bool) -> J {
             search.set_evaluator_for_future().unwrap();
             assert_eq!(capture(&search), before);
             assert_eq!(origins(&search), before_origins);
-            let mut targets: Vec<_> = search
+            let mut eligible: Vec<_> = search
                 .nodes()
                 .filter(|(_, n)| !n.opening_complete() && !n.effective_value().unwrap().is_exact())
-                .take(2)
                 .map(|(h, _)| h)
                 .collect();
+            if case["refresh_shared"] == true {
+                eligible.sort_by_key(|h| {
+                    search
+                        .parent_edges(*h)
+                        .unwrap()
+                        .map(|e| e.parent)
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        <= 1
+                });
+            }
+            let mut targets: Vec<_> = eligible.into_iter().take(2).collect();
             targets.push(targets[0]);
             search
                 .request_reevaluation(anemone::ReevaluationScope::Nodes(&targets), 2)
                 .unwrap()
                 .unwrap();
-            let requests = evaluate(&mut search, offset);
+            let requests = evaluate(&mut search, offset, provider, timing);
             row["refresh"] = json!({
                 "generation": search.evaluator_generation(),
                 "before_origins": before_origins,
@@ -427,9 +472,13 @@ pub fn run(case: &J, restore: bool) -> J {
         }
         trace.push(row);
         if restore && step == case["restore_after"].as_u64().unwrap() {
+            let started = std::time::Instant::now();
             let bytes = search.snapshot(PROFILE).unwrap();
+            timing.snapshot += started.elapsed().as_secs_f64();
             let old = search.root();
+            let started = std::time::Instant::now();
             search = Search::restore(game, &bytes, profile(), Limits::default()).unwrap();
+            timing.restore += started.elapsed().as_secs_f64();
             assert!(search.node(old).is_err());
             assert_eq!(search.snapshot(PROFILE).unwrap(), bytes);
         }

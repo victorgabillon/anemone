@@ -27,6 +27,8 @@ root_doc = "index"
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 include_patterns = [
     "docs/native_rust.md",
+    "docs/native_neural.md",
+    "specs/morpion-features-v1.md",
     "specs/search-v1.md",
     "specs/recovery-v1.md",
     "specs/stochastic-v1.md",
