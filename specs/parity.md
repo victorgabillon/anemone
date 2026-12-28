@@ -163,3 +163,22 @@ new index, Python callback or neural dependency. Response construction retains o
 ordered prediction vector and bounds source consumption. Full atomic validation
 still needs O(batch) storage; windowed feature memory is a separate bound. Features,
 model identity, target selection and EMA remain application responsibilities.
+
+## R11 independent learning application
+
+The runnable [learning Morpion guide](../docs/native_rust.md#learn-reevaluate-and-continue-a-morpion-search)
+connects the actual native engine to a tiny deterministic example-owned learner.
+
+| Supported behavior | Evidence / boundary |
+|---|---|
+| 5T/5D canonical representative search | Complete initial openings; alternating Linoo; one natural continuation through existing edges |
+| Four model/search interactions, then two after restoration | Ordered native predictions, bounded frontier refresh, unchanged activation and matching subsequent graph/model bytes |
+| At most 8 rollout observations and 32 reevaluated positions per interaction | Borrowed three-feature recipe, actual remaining-return targets; no optimality claim |
+| Changed search behavior | Controlled same-stream/rank intervention changes selected parent 4 → 1 in both variants |
+| Physical record preservation | Independent reference replay, separate JSON actions/count; not a cached PV or estimate |
+| Settled model + graph recovery | Example-owned versioned envelope; fresh public handles; native snapshot format unchanged |
+
+The learner/feature recipe and envelope are examples, not additional base `Game`
+requirements or Python learning parity. Historical model archives, asynchronous
+training/EMA, neural inference, scientific publication and bindings remain
+application/future work. No Chipiron, Coral or Python production source is changed.
