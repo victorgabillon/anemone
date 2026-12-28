@@ -1,12 +1,11 @@
 """Public Linoo arguments remain usable by dataclass command-line parsers."""
 
-import sys
 from dataclasses import dataclass, field
 from typing import get_args
 
 import pytest
 from dacite import MissingValueError
-from parsley import create_parsley, make_partial_dataclass_with_optional_paths
+from parsley import create_parsley
 
 from anemone.node_selector.linoo import LinooArgs, LinooDepthSelectionPolicy
 from anemone.node_selector.node_selector_types import NodeSelectorType
@@ -24,21 +23,14 @@ class _SearchConfig:
 @pytest.mark.parametrize(
     "policy", ["inverse_depth", "opened_count_depth_index", "alternating_by_step"]
 )
-def test_linoo_policies_parse_from_command_line(
-    policy: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Supported policies parse without treating a type alias as a converter."""
-    monkeypatch.setattr(
-        sys, "argv", ["anemone", "--selector.depth_selection_policy", policy]
-    )
+def test_linoo_policies_parse_from_command_line(policy: str) -> None:
+    """Sparse discriminator input composes with the CLI policy."""
     parser = create_parsley(_SearchConfig)
-    # Parsley 0.3 skips the parent factory for a supplied nested mapping.
-    # Supply only the discriminator, leaving the CLI in charge of the policy.
-    partial = make_partial_dataclass_with_optional_paths
-    args = partial(_SearchConfig)(
-        selector=partial(LinooArgs)(type=NodeSelectorType.LINOO)
+    result = parser.parse_arguments(
+        extra_args={"selector": {"type": NodeSelectorType.LINOO}},
+        argv=["--selector.depth_selection_policy", policy],
+        strict=True,
     )
-    result = parser.parse_arguments(extra_args=args, strict=True)
     assert result.selector.depth_selection_policy == policy
     assert result.selector.type is NodeSelectorType.LINOO
 
