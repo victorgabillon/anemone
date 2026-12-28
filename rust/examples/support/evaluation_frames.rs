@@ -56,13 +56,11 @@ impl Frames {
                 .unwrap()
                 .state()
                 .transformed(self.maps[edge.parent.index() as usize].unwrap());
-            let identity = search.node(edge.parent).unwrap().state().identity();
-            let raw = Symmetry::ALL
-                .into_iter()
-                .filter(|s| parent.transformed(*s).identity() == identity)
-                .map(|s| s.inverse().action(*edge.action))
-                .min()
-                .unwrap();
+            let raw = Self::project_action(
+                &parent,
+                search.node(edge.parent).unwrap().state(),
+                *edge.action,
+            );
             let child = parent.play(raw).unwrap();
             let canonical = child.canonicalize();
             assert_eq!(canonical.state.identity(), node.state().identity());
@@ -73,6 +71,42 @@ impl Frames {
             .unwrap()
             .state()
             .transformed(self.maps[h.index() as usize].unwrap())
+    }
+    /// Project actions to the representatives used by this physical discovery
+    /// state, preserving their actual search order. Resolve symmetries once per
+    /// parent, without changing search decisions or retaining another inventory.
+    pub fn actions<G: Game<State = State, Action = Action, Error = MorpionError>>(
+        &mut self,
+        search: &Search<G>,
+        parent: NodeHandle,
+        actions: impl IntoIterator<Item = Action>,
+    ) -> Vec<Action> {
+        let physical = self.state(search, parent);
+        let projections = Self::projections(&physical, search.node(parent).unwrap().state());
+        actions
+            .into_iter()
+            .map(|action| {
+                projections
+                    .iter()
+                    .map(|s| s.inverse().action(action))
+                    .min()
+                    .unwrap()
+            })
+            .collect()
+    }
+    fn project_action(physical: &State, canonical: &State, action: Action) -> Action {
+        Self::projections(physical, canonical)
+            .into_iter()
+            .map(|s| s.inverse().action(action))
+            .min()
+            .unwrap()
+    }
+    fn projections(physical: &State, canonical: &State) -> Vec<Symmetry> {
+        let identity = canonical.identity();
+        Symmetry::ALL
+            .into_iter()
+            .filter(|s| physical.transformed(*s).identity() == identity)
+            .collect()
     }
 }
 
@@ -114,5 +148,57 @@ mod tests {
         assert_eq!(frames.maps.iter().flatten().count(), 2);
         assert_eq!(first, frames.state(&search, child));
         assert_eq!(frames.maps.iter().flatten().count(), 2);
+    }
+
+    #[test]
+    fn projected_actions_are_physical_representatives_in_both_variants() {
+        for variant in [Variant::Touching5T, Variant::Disjoint5D] {
+            let physical_root = State::initial(variant);
+            let canonical = physical_root.canonicalize();
+            let game = Morpion::new(CoordinateMode::Canonical, ActionMode::Representatives);
+            let mut search = Search::new(game, canonical.state, |_, end| end.moves as f64).unwrap();
+            search.evaluate_pending(|_, _| 0.0).unwrap();
+            search
+                .advance(
+                    Selection::Node(search.root()),
+                    Budget {
+                        max_edges: 100,
+                        admission: Admission::Complete,
+                    },
+                )
+                .unwrap();
+            search.evaluate_pending(|_, _| 0.0).unwrap();
+            let child = search
+                .child_edges(search.root())
+                .unwrap()
+                .last()
+                .unwrap()
+                .child;
+            let mut frames = Frames::with_root_frame(canonical.to_canonical.inverse());
+            frames.update(&search);
+            let physical = frames.state(&search, child);
+            let legal = physical.representatives();
+            assert!(!legal.is_empty());
+            let actions = search.node(child).unwrap().actions();
+            let projected = frames.actions(&search, child, actions.iter().copied());
+            for (action, projected) in actions.iter().zip(projected) {
+                assert!(legal.contains(&projected));
+                assert!(physical.is_legal_reference(projected));
+                assert_eq!(
+                    physical
+                        .play(projected)
+                        .unwrap()
+                        .canonicalize()
+                        .state
+                        .identity(),
+                    search
+                        .game()
+                        .transition(search.node(child).unwrap().state(), action)
+                        .unwrap()
+                        .state
+                        .identity()
+                );
+            }
+        }
     }
 }

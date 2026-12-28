@@ -354,3 +354,11 @@ Growth in a fresh process. Four-role process-death/refusal checks and optional
 packaging qualification are tracked in Chipiron's native backend guide. No claim
 of production activation, selective scientific outcome parity, historical or
 cross-backend migration, or full platform/model-matrix qualification follows.
+
+Scientific native consumer reporting now distinguishes one-ply all-child opening
+from one-path selective natural rollout. The latter exposes pre-opening Linoo
+selection, actual allocation/continuation, physical representative actions, passive
+K64 and original resource reasons through the optional bridge. Core refusal,
+all-parent decreases and restored independent random streams retain their existing
+contracts. Application-owned scientific acceptance and installed qualification
+remain Chipiron responsibilities.

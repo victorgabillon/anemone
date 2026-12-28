@@ -89,18 +89,52 @@ impl MorpionSearch {
         py.detach(|| self.session().apply(token, &values, &nodes))
             .map_err(error)
     }
-    #[pyo3(signature = (stop_after=None))]
-    fn advance(&mut self, py: Python<'_>, stop_after: Option<usize>) -> PyResult<String> {
-        Ok(py
-            .detach(|| {
-                if stop_after.is_none() {
+    #[pyo3(signature = (stop_after=None, *, resource_stop=None, max_new_nodes=None, max_edges=None))]
+    fn advance(
+        &mut self,
+        py: Python<'_>,
+        stop_after: Option<usize>,
+        resource_stop: Option<Py<PyAny>>,
+        max_new_nodes: Option<usize>,
+        max_edges: Option<usize>,
+    ) -> PyResult<String> {
+        if resource_stop
+            .as_ref()
+            .is_some_and(|callback| !callback.bind(py).is_callable())
+        {
+            return Err(error("resource_stop must be callable"));
+        }
+        let mut callback_error = None;
+        let result = py.detach(|| {
+            if resource_stop.is_none() && max_new_nodes.is_none() && max_edges.is_none() {
+                return if stop_after.is_none() {
                     self.session().advance()
                 } else {
                     self.session().advance_until(stop_after)
-                }
-            })
-            .map_err(error)?
-            .to_string())
+                };
+            }
+            self.session()
+                .advance_with_resources(stop_after, max_new_nodes, max_edges, || {
+                    let callback = resource_stop.as_ref()?;
+                    let outcome = Python::attach(|py| {
+                        py.check_signals()?;
+                        callback.bind(py).call0()?.extract::<Option<String>>()
+                    });
+                    match outcome {
+                        Ok(reason) => reason,
+                        Err(cause) => {
+                            callback_error = Some(cause);
+                            Some("resource_callback_failed".to_string())
+                        }
+                    }
+                })
+        });
+        // An exception cannot bypass settlement of an already accepted prefix.
+        // Its pending evaluations remain available through the normal protocol.
+        if let Some(cause) = callback_error {
+            return Err(cause);
+        }
+        Ok(result.map_err(error)?.to_string())
     }
     fn cancel_inference(&mut self) {
         self.session().cancel_inference();

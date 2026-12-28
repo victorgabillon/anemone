@@ -48,6 +48,13 @@ pub struct PathEdge {
     pub materialized: bool,
     pub created_node: bool,
 }
+/// A passive observation after 64 continuation decisions, never a stop rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RolloutHorizonObservation {
+    pub node: NodeHandle,
+    pub depth: u32,
+    pub terminal: bool,
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct RolloutOutcome {
     /// Parent allocation entry in RolloutReport::allocations.
@@ -58,9 +65,12 @@ pub struct RolloutOutcome {
     pub extra_steps: usize,
     pub new_edges: usize,
     pub traversals: usize,
+    /// Actual creations on this path, including the initial child when new.
+    pub created_nodes: usize,
     pub terminal_value: Option<Value>,
     pub endpoint_value: Option<Value>,
     pub edges: Vec<PathEdge>,
+    pub k64: Option<RolloutHorizonObservation>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AllocationReport {
@@ -71,6 +81,8 @@ pub struct AllocationReport {
 }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RolloutReport {
+    /// Selected parent's direct value captured before opening or backup.
+    pub selected_direct: Option<Value>,
     pub initial_progress: Progress,
     pub progress: Progress,
     pub allocations: Vec<AllocationReport>,
@@ -136,12 +148,17 @@ impl<G: Game> Search<G> {
         {
             return Err(SearchError::InitialBatchRefused);
         }
+        let selected_direct = opening
+            .linoo
+            .as_ref()
+            .and_then(|proposal| self.nodes[proposal.report.node.id.0 as usize].direct);
         let mut mutation = self.materialize(opening.instructions)?;
         self.commit_linoo(opening.linoo);
         if opening.uniform {
             self.uniform_depth += 1;
         }
         let mut report = RolloutReport {
+            selected_direct,
             initial_progress: mutation.progress,
             ..RolloutReport::default()
         };
@@ -205,6 +222,8 @@ impl<G: Game> Search<G> {
         let mut new_edges = 0;
         let mut traversals = 0;
         let mut edges = Vec::new();
+        let mut k64 = None;
+        let created_before = mutation.progress.new_nodes;
         let stop = loop {
             let node = &self.nodes[current.0 as usize];
             if matches!(node.status, Status::Terminal(_)) {
@@ -249,6 +268,14 @@ impl<G: Game> Search<G> {
             };
             steps += 1;
             current = path.child.id;
+            if steps == 64 {
+                let observed = &self.nodes[current.0 as usize];
+                k64 = Some(RolloutHorizonObservation {
+                    node: self.handle(current),
+                    depth: observed.depth,
+                    terminal: matches!(observed.status, Status::Terminal(_)),
+                });
+            }
             if config.retain_edges {
                 edges.push(path);
             }
@@ -267,6 +294,8 @@ impl<G: Game> Search<G> {
             extra_steps: steps,
             new_edges,
             traversals,
+            created_nodes: mutation.progress.new_nodes - created_before
+                + usize::from(initial.created_node),
             terminal_value: if matches!(node.status, Status::Terminal(_)) {
                 node.direct
             } else {
@@ -274,6 +303,7 @@ impl<G: Game> Search<G> {
             },
             endpoint_value: node.effective,
             edges,
+            k64,
         })
     }
 }
