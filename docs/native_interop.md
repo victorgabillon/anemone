@@ -286,13 +286,15 @@ retention probe, not proof against every lifetime leak.
 Validation:38 unique focused Python cases,17 native unit/reevaluation cases and
 the native consumer shared-parent test passed, as did whole pinned Ruff,
 native/bridge Clippy and formatting, actual CLI examples and standard-library
-isolated deployment. Local documentation qualification remains incomplete:
-Furo is unavailable. Parsing and alternate-theme HTML completed with older
+isolated deployment. During the original local review, exact documentation
+qualification remained incomplete because Furo was unavailable. Parsing and alternate-theme HTML completed with older
 MyST5.1.0/Sphinx9.2.0, but warnings-as-errors failed on two unchanged cross-references
 (`build_your_game` → `getting_started#install`, `recovery` → the API refresh
 section); the alternate theme also rejected Furo options. No new guide warning
 was reported. No theme or package was installed. Exact hosted R16/R17 HTML/CI
-qualification remains pending integration authorization.
+qualification uses the ordinary pinned documentation workflow. At integration,
+the two links were corrected to explicit Sphinx references; the available local
+source/reference build now passes without suppressing warnings or changing pins.
 
 Implementation commits: `3b49a3c` (explicit policy), `54aaef0` (bridge), `aae3450`
 (Transformer path); `7214e11` restores the R14 measurement lifecycle. Exact timing
