@@ -1,0 +1,6 @@
+interface:
+  display_name: "Anemone design review"
+  short_description: "Review search interfaces, ownership and recovery"
+  default_prompt: "Use $anemone-design to compare two designs at a real search caller, preserve search semantics and recommend one with concrete checks."
+policy:
+  allow_implicit_invocation: false
