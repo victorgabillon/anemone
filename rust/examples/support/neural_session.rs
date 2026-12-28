@@ -172,6 +172,7 @@ pub struct Session {
     epoch: String,
     issued: Option<(String, EvaluationBatch)>,
     next_request: u64,
+    observation_revision: u64,
     refresh_policy: EstimatePolicy,
     all_children: bool,
     max_tokens: usize,
@@ -231,6 +232,7 @@ impl Session {
             epoch: fresh_epoch(config["session"].as_str().ok_or("missing session")?)?,
             issued: None,
             next_request: 0,
+            observation_revision: 0,
             limits,
             max_snapshot_bytes,
             refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
@@ -247,6 +249,7 @@ impl Session {
         })
     }
     pub fn configure(&mut self, draws: &J) -> Result<(), String> {
+        self.invalidate_observation()?;
         let stream = |name: &str| -> Result<RandomStream, String> {
             let events = draws[name]
                 .as_array()
@@ -360,6 +363,7 @@ impl Session {
         }))
     }
     pub fn apply(&mut self, token: &str, scores: &[f32], nodes: &[u32]) -> Result<(), String> {
+        self.invalidate_observation()?;
         let (expected, batch) = self.issued.as_ref().ok_or("no issued request")?;
         if token != expected
             || nodes
@@ -391,6 +395,7 @@ impl Session {
         self.advance_until(None)
     }
     pub fn advance_until(&mut self, stop_after: Option<usize>) -> Result<J, String> {
+        self.invalidate_observation()?;
         let t = Instant::now();
         let mut calls = 0;
         let r = self
@@ -420,6 +425,7 @@ impl Session {
         )
     }
     pub fn replace(&mut self, contract: &str) -> Result<(), String> {
+        self.invalidate_observation()?;
         if contract.is_empty() {
             return Err("empty model contract".into());
         }
@@ -429,6 +435,7 @@ impl Session {
         Ok(())
     }
     pub fn refresh(&mut self, epoch: &str, ids: &[u32], limit: usize) -> Result<(), String> {
+        self.invalidate_observation()?;
         if epoch != self.epoch {
             return Err("stale graph epoch".into());
         }
@@ -463,6 +470,7 @@ impl Session {
         ids: &[u32],
         scores: &[f64],
     ) -> Result<(), String> {
+        self.invalidate_observation()?;
         if epoch != self.epoch || ids.len() > 4096 || ids.len() != scores.len() {
             return Err("stale graph epoch or malformed direct patch".into());
         }
@@ -497,6 +505,195 @@ impl Session {
             .collect();
         json!({"epoch": self.epoch, "nodes": nodes})
     }
+    fn invalidate_observation(&mut self) -> Result<(), String> {
+        self.observation_revision = self
+            .observation_revision
+            .checked_add(1)
+            .ok_or("observation revision exhausted")?;
+        Ok(())
+    }
+
+    /// A settled source fence, not a scientific acceptance or prediction identity.
+    /// Rollouts finish synchronously; admitted work is unsettled until evaluation
+    /// and backup complete. Even an equal direct write invalidates this fence.
+    pub fn source(&self) -> Result<J, String> {
+        if self.search.pending_evaluation_ref().is_some() {
+            return Err("observation requires settled evaluation and backup".into());
+        }
+        Ok(json!({
+            "epoch": self.epoch, "revision": self.observation_revision,
+            "root": self.search.root().index(), "nodes": self.search.node_count(),
+            "edges": self.search.edge_count(), "generation": self.search.evaluator_generation(),
+            "order": "creation_id",
+        }))
+    }
+
+    fn observation_fence(&self, epoch: &str, revision: u64) -> Result<J, String> {
+        if epoch != self.epoch || revision != self.observation_revision {
+            return Err("stale observation source".into());
+        }
+        self.source()
+    }
+
+    /// Bounded creation-order page. State materialization is explicitly optional.
+    #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
+    pub fn observation_page(
+        &mut self,
+        epoch: &str,
+        revision: u64,
+        start: usize,
+        limit: usize,
+        include_state: bool,
+        physical_frame: bool,
+        include_pv: bool,
+        include_edges: bool,
+    ) -> Result<J, String> {
+        self.observation_fence(epoch, revision)?;
+        if !(1..=4096).contains(&limit) || start > self.search.node_count() {
+            return Err("invalid observation page bounds".into());
+        }
+        let end = start.saturating_add(limit).min(self.search.node_count());
+        let ids = (start..end).map(|id| id as u32).collect::<Vec<_>>();
+        let mut page = self.observation_nodes(
+            epoch,
+            revision,
+            &ids,
+            include_state,
+            physical_frame,
+            include_pv,
+            include_edges,
+        )?;
+        page["next"] = if end < self.search.node_count() {
+            json!(end)
+        } else {
+            J::Null
+        };
+        Ok(page)
+    }
+
+    /// Selected IDs retain caller order; duplicates and unknown IDs are refused.
+    /// This projects the owned graph, never a cached or reconstructed second graph.
+    #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
+    pub fn observation_nodes(
+        &mut self,
+        epoch: &str,
+        revision: u64,
+        ids: &[u32],
+        include_state: bool,
+        physical_frame: bool,
+        include_pv: bool,
+        include_edges: bool,
+    ) -> Result<J, String> {
+        let source = self.observation_fence(epoch, revision)?;
+        if ids.len() > 4096 || (physical_frame && !include_state) {
+            return Err("invalid observation request bounds or frame options".into());
+        }
+        let unique: std::collections::BTreeSet<_> = ids.iter().copied().collect();
+        if unique.len() != ids.len()
+            || ids
+                .iter()
+                .any(|&id| id as usize >= self.search.node_count())
+        {
+            return Err("duplicate or unknown observation node".into());
+        }
+        let value = |v: Option<valanga::Value>| {
+            v.map(|v| json!({"score":v.score.get(), "certainty":format!("{:?}",v.certainty).to_lowercase()}))
+        };
+        let geometry = |state: &State| {
+            json!({
+                "variant": match state.variant() { Variant::Touching5T => "5T", Variant::Disjoint5D => "5D" },
+                "points": state.points(),
+                "lines": state.played_lines().iter().map(|line| line.tuple()).collect::<Vec<_>>(),
+            })
+        };
+        if physical_frame {
+            self.frames.update(&self.search);
+        }
+        let mut rows = Vec::with_capacity(ids.len());
+        let mut bytes = 1024;
+        for &id in ids {
+            // nodes() is Map<Enumerate<slice::Iter>>: nth delegates to the
+            // slice iterator's constant-time indexing, without visiting siblings.
+            let (handle, node) = self.search.nodes().nth(id as usize).unwrap();
+            let effective_source = match node.effective_value() {
+                None => "none",
+                Some(v) if node.tree_value() == Some(v) => "tree",
+                Some(_) => "direct",
+            };
+            let mut row = json!({
+                "id": id, "depth": node.depth(),
+                "direct": value(node.direct_value()), "tree": value(node.tree_value()),
+                "effective": value(node.effective_value()), "effective_source": effective_source,
+                "complete": node.opening_complete(), "opening_complete": node.opening_complete(),
+                "terminal": node.state().is_terminal(),
+                "outcome": node.proven_outcome().map(|outcome| format!("{outcome:?}")),
+                "prediction_revision": node.prediction_revision(),
+                "evaluator_generation": node.evaluator_generation(), "pv_revision": node.pv_revision(),
+            });
+            if include_edges {
+                row["outgoing"] = json!([]);
+                row["incoming"] = json!([]);
+                // Bound adjacency as well as node count: one unusually shared node
+                // must not turn a selected query into an unbounded transport payload.
+                let mut adjacency_bytes = 0;
+                let edges = self
+                    .search
+                    .child_edges(handle)
+                    .map_err(err)?
+                    .map(|e| ("outgoing", e))
+                    .chain(
+                        self.search
+                            .parent_edges(handle)
+                            .map_err(err)?
+                            .map(|e| ("incoming", e)),
+                    );
+                for (name, edge) in edges {
+                    let item = json!({"parent":edge.parent.index(), "action":edge.action.tuple(), "child":edge.child.index()});
+                    adjacency_bytes += item.to_string().len();
+                    if bytes + adjacency_bytes > 16 * 1024 * 1024 {
+                        return Err("observation exceeds 16 MiB; use smaller windows".into());
+                    }
+                    row[name].as_array_mut().unwrap().push(item);
+                }
+            }
+            if include_pv {
+                let actions = self.search.principal_variation(handle).map_err(err)?;
+                if actions.len() > 4096 {
+                    return Err("observation principal variation exceeds 4096 edges".into());
+                }
+                let mut current = handle;
+                let mut path = Vec::with_capacity(actions.len());
+                for action in actions {
+                    let edge = self
+                        .search
+                        .child_edges(current)
+                        .map_err(err)?
+                        .find(|edge| edge.action == action)
+                        .ok_or("invalid principal variation")?;
+                    path.push(json!({"parent":edge.parent.index(), "action":action.tuple(), "child":edge.child.index()}));
+                    current = edge.child;
+                }
+                row["best"] = path.first().cloned().unwrap_or(J::Null);
+                row["pv"] = json!(path);
+            }
+            if include_state {
+                row["state"] = geometry(node.state());
+                if physical_frame {
+                    let started = Instant::now();
+                    row["physical_state"] = geometry(&self.frames.state(&self.search, handle));
+                    self.frame_s += started.elapsed().as_secs_f64();
+                }
+            }
+            // Count the whole row once (the edge check above bounds its construction).
+            bytes += row.to_string().len();
+            if bytes > 16 * 1024 * 1024 {
+                return Err("observation exceeds 16 MiB; use smaller windows".into());
+            }
+            rows.push(row);
+        }
+        Ok(json!({"source":source, "nodes":rows}))
+    }
+
     pub fn observe(&self) -> J {
         let value = |v: Option<valanga::Value>| {
             v.map(|v| json!([v.score.get(), format!("{:?}", v.certainty).to_lowercase()]))
@@ -606,6 +803,7 @@ impl Session {
             epoch: fresh_epoch(session)?,
             issued: None,
             next_request: 0,
+            observation_revision: 0,
             limits,
             max_snapshot_bytes,
             refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
@@ -672,6 +870,34 @@ mod tests {
                 })
                 .next()
                 .expect("actual shared position");
+            let source = s.source().unwrap();
+            let observed = s
+                .observation_nodes(
+                    source["epoch"].as_str().unwrap(),
+                    source["revision"].as_u64().unwrap(),
+                    &[shared.index()],
+                    false,
+                    false,
+                    false,
+                    true,
+                )
+                .unwrap();
+            let incoming = observed["nodes"][0]["incoming"].as_array().unwrap();
+            assert_eq!(
+                incoming.len(),
+                s.search.node(shared).unwrap().incoming_count()
+            );
+            assert_eq!(
+                incoming
+                    .iter()
+                    .map(|edge| edge["parent"].as_u64().unwrap() as u32)
+                    .collect::<Vec<_>>(),
+                s.search
+                    .parent_edges(shared)
+                    .unwrap()
+                    .map(|edge| edge.parent.index())
+                    .collect::<Vec<_>>()
+            );
             let epoch = s.epoch.clone();
             s.replace("replacement").unwrap();
             s.refresh(&epoch, &[shared.index()], 1).unwrap();

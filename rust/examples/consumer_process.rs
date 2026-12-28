@@ -1,4 +1,6 @@
 //! Small persistent transport for comparing identical Session work with an optional binding.
+// The process transport intentionally exposes a subset of the optional bridge API.
+#[allow(dead_code)]
 #[path = "support/neural_session.rs"]
 mod session;
 use serde_json::{Value as J, json};

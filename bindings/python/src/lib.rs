@@ -1,5 +1,6 @@
 //! Optional experimental transport over the same native consumer as the process example.
 //! No search algorithm or model implementation belongs here.
+mod integer;
 #[path = "../../../rust/examples/support/neural_session.rs"]
 mod session;
 use pyo3::buffer::PyBuffer;
@@ -134,6 +135,67 @@ impl MorpionSearch {
     fn refresh(&mut self, epoch: &str, nodes: Vec<u32>, limit: usize) -> PyResult<()> {
         self.session().refresh(epoch, &nodes, limit).map_err(error)
     }
+    fn source(&mut self) -> PyResult<String> {
+        Ok(self.session().source().map_err(error)?.to_string())
+    }
+    #[pyo3(signature = (epoch, revision, start, limit, include_state=false, physical_frame=false, include_pv=false, include_edges=true))]
+    #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
+    fn observation_page(
+        &mut self,
+        py: Python<'_>,
+        epoch: &str,
+        revision: u64,
+        start: usize,
+        limit: usize,
+        include_state: bool,
+        physical_frame: bool,
+        include_pv: bool,
+        include_edges: bool,
+    ) -> PyResult<String> {
+        Ok(py
+            .detach(|| {
+                self.session().observation_page(
+                    epoch,
+                    revision,
+                    start,
+                    limit,
+                    include_state,
+                    physical_frame,
+                    include_pv,
+                    include_edges,
+                )
+            })
+            .map_err(error)?
+            .to_string())
+    }
+    #[pyo3(signature = (epoch, revision, nodes, include_state=false, physical_frame=false, include_pv=false, include_edges=true))]
+    #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
+    fn observation_nodes(
+        &mut self,
+        py: Python<'_>,
+        epoch: &str,
+        revision: u64,
+        nodes: Vec<u32>,
+        include_state: bool,
+        physical_frame: bool,
+        include_pv: bool,
+        include_edges: bool,
+    ) -> PyResult<String> {
+        Ok(py
+            .detach(|| {
+                self.session().observation_nodes(
+                    epoch,
+                    revision,
+                    &nodes,
+                    include_state,
+                    physical_frame,
+                    include_pv,
+                    include_edges,
+                )
+            })
+            .map_err(error)?
+            .to_string())
+    }
     fn observe(&mut self) -> String {
         self.session().observe().to_string()
     }
@@ -158,8 +220,24 @@ impl MorpionSearch {
         *self.session() = restored;
         Ok(())
     }
+    /// Restore a cold owner without constructing or evaluating a throwaway root.
+    #[staticmethod]
+    fn from_snapshot(
+        py: Python<'_>,
+        bytes: &[u8],
+        contract: &str,
+        session: &str,
+    ) -> PyResult<Self> {
+        let restored = py
+            .detach(|| session::Session::restore(bytes, contract, session))
+            .map_err(error)?;
+        Ok(Self {
+            inner: Mutex::new(restored),
+        })
+    }
 }
 #[pymodule]
 fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<MorpionSearch>()
+    m.add_class::<MorpionSearch>()?;
+    m.add_class::<integer::IntegerSearch>()
 }

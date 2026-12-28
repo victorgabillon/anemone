@@ -292,3 +292,51 @@ measure realistic graph sizes, larger model/batch distributions, recovery and
 accepted end-to-end work. Investigate independent feature work or model batching
 before asynchronous search. Releases, optional wheel packaging, native inference
 frameworks and scientific campaigns each retain their separate authorization.
+
+## Optional Integer Bootstrap consumer (H6)
+
+The same optional extension also exposes `IntegerSearch`. Its concrete recipe
+lives in `rust/examples/support/integer_session.rs`; the independent Rust libraries
+still require neither Python nor Torch. Atomheart supplies Integer Reduction rules;
+this consumer adds accumulated steps to state identity and uses terminal `-steps`.
+It preserves nonzero initial offsets and parallel `half`/`dec1` edges to one child.
+Core Anemone supplies Uniform selection, direct/tree/effective values, exact-value
+protection, all-parent propagation and versioned settled snapshots.
+
+The existing build command above includes this class. `bindings/python/smoke.py`
+checks both game owners without importing Python Anemone, Chipiron or Torch.
+The focused independent Rust paths are:
+
+```sh
+cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline --locked --test integer_consumer
+```
+
+Chipiron's `environments.integer_reduction.bootstrap.native_search` implements
+H's existing `SearchBackend`/`SearchFactory` boundary. It loads an explicitly selected
+binary via `ANEMONE_INTEGER_NATIVE_EXTENSION`; the runnable two-round command is
+`python -m chipiron.environments.integer_reduction.bootstrap --backend rust
+--profile deterministic-best-v1 --work-dir NEW_DIRECTORY`. See Chipiron's
+`docs/architecture/bootstrap_integer_reduction.md` for the Python control and
+receipt comparator. The Python application keeps Dataset, model training,
+candidate-specific Adam/RNG, acceptance and whole-application recovery.
+
+The boundary accepts ordered contiguous float64 predictions already scaled by
+Chipiron, and accepted direct patches without further arithmetic. Future-only model
+switching preserves prior values. Requests carry opaque tokens; patches carry a
+public epoch and evaluator generation. Restore allocates a fresh epoch. Small
+terminal-birth-generation annotations retain Python export conventions without
+pretending terminals were model predictions. The deterministic snapshot fingerprint
+excludes transient handle epochs. Native pending evaluations cannot be snapshotted.
+
+This bounded source consumer supports only the named deterministic recommendation
+profile, 512 nodes, 256 total edges and 4 MiB snapshots. It does not expose a second
+search algorithm or a general application persistence framework. It reports no
+invented ancestor recomputation count. Ordinary Python's sampled recommendation
+profile remains supported by Python and refuses explicitly on this native consumer.
+
+The local two-round witness at Chipiron `4743d1d4` / Anemone `3e7f7b0` matches
+semantic ordering and every compared value exactly (maximum difference `0.0`),
+including both candidates' weight/Adam/RNG identities and two independent cold
+processes per backend. Adam steps continue `32 → 64` for each candidate. The
+following saved update and Growth agree too. This is bounded equivalence evidence,
+not production activation, cross-backend checkpoint migration or a performance claim.

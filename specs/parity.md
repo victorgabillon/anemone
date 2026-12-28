@@ -275,3 +275,58 @@ change masks, ordering, target scaling, inference framework or model identity.
 Near-capacity warm/cold refusals are not counted as admitted expansions. Native
 scientific publication, B3 adoption and cross-backend checkpoint migration are
 not implemented or qualified. The independent Python 0.9.1 candidate is preserved.
+
+
+### R21 bounded observation projection
+
+Native bridge observations preserve creation IDs, depth, parallel incoming and
+outgoing edges, separate values/certainty/evaluator revisions and optional PVs.
+Physical first-discovery frames remain distinct from canonical state identity.
+A settled source fence is mandatory; restoration changes public epoch, not
+persistent prediction-write receipts. Equal-value writes are observable.
+Python and native application projections compare detached training records and
+value contracts on both Morpion variants. Python's legacy terminal-birth
+`all_branches_generated=False` is normalized by the application projection;
+native structural opening completeness is true for terminal states. No scientific
+acceptance or complete learning-cycle parity is implied by these DTO tests.
+
+### R22–R23 real application learning (experimental)
+
+Chipiron's controlled two-round examples compare native and Python graph owners
+through the same Dataset, D supervision, real PyTorch candidate Training,
+comparison, model activation and EMA functions. 5T all-child and 5D selective
+profiles match ordered scientific rows, descendant labels, exact held-out
+membership, candidate weight/Adam hashes, terminal certificates and cold next
+learning. Candidate optimizer steps continue independently `0 → 6 → 12`.
+Observed graph-score/target difference is zero; comparison tolerance remains
+absolute `1e-12`. Random choices use shared typed tapes.
+
+Artifact identities remain backend-specific. Original Dataset and population
+hashes are authenticated before resolving interned origin indices to their
+scientific meanings. This is not a relaxation of installed-producer identity or
+authorization for production acceptance. Full continuous-ledger recovery,
+Transformer training cycles and cross-backend checkpoint migration are outside
+this bounded claim. See [measurements and adoption limits](../docs/native_readiness.md#real-learning-cycle-comparison-r22r23).
+
+### H6 Integer application objective and learning continuation
+
+The optional Integer consumer wraps Atomheart state with accumulated steps and
+maximizes `-total_steps`; the constant-reward reference game example is unchanged.
+Identity includes steps; depth zero preserves a nonzero offset. Independent root
+`(4,7)` witnesses retain returns −9/−10 and both actions at value two. Native and
+Python observations match all value slots, exactness, ordering, parallel edges,
+model generations and shared-parent decreases. Malformed/exact patches refuse
+atomically; settled restore refreshes public epochs and preserves continuation.
+
+H's unchanged `27aa4f79` search-backend contract and comparison fixtures drive two
+actual Integer learning rounds through the same Chipiron application. The local
+paired witness matches scientific rows, validation populations, both candidates'
+weights/Adam/RNG, promotion, nonzero learned reevaluation, complete same-backend
+cold recovery and the next saved-update/Growth interaction, with maximum numerical
+difference zero. Both candidate Adam histories continue 32→64 steps. Explicit
+`deterministic-best-v1` consumes no recommendation RNG; ordinary Python sampled
+policy remains separate and is unsupported by this bounded native adapter.
+
+Native/ Python checkpoint encodings and fingerprints remain distinct. No
+cross-backend migration, large-population qualification or production Bootstrap
+activation is claimed. See the [consumer contract](../docs/native_consumer.md#optional-integer-bootstrap-consumer-h6).
