@@ -76,6 +76,9 @@ The contract is deliberately concrete:
   the existing Torch execution profile. It also explicitly records **1D scalar
   forward versus 2D original-order chunks, chunk size and padding policy**.
   This is a separate consumer identity, not a replacement for Chipiron provenance.
+  The supported numerical evidence is same-machine CPU execution. The inherited
+  Torch profile is not a hardware/ISA fingerprint; cross-machine bitwise continuation
+  requires an application-supplied compatibility policy and is not certified here.
 - Model output is already denormalized. Anemone's existing nonterminal depth factor
   `(1 / 0.99999999) ** depth` is applied once, in binary64, before backup. No EMA
   operation belongs in this boundary.
@@ -139,7 +142,9 @@ assume backend iteration orders coincide.
 
 Bounded CPU measurements on 2026-12-28 used Rust 1.99.0 release, Python 3.14.10,
 Torch 2.16.0+cpu, NumPy 2.5.5, affinity CPU 11 and one Torch intra/inter-op thread.
-Each profile used three repeats of three actual Growth decisions, a 32-position
+The recorded Torch profile was `existing` (`deterministic=false`); these small
+CPU kernels were repeatable in the observed runs, not qualified under Chipiron
+strict recomputation policy. Each profile used three repeats of three actual Growth decisions, a 32-position
 refresh, a 16-position follow-up and two further expansions. The first repeat
 cold-restored before those expansions. Models were constructed outside timing.
 
@@ -152,33 +157,41 @@ also agree on these cases, although scores differ by up to `5.83e-11`.
 
 | Three-decision Growth, median | 5T | 5D |
 |---|---:|---:|
-| Python + scalar Torch | 493.3 ms | 397.2 ms |
-| Python + batched Torch | 494.9 ms | 393.8 ms |
-| Rust/PyO3 + scalar Torch | 63.3 ms | 51.5 ms |
-| Rust/PyO3 + batched Torch | 59.1 ms | 48.2 ms |
-| Python batching / Rust batching | **8.37×** | **8.18×** |
+| Python + scalar Torch | 511.2 ms | 423.4 ms |
+| Python + batched Torch | 513.9 ms | 395.9 ms |
+| Rust/PyO3 + scalar Torch | 66.6 ms | 54.9 ms |
+| Rust/PyO3 + batched Torch | 61.9 ms | 49.5 ms |
+| Python batching / Rust batching | **8.30×** | **8.00×** |
 
-5T batched Growth varied 493.5–495.3 ms in Python and 59.08–59.13 ms with PyO3.
-The separate process comparison measured 60.69 ms Rust batching (60.62–61.13 ms):
-PyO3 adds only **2.7% throughput** here. Treat these small differences as local
-micro-workload observations, not broad end-to-end scientific promises.
+5T batched Growth varied 493.2–522.0 ms in Python and 58.25–62.40 ms with PyO3.
+The separate process comparison measured 62.66 ms Rust batching (60.78–64.58 ms).
+PyO3's median Growth benefit is only **1.2%**, smaller than the observed variation;
+this does not establish a meaningful Growth speedup over the process transport.
+Earlier repeats were tighter; no frequency/load cause was measured, and the final
+receipt retains the variability rather than selecting the best run.
+
+A stronger **whole-request batching, zero-cache** control used the same decisions
+and three repeats, with no batching across search steps. Python/Rust medians were
+491.1/58.2 ms for 5T (8.44×) and 404.3/49.3 ms for 5D (8.19×). Removing chunk/cache
+overhead therefore does not explain the native advantage. These remain small
+matched workloads, not end-to-end scientific-bootstrap promises.
 
 | 5T batched Growth component, median | Python | Rust/PyO3 |
 |---|---:|---:|
-| Legal actions including matched ordering | 70.40 ms | 1.41 ms |
-| Transitions | 11.48 ms | 4.83 ms |
-| Selection (Python) / advance incl. game+graph work (Rust) | 3.89 ms | 6.97 ms |
-| Backup (Python) / apply+backup (Rust) | 9.63 ms | 0.10 ms |
-| Feature extraction | 362.16 ms | 29.86 ms |
-| First-frame reconstruction | included in Python state ownership | 20.29 ms |
-| Actual Torch inference | 1.14 ms | 0.68 ms |
-| Tensor/result conversion | 0.35 ms | 0.19 ms |
+| Legal actions including matched ordering | 74.03 ms | 1.49 ms |
+| Transitions | 11.89 ms | 5.12 ms |
+| Selection (Python) / advance incl. game+graph work (Rust) | 3.88 ms | 7.36 ms |
+| Backup (Python) / apply+backup (Rust) | 9.36 ms | 0.09 ms |
+| Feature extraction | 377.01 ms | 31.36 ms |
+| First-frame reconstruction | included in Python state ownership | 21.43 ms |
+| Actual Torch inference | 0.83 ms | 0.64 ms |
+| Tensor/result conversion | 0.24 ms | 0.17 ms |
 
 Counters are **nested**, not additive: Python expansion includes game work;
 native advance includes game work and graph maintenance. Native selection alone
 is not isolated. `transport_call_s` includes native execution; subtracting native
-counters estimates only a boundary/other-work residual. It is not a pure FFI timer. For 5T batching this residual was 2.17 ms
-with JSON process transport versus 0.26 ms with PyO3.
+counters estimates only a boundary/other-work residual. It is not a pure FFI timer. For 5T batching this residual was 2.23 ms
+with JSON process transport versus 0.25 ms with PyO3.
 JSON row conversion and transport are avoided by the bridge, but frame/feature
 work remains the dominant native cost. Actual inference and conversion counters
 are retained in the receipts, separately from these search phases.
@@ -188,10 +201,10 @@ used chunks of at most 16, including natural 1/3/7/9/10/13-row tails. In the 16-
 follow-up, eight batch-cache hits still required a full 16-row recomputation;
 retained predictions stayed bitwise equal. No future selection was precomputed.
 
-The first 5T batched refresh took about 62.5 ms in Python and 5.8 ms through PyO3;
-the partial-cache follow-up took 36.0 and 3.5 ms. Native cold decoding was **slower**
-than Python on this tiny graph: about 38.8 versus 18.3 ms. Process transport raised
-native recovery to 102.8 ms because the development snapshot is JSON around byte
+The first 5T batched refresh took about 63.0 ms in Python and 6.4 ms through PyO3;
+the partial-cache follow-up took 37.2 and 3.8 ms. Native cold decoding was **slower**
+than Python on this tiny graph: about 42.3 versus 18.8 ms. Process transport raised
+native recovery to 99.9 ms because the development snapshot is JSON around byte
 arrays; the binding passes bytes directly. Recovery includes graph validation and
 state reconstruction, not just parsing. This argues for measuring codec work
 before designing a durable application protocol.
@@ -236,9 +249,11 @@ compares every one of seven graph stages and all eight ordered feature/predictio
 windows bitwise within each inference profile.
 
 The local review receipts are in the existing
-`audits/anemone-rust-r7-20261227` workspace directory: `r14-process-5T.json`,
-`r15-extension-5T.json`, `r15-extension-5D.json`, `r15-memory.jsonl` and
-`r14-r15-contracts.xml` and `r14-r15-ordered-verification.json`. Pilot files remain labeled pilots. Source commits and exact
+`audits/anemone-rust-r7-20261227` workspace directory: `r14-process-5T-final.json`,
+`r15-extension-5T-final.json`, `r15-extension-5D-final.json`,
+`r15-full-window-control.json`, `r15-memory.jsonl` and
+`r14-r15-contracts.xml` and `r14-r15-ordered-verification.json`. Pilot and pre-commit receipts remain separate; final timing receipts record clean
+source `79021c1` and executable hashes. Source commits and exact
 commands are recorded in `R14_R15_DELIVERY.md`; no new audit hierarchy is required.
 
 ## Recommended next steps
@@ -246,7 +261,8 @@ commands are recorded in `R14_R15_DELIVERY.md`; no new audit hierarchy is requir
 **R16 — narrow consumer hardening.** Keep the optional bridge experimental. Promote
 its game-specific owner into a small optional consumer module only after its API
 is accepted; stop including example files from the binding at that point. Add a
-focused optional build/test job and a documented supported Python/platform matrix.
+focused optional build/test job and a documented supported Python/platform matrix,
+including strict numerical settings and hardware compatibility for production recovery.
 Measure/resolve frame reconstruction and codec costs, rather than adding speculative
 parallel graph mutation. Keep the generic core independent.
 
