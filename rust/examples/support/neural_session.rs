@@ -269,6 +269,13 @@ impl Session {
         };
         let streams = if draws.is_null() {
             RandomStreams::seeded([23; 32])
+        } else if let Some(seed) = draws.get("seed") {
+            let seed = seed.as_u64().ok_or("seed must be an unsigned integer")?;
+            let mut bytes = [0u8; 32];
+            for chunk in bytes.chunks_exact_mut(8) {
+                chunk.copy_from_slice(&seed.to_le_bytes());
+            }
+            RandomStreams::seeded(bytes)
         } else {
             RandomStreams {
                 selection: stream("selection")?,
@@ -423,6 +430,23 @@ impl Session {
         Ok(
             json!({"selected":selected.map(|s|[s.node.index() as u64,s.depth as u64,s.rank as u64]),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"new_nodes":r.report.progress.new_nodes,"paths":r.report.paths.iter().map(|p|json!([p.extra_steps,p.traversals,format!("{:?}",p.stop)])).collect::<Vec<_>>()}),
         )
+    }
+    pub fn replace_inputs(
+        &mut self,
+        contract: &str,
+        subset: &str,
+        max_tokens: usize,
+    ) -> Result<(), String> {
+        if !matches!(subset, "geometry" | "entity25" | "entity25_relations") {
+            features::subset(subset, &[0.0; 41]).ok_or("unknown subset")?;
+        }
+        if max_tokens == 0 || max_tokens > 1536 {
+            return Err("invalid entity token bound".into());
+        }
+        self.replace(contract)?;
+        self.subset = subset.to_string();
+        self.max_tokens = max_tokens;
+        Ok(())
     }
     pub fn replace(&mut self, contract: &str) -> Result<(), String> {
         self.invalidate_observation()?;
@@ -931,6 +955,52 @@ mod tests {
             let restored =
                 Session::restore(&s.snapshot().unwrap(), "replacement", "restored-shared").unwrap();
             assert_eq!(s.observe(), restored.observe());
+        }
+    }
+    #[test]
+    fn consumer_seeded_input_rebinding_and_restore() {
+        for variant in ["5T", "5D"] {
+            let mut s = Session::new(&json!({"variant":variant,"subset":"handcrafted_41","contract":"seed-model","session":"seeded-inputs","opening":"all_children"})).unwrap();
+            resolve(&mut s, 1.0);
+            s.configure(&json!({"seed": 917})).unwrap();
+            s.advance().unwrap();
+            resolve(&mut s, 1.0);
+            let before = s.observe();
+            s.replace_inputs("candidate20", "handcrafted_20_core", 1536)
+                .unwrap();
+            assert_eq!(before, s.observe());
+            assert!(s.request().unwrap().is_none());
+            s.advance().unwrap();
+            let request = s.request().unwrap().unwrap();
+            assert_eq!(request.columns, 20);
+            let binding = (
+                s.contract.clone(),
+                s.subset.clone(),
+                s.search.evaluator_generation(),
+            );
+            assert!(s.replace_inputs("invalid", "handcrafted_41", 1537).is_err());
+            assert_eq!(
+                binding,
+                (
+                    s.contract.clone(),
+                    s.subset.clone(),
+                    s.search.evaluator_generation()
+                )
+            );
+            s.apply(&request.token, &vec![0.25; request.rows], &request.nodes)
+                .unwrap();
+            let mut restored =
+                Session::restore(&s.snapshot().unwrap(), "candidate20", "cold-inputs").unwrap();
+            assert_ne!(
+                s.source().unwrap()["epoch"],
+                restored.source().unwrap()["epoch"]
+            );
+            for _ in 0..2 {
+                assert_eq!(s.advance().unwrap(), restored.advance().unwrap());
+                resolve(&mut s, 0.25);
+                resolve(&mut restored, 0.25);
+                assert_eq!(s.observe(), restored.observe());
+            }
         }
     }
 }

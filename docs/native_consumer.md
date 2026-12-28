@@ -50,6 +50,16 @@ PYO3_PYTHON="$NEURAL_PYTHON" cargo +1.99.0 build --manifest-path bindings/python
 ANEMONE_NATIVE_EXTENSION=bindings/python/target/release/libanemone_native_consumer.so "$NEURAL_PYTHON" -B -m pytest -q -x --no-cov tests/test_native_consumer_bridge.py tests/test_native_consumer_contract.py
 ```
 
+Always name the actual application interpreter in `PYO3_PYTHON`. The bridge build
+requires it and records its major/minor ABI; importing under a different Python
+ABI refuses before constructing a search. `BOOTSTRAP_CONTRACT=1` identifies the
+bounded application observation/binding contract. A native seed is configured with
+`{"seed": 917}`; explicit shared decision tapes remain a separate mode. Snapshot
+restoration resumes stored streams and never reapplies a fresh constructor seed.
+The application-only `replace_inputs` binding can change a supported model input
+layout without changing existing graph values; rejected schemas/token bounds leave
+the previous binding and pending request usable.
+
 An unavailable offline dependency is a setup limitation; these commands do not
 silently install it. This is a source-checkout example, not a distributable wheel
 or a promised stable public binding API.

@@ -108,6 +108,11 @@ impl MorpionSearch {
     fn replace(&mut self, contract: &str) -> PyResult<()> {
         self.session().replace(contract).map_err(error)
     }
+    fn replace_inputs(&mut self, contract: &str, subset: &str, max_tokens: usize) -> PyResult<()> {
+        self.session()
+            .replace_inputs(contract, subset, max_tokens)
+            .map_err(error)
+    }
     fn recommendation(&mut self) -> PyResult<String> {
         Ok(self.session().recommendation().map_err(error)?.to_string())
     }
@@ -238,6 +243,14 @@ impl MorpionSearch {
 }
 #[pymodule]
 fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let abi = env!("ANEMONE_PYTHON_ABI");
+    if !m.py().version().starts_with(&format!("{abi}.")) {
+        return Err(pyo3::exceptions::PyImportError::new_err(format!(
+            "native bridge was built for Python {abi}; rebuild with PYO3_PYTHON pointing to this interpreter"
+        )));
+    }
+    m.add("PYTHON_ABI", abi)?;
+    m.add("BOOTSTRAP_CONTRACT", 1)?;
     m.add_class::<MorpionSearch>()?;
     m.add_class::<integer::IntegerSearch>()
 }
