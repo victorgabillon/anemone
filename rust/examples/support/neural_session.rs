@@ -1,0 +1,504 @@
+//! Optional Morpion consumer. Core search, rules and numerical models keep their owners.
+#[path = "morpion_features.rs"]
+mod features;
+#[path = "evaluation_frames.rs"]
+mod frames;
+use anemone::randomness::{RandomDraw, RandomStream, RandomStreams};
+use anemone::recovery::RecoveryProfile;
+use anemone::{
+    DepthPolicy, EvaluationBatch, Limits, Objective, ReevaluationScope, RolloutBudget,
+    RolloutConfig, Search, Selection,
+};
+use atomheart::morpion::{
+    Action, ActionMode, CoordinateMode, Finished, Identity, Line, Morpion, MorpionError, State,
+    Symmetry, Variant,
+};
+use serde_json::{Value as J, json};
+use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
+use valanga::{Game, Solo, StateCodec, Status, Transition};
+
+const PROFILE: &str = "native-consumer-v1";
+static EPOCH: AtomicU64 = AtomicU64::new(1);
+fn fresh_epoch(session: &str) -> Result<String, String> {
+    if session.is_empty() || session.len() > 128 {
+        return Err("invalid session namespace".into());
+    }
+    Ok(format!(
+        "{}:{}",
+        session,
+        EPOCH.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+fn err(e: impl std::fmt::Debug) -> String {
+    format!("{e:?}")
+}
+fn terminal(_: &State, end: &Finished) -> f64 {
+    end.moves as f64
+}
+fn limits() -> Limits {
+    Limits {
+        nodes: 10000,
+        edges: 30000,
+    }
+}
+
+/// Timing stays in this optional game wrapper, never in the game/search libraries.
+pub struct MeasuredGame {
+    inner: Morpion,
+    transition_s: Cell<f64>,
+    legal_s: Cell<f64>,
+    identity_s: Cell<f64>,
+}
+impl MeasuredGame {
+    fn new() -> Self {
+        Self {
+            inner: Morpion::new(CoordinateMode::Canonical, ActionMode::Representatives),
+            transition_s: Cell::new(0.0),
+            legal_s: Cell::new(0.0),
+            identity_s: Cell::new(0.0),
+        }
+    }
+}
+impl Game for MeasuredGame {
+    type State = State;
+    type Action = Action;
+    type Key = Identity;
+    type Player = Solo;
+    type Outcome = Finished;
+    type Error = MorpionError;
+    fn identity(&self, s: &State) -> Identity {
+        let t = Instant::now();
+        let r = self.inner.identity(s);
+        self.identity_s
+            .set(self.identity_s.get() + t.elapsed().as_secs_f64());
+        r
+    }
+    fn legal_actions(&self, s: &State, out: &mut Vec<Action>) -> Result<(), MorpionError> {
+        let t = Instant::now();
+        let r = self.inner.legal_actions(s, out);
+        self.legal_s
+            .set(self.legal_s.get() + t.elapsed().as_secs_f64());
+        r
+    }
+    fn status(&self, s: &State) -> Status<Solo, Finished> {
+        self.inner.status(s)
+    }
+    fn transition(&self, s: &State, a: &Action) -> Result<Transition<State>, MorpionError> {
+        let t = Instant::now();
+        let r = self.inner.transition(s, a);
+        self.transition_s
+            .set(self.transition_s.get() + t.elapsed().as_secs_f64());
+        r
+    }
+}
+impl StateCodec for MeasuredGame {
+    type DecodeError = MorpionError;
+    fn codec_id(&self) -> &'static str {
+        self.inner.codec_id()
+    }
+    fn encode_state(&self, s: &State) -> Vec<u8> {
+        self.inner.encode_state(s)
+    }
+    fn decode_state(&self, b: &[u8]) -> Result<State, MorpionError> {
+        self.inner.decode_state(b)
+    }
+    fn encode_identity(&self, k: &Identity) -> Vec<u8> {
+        self.inner.encode_identity(k)
+    }
+    fn encode_action(&self, a: &Action) -> Vec<u8> {
+        self.inner.encode_action(a)
+    }
+}
+
+pub struct Request {
+    pub token: String,
+    pub rows: usize,
+    pub columns: usize,
+    pub data: Vec<f32>,
+    pub nodes: Vec<u32>,
+    pub depths: Vec<u32>,
+}
+pub struct Session {
+    search: Search<MeasuredGame>,
+    frames: frames::Frames,
+    root_frame: Symmetry,
+    contract: String,
+    subset: String,
+    epoch: String,
+    issued: Option<(String, EvaluationBatch)>,
+    search_s: f64,
+    apply_s: f64,
+    frame_s: f64,
+    features_s: f64,
+}
+impl Session {
+    pub fn new(config: &J) -> Result<Self, String> {
+        let variant = match config["variant"].as_str() {
+            Some("5T") => Variant::Touching5T,
+            Some("5D") => Variant::Disjoint5D,
+            _ => return Err("variant must be 5T or 5D".into()),
+        };
+        let raw = if config["root"].is_object() {
+            let points: Vec<(i32, i32)> =
+                serde_json::from_value(config["root"]["points"].clone()).map_err(err)?;
+            let lines: Vec<(i32, i32, i32, i32)> =
+                serde_json::from_value(config["root"]["lines"].clone()).map_err(err)?;
+            let lines = lines
+                .into_iter()
+                .map(|(x, y, xx, yy)| Line::new((x, y), (xx, yy)))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(err)?;
+            State::from_geometry(variant, points, lines).map_err(err)?
+        } else {
+            State::initial(variant)
+        };
+        let canonical = raw.canonicalize();
+        let subset = config["subset"]
+            .as_str()
+            .ok_or("missing subset")?
+            .to_string();
+        features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        let contract = config["contract"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("missing contract")?
+            .to_string();
+        let search = Search::with_limits(MeasuredGame::new(), canonical.state, terminal, limits())
+            .map_err(err)?;
+        Ok(Self {
+            search,
+            frames: frames::Frames::with_root_frame(canonical.to_canonical.inverse()),
+            root_frame: canonical.to_canonical.inverse(),
+            contract,
+            subset,
+            epoch: fresh_epoch(config["session"].as_str().ok_or("missing session")?)?,
+            issued: None,
+            search_s: 0.0,
+            apply_s: 0.0,
+            frame_s: 0.0,
+            features_s: 0.0,
+        })
+    }
+    pub fn configure(&mut self, draws: &J) -> Result<(), String> {
+        let stream = |name: &str| -> Result<RandomStream, String> {
+            let events = draws[name]
+                .as_array()
+                .ok_or("missing tape")?
+                .iter()
+                .map(|x| match x["kind"].as_str() {
+                    Some("unit") => Ok(RandomDraw::Unit(x["value"].as_f64().ok_or("unit value")?)),
+                    Some("below") => Ok(RandomDraw::Below {
+                        bound: x["bound"].as_u64().ok_or("bound")? as usize,
+                        value: x["value"].as_u64().ok_or("integer value")? as usize,
+                    }),
+                    _ => Err("unknown draw"),
+                })
+                .collect::<Result<Vec<_>, &str>>()
+                .map_err(err)?;
+            RandomStream::tape(events).map_err(err)
+        };
+        let streams = if draws.is_null() {
+            RandomStreams::seeded([23; 32])
+        } else {
+            RandomStreams {
+                selection: stream("selection")?,
+                allocation: stream("allocation")?,
+                continuation: stream("continuation")?,
+            }
+        };
+        self.search
+            .configure_linoo(DepthPolicy::AlternatingByStep, streams)
+            .map_err(err)
+    }
+    pub fn request(&mut self) -> Result<Option<Request>, String> {
+        let Some(batch) = self.search.pending_evaluation() else {
+            return Ok(None);
+        };
+        if batch.tickets.len() > 4096 {
+            return Err("request exceeds 4096 rows".into());
+        }
+        let token = format!(
+            "{}:{}:{}",
+            self.epoch,
+            batch.id(),
+            self.search.evaluator_generation()
+        );
+        let t = Instant::now();
+        self.frames.update(&self.search);
+        self.frame_s += t.elapsed().as_secs_f64();
+        let mut data = Vec::new();
+        let mut nodes = Vec::new();
+        let mut depths = Vec::new();
+        for ticket in &batch.tickets {
+            let t = Instant::now();
+            let state = self.frames.state(&self.search, ticket.node());
+            self.frame_s += t.elapsed().as_secs_f64();
+            let t = Instant::now();
+            data.extend(
+                features::subset(&self.subset, &features::extract(&state))
+                    .ok_or("unknown subset")?,
+            );
+            self.features_s += t.elapsed().as_secs_f64();
+            nodes.push(ticket.node().index());
+            depths.push(self.search.node(ticket.node()).map_err(err)?.depth());
+        }
+        let rows = batch.tickets.len();
+        let columns = data.len() / rows;
+        self.issued = Some((token.clone(), batch));
+        Ok(Some(Request {
+            token,
+            rows,
+            columns,
+            data,
+            nodes,
+            depths,
+        }))
+    }
+    pub fn apply(&mut self, token: &str, scores: &[f32]) -> Result<(), String> {
+        let (expected, batch) = self.issued.as_ref().ok_or("no issued request")?;
+        if token != expected
+            || scores.len() != batch.tickets.len()
+            || scores.iter().any(|s| !s.is_finite())
+        {
+            return Err("stale token or malformed scores".into());
+        }
+        let scaled = batch.tickets.iter().zip(scores).map(|(t, s)| {
+            (1.0_f64 / 0.99999999_f64).powf(f64::from(self.search.node(t.node()).unwrap().depth()))
+                * f64::from(*s)
+        });
+        let response = batch.response(scaled).map_err(err)?;
+        let t = Instant::now();
+        self.search.apply(response).map_err(err)?;
+        self.apply_s += t.elapsed().as_secs_f64();
+        self.issued = None;
+        Ok(())
+    }
+    pub fn advance(&mut self) -> Result<J, String> {
+        let t = Instant::now();
+        let r = self
+            .search
+            .advance_rollouts(
+                Selection::Linoo,
+                RolloutConfig {
+                    retain_edges: false,
+                    ..RolloutConfig::default()
+                },
+                RolloutBudget {
+                    max_edges: 10000,
+                    max_new_nodes: Some(4096),
+                },
+                || false,
+            )
+            .map_err(err)?;
+        self.search_s += t.elapsed().as_secs_f64();
+        let selected = self.search.last_linoo_selection();
+        Ok(
+            json!({"selected":selected.map(|s|[s.node.index() as u64,s.depth as u64,s.rank as u64]),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"new_nodes":r.report.progress.new_nodes,"paths":r.report.paths.iter().map(|p|json!([p.extra_steps,p.traversals,format!("{:?}",p.stop)])).collect::<Vec<_>>()}),
+        )
+    }
+    pub fn replace(&mut self, contract: &str) -> Result<(), String> {
+        if contract.is_empty() {
+            return Err("empty model contract".into());
+        }
+        self.search.set_evaluator_for_future().map_err(err)?;
+        self.contract = contract.to_string();
+        self.issued = None;
+        Ok(())
+    }
+    pub fn refresh(&mut self, epoch: &str, ids: &[u32], limit: usize) -> Result<(), String> {
+        if epoch != self.epoch {
+            return Err("stale graph epoch".into());
+        }
+        if ids.len() > 4096 || limit > 4096 {
+            return Err("oversized refresh".into());
+        }
+        let handles = ids
+            .iter()
+            .map(|id| {
+                self.search
+                    .nodes()
+                    .nth(*id as usize)
+                    .map(|(h, _)| h)
+                    .ok_or("unknown node")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.search
+            .request_reevaluation(ReevaluationScope::Nodes(&handles), limit)
+            .map_err(err)?;
+        Ok(())
+    }
+    pub fn eligible(&self) -> J {
+        let nodes: Vec<u32> = self
+            .search
+            .nodes()
+            .filter(|(_, n)| {
+                !n.opening_complete() && n.effective_value().is_some_and(|v| !v.is_exact())
+            })
+            .map(|(h, _)| h.index())
+            .collect();
+        json!({"epoch": self.epoch, "nodes": nodes})
+    }
+    pub fn observe(&self) -> J {
+        let value = |v: Option<valanga::Value>| {
+            v.map(|v| json!([v.score.get(), format!("{:?}", v.certainty).to_lowercase()]))
+        };
+        json!({"nodes":self.search.nodes().map(|(h,n)| json!({"id":h.index(),"depth":n.depth(),"points":n.state().points(),"lines":n.state().played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>(),"direct":value(n.direct_value()),"tree":value(n.tree_value()),"effective":value(n.effective_value()),"complete":n.opening_complete() || n.state().is_terminal(),"terminal":n.state().is_terminal(),"parents":self.search.parent_edges(h).unwrap().map(|e|e.parent.index()).collect::<Vec<_>>() })).collect::<Vec<_>>(),"edges":self.search.edges().map(|e|json!([e.parent.index(),e.action.tuple(),e.child.index()])).collect::<Vec<_>>()})
+    }
+    pub fn recommendation(&self) -> Result<J, String> {
+        Ok(self
+            .search
+            .recommendation()
+            .map_err(err)?
+            .map(|r| {
+                json!({
+                    "action": self.root_frame.action(*r.action).tuple(),
+                    "canonical_action": r.action.tuple(), "child": r.child.index(),
+                    "score": r.value.score.get(), "certainty": format!("{:?}",r.value.certainty),
+                })
+            })
+            .unwrap_or(J::Null))
+    }
+    pub fn metrics(&self) -> J {
+        let g = self.search.game();
+        json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count()})
+    }
+    pub fn snapshot(&self) -> Result<Vec<u8>, String> {
+        let graph = self.search.snapshot(PROFILE).map_err(err)?;
+        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"graph":graph})).map_err(err)
+    }
+    pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err("oversized snapshot".into());
+        }
+        let j: J = serde_json::from_slice(bytes).map_err(err)?;
+        if j["version"] != 1 || j["contract"] != contract {
+            return Err("snapshot version/model/numerical contract mismatch".into());
+        }
+        let root_frame = Symmetry::from_index(
+            j["root_frame"]
+                .as_u64()
+                .and_then(|n| u8::try_from(n).ok())
+                .ok_or("invalid frame")?,
+        )
+        .map_err(err)?;
+        let subset = j["subset"].as_str().ok_or("subset")?.to_string();
+        features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
+        let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
+        let search = Search::restore(
+            MeasuredGame::new(),
+            &graph,
+            RecoveryProfile {
+                id: PROFILE,
+                terminal_score: terminal,
+                objective: Objective::Maximize,
+            },
+            limits(),
+        )
+        .map_err(err)?;
+        Ok(Self {
+            search,
+            frames: frames::Frames::with_root_frame(root_frame),
+            root_frame,
+            contract: contract.to_string(),
+            subset,
+            epoch: fresh_epoch(session)?,
+            issued: None,
+            search_s: 0.0,
+            apply_s: 0.0,
+            frame_s: 0.0,
+            features_s: 0.0,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anemone::{Admission, Budget, NodeHandle};
+    use std::collections::BTreeSet;
+
+    fn resolve(s: &mut Session, score: f32) {
+        if let Some(r) = s.request().unwrap() {
+            s.apply(&r.token, &vec![score; r.rows]).unwrap();
+        }
+    }
+    fn open(s: &mut Session, node: NodeHandle) {
+        s.search
+            .advance(
+                Selection::Node(node),
+                Budget {
+                    max_edges: 100,
+                    admission: Admission::Complete,
+                },
+            )
+            .unwrap();
+        resolve(s, 1.0);
+    }
+    #[test]
+    fn consumer_refresh_reaches_every_shared_parent_in_both_directions() {
+        for variant in ["5T", "5D"] {
+            let mut s = Session::new(&json!({"variant":variant,"subset":"handcrafted_41","contract":"fixture","session":"shared-test"})).unwrap();
+            resolve(&mut s, 1.0);
+            let root = s.search.root();
+            open(&mut s, root);
+            let children: Vec<_> = s
+                .search
+                .child_edges(root)
+                .unwrap()
+                .map(|e| e.child)
+                .collect();
+            for child in children {
+                open(&mut s, child);
+            }
+            let (shared, parents) = s
+                .search
+                .nodes()
+                .filter_map(|(h, _)| {
+                    let parents: BTreeSet<_> = s
+                        .search
+                        .parent_edges(h)
+                        .unwrap()
+                        .map(|e| e.parent)
+                        .collect();
+                    (parents.len() > 1).then_some((h, parents))
+                })
+                .next()
+                .expect("actual shared position");
+            let epoch = s.epoch.clone();
+            s.replace("replacement").unwrap();
+            s.refresh(&epoch, &[shared.index()], 1).unwrap();
+            resolve(&mut s, 999.0);
+            for parent in &parents {
+                assert!(
+                    s.search
+                        .node(*parent)
+                        .unwrap()
+                        .effective_value()
+                        .unwrap()
+                        .score
+                        .get()
+                        > 998.0
+                );
+            }
+            s.refresh(&epoch, &[shared.index()], 1).unwrap();
+            resolve(&mut s, -999.0);
+            for parent in &parents {
+                assert!(
+                    s.search
+                        .node(*parent)
+                        .unwrap()
+                        .effective_value()
+                        .unwrap()
+                        .score
+                        .get()
+                        < 2.0
+                );
+            }
+            let restored =
+                Session::restore(&s.snapshot().unwrap(), "replacement", "restored-shared").unwrap();
+            assert_eq!(s.observe(), restored.observe());
+        }
+    }
+}

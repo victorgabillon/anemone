@@ -2,10 +2,10 @@ name: Native Rust
 
 on:
   pull_request:
-    paths: ["rust/**", "specs/**", ".github/workflows/native.yml"]
+    paths: ["rust/**", "specs/**", "bindings/python/**", ".github/workflows/native.yml"]
   push:
     branches: [main]
-    paths: ["rust/**", "specs/**", ".github/workflows/native.yml"]
+    paths: ["rust/**", "specs/**", "bindings/python/**", ".github/workflows/native.yml"]
 
 permissions:
   contents: read
@@ -38,3 +38,16 @@ jobs:
           cargo fmt --manifest-path rust/Cargo.toml --check
           cargo test --manifest-path rust/Cargo.toml --locked
           cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: Optional bridge boundary (no Python packages or neural framework)
+        working-directory: anemone
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.0
+        run: |
+          export PYO3_PYTHON="$(command -v python)"
+          cargo fmt --manifest-path bindings/python/Cargo.toml --check
+          cargo build --manifest-path bindings/python/Cargo.toml --locked
+          cargo clippy --manifest-path bindings/python/Cargo.toml --locked -- -D warnings
+          python -I bindings/python/smoke.py bindings/python/target/debug/libanemone_native_consumer.so
