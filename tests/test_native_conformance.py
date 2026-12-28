@@ -41,7 +41,9 @@ def _fixture(name: str) -> dict[str, Any]:
     return json.loads(path.read_text())
 
 
-def _runtime(fixture: dict[str, Any], branch_limit: int = 100) -> Any:
+def _runtime(
+    fixture: dict[str, Any], branch_limit: int = 100, *, opening_expansion: Any = None
+) -> Any:
     scenario = ToyScenarioSpec(
         name="bilingual-r1",
         description=fixture["profile"],
@@ -72,6 +74,8 @@ def _runtime(fixture: dict[str, Any], branch_limit: int = 100) -> Any:
             type="almost_equal_logistic", temperature=1
         ),
     )
+    if opening_expansion is not None:
+        args.opening_expansion = opening_expansion
     return create_search_with_tree_eval_factory(
         state_type=ToyState,
         dynamics=ToyDynamics(scenario),
@@ -99,6 +103,10 @@ class _ExplicitNode:
     def __init__(self, node: Any, actions: list[str]) -> None:
         self.node = node
         self.actions = actions
+
+    def prepare_selection_rollback(self) -> Any:
+        """Return a no-op rollback for this stateless explicit proposal."""
+        return lambda: None
 
     def choose_node_and_branch_to_open(
         self, tree: Any, latest_tree_expansions: Any

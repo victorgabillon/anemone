@@ -161,3 +161,8 @@ frames. Python's representative string order and its stored frames differ. It
 demonstrates the B2 search policy and legal native continuation, not a claim of
 identical Python Morpion trajectories. Shared exact traces require an explicit
 common population/order/frame adapter before comparing supplied draws end to end.
+
+R8 supplies the missing explicit representative-order/frame adapter for a bounded
+Morpion corpus: see [controlled search v1](controlled-search-v1.md). It checks
+full paired traces with existing typed decisions; ordinary seeded trajectories,
+raw action mode and default Python ordering retain their existing contracts.
