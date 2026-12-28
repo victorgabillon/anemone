@@ -197,6 +197,38 @@ For nested CLI configuration through Parsley, supply the required selector type:
 partial nested input uses the nested schema and skips the parent default factory.
 The [Linoo CLI test](https://github.com/victorgabillon/anemone/blob/main/tests/test_linoo_argument_contract.py) shows the contract.
 
+Use sparse mappings for incomplete input; public partial helpers remain covered
+by dedicated compatibility tests. Parsley 0.5.0 is a **test/development** dependency,
+not a core search requirement. In an environment containing both packages:
+
+```python
+from dataclasses import dataclass, field
+from parsley import create_parsley
+from anemone.node_selector.linoo import LinooArgs
+from anemone.node_selector.node_selector_types import NodeSelectorType
+
+
+@dataclass
+class Config:
+    selector: LinooArgs = field(
+        default_factory=lambda: LinooArgs(type=NodeSelectorType.LINOO)
+    )
+
+
+result = create_parsley(Config).parse_result(
+    argv=["--selector.depth_selection_policy", "alternating_by_step"],
+    extra_args={"selector": {"type": NodeSelectorType.LINOO}},
+    inspect=True,
+)
+assert result.configuration.selector.depth_selection_policy == "alternating_by_step"
+print(result.explain())
+```
+
+This parses configuration only. Inspection is optional; ordinary
+`parse_arguments` collects no history. The [Parsley guide](https://github.com/victorgabillon/parsley/blob/v0.5.0/docs/configuration_inspection.md)
+documents origin history, redaction and safe diagnostics. Keep historical runtime
+and replay dependencies fixed when updating development validation.
+
 Anemone owns search; [Atomheart](https://github.com/victorgabillon/atomheart)
 supplies example game implementations, [Valanga](https://github.com/victorgabillon/valanga)
 defines shared interfaces, and [Chipiron](https://github.com/victorgabillon/chipiron)
