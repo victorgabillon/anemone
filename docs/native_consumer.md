@@ -50,6 +50,16 @@ PYO3_PYTHON="$NEURAL_PYTHON" cargo +1.99.0 build --manifest-path bindings/python
 ANEMONE_NATIVE_EXTENSION=bindings/python/target/release/libanemone_native_consumer.so "$NEURAL_PYTHON" -B -m pytest -q -x --no-cov tests/test_native_consumer_bridge.py tests/test_native_consumer_contract.py
 ```
 
+Always name the actual application interpreter in `PYO3_PYTHON`. The bridge build
+requires it and records its major/minor ABI; importing under a different Python
+ABI refuses before constructing a search. `BOOTSTRAP_CONTRACT=2` identifies the
+bounded application observation/binding contract. A native seed is configured with
+`{"seed": 917}`; explicit shared decision tapes remain a separate mode. Snapshot
+restoration resumes stored streams and never reapplies a fresh constructor seed.
+The application-only `replace_inputs` binding can change a supported model input
+layout without changing existing graph values; rejected schemas/token bounds leave
+the previous binding and pending request usable.
+
 An unavailable offline dependency is a setup limitation; these commands do not
 silently install it. This is a source-checkout example, not a distributable wheel
 or a promised stable public binding API.
@@ -340,3 +350,29 @@ including both candidates' weight/Adam/RNG identities and two independent cold
 processes per backend. Adam steps continue `32 → 64` for each candidate. The
 following saved update and Growth agree too. This is bounded equivalence evidence,
 not production activation, cross-backend checkpoint migration or a performance claim.
+
+### Scientific selective natural rollouts
+
+`opening="all_children"` performs a complete one-ply opening with no allocated
+continuation. It is different from `opening="selective_natural"`: Linoo selects
+a parent, every legal representative action is opened, one initial action is
+allocated uniformly, and random-legal-prefer-openable continuation proceeds to a
+natural or resource stop. There is no artificial rollout horizon. Selection,
+allocation and continuation have independent streams; `configure` accepts explicit
+`seeds` for these three identities or controlled typed tapes. Equal cross-language
+seeds do not imply equal trajectories.
+
+The optional bridge's `advance` accepts original remaining node/edge budgets and
+an optional per-decision `resource_stop` callback returning `None` or a reason
+string. Initial refusal changes neither the graph nor committed streams. Accepted
+interruption settles the prefix through the ordinary evaluation/backup protocol.
+The 4096-row evaluation window remains an explicit capacity boundary, reported as
+such; it is not a scientific horizon. The application still owns deadlines,
+acceptance and scientific policy.
+
+The detached `scientific` report retains pre-opening Linoo values, complete initial
+inventory, uniform allocation, achieved endpoint/terminal return counters and a
+passive K64 observation. K64 records the state after 64 actual continuation
+decisions without stopping, evaluating or consuming another random draw. Actions
+are projected into retained physical first-discovery frames. No Python graph is
+constructed for these reports.

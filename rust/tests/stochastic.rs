@@ -327,6 +327,66 @@ fn every_allocated_path_reports_interruption_and_prefix_is_evaluated() {
 }
 
 #[test]
+fn passive_k64_observation_is_not_a_horizon_or_an_extra_random_draw() {
+    let rows: Vec<_> = (0..=70)
+        .map(|depth| {
+            let id = if depth == 0 {
+                "root".to_string()
+            } else {
+                format!("n{depth}")
+            };
+            if depth == 70 {
+                json!({"id": id, "terminal": 7})
+            } else {
+                json!({"id": id, "estimate": 0, "children": [["next", format!("n{}", depth + 1)]]})
+            }
+        })
+        .collect();
+    let fixture = json!({"nodes": rows});
+    let run = |retain_edges| {
+        let mut s = support::search(&fixture);
+        support::exact(&mut s);
+        s.configure_linoo(DepthPolicy::AlternatingByStep, streams())
+            .unwrap();
+        let report = s
+            .advance_rollouts(
+                Selection::Linoo,
+                RolloutConfig {
+                    retain_edges,
+                    ..Default::default()
+                },
+                budget(),
+                || false,
+            )
+            .unwrap()
+            .report;
+        assert_eq!(report.selected_direct.unwrap().score.get(), 0.0);
+        assert_eq!(report.paths.len(), 1);
+        let path = &report.paths[0];
+        assert_eq!(path.stop, RolloutStop::Terminal);
+        assert_eq!(path.extra_steps, 69);
+        assert_eq!(path.created_nodes, 70);
+        let k64 = path.k64.unwrap();
+        assert_eq!(k64.depth, 65);
+        assert!(!k64.terminal);
+        assert_eq!(s.node(k64.node).unwrap().state().name, "n65");
+        assert_eq!(
+            s.random_streams().unwrap().continuation.draws_consumed(),
+            69
+        );
+        (
+            path.k64,
+            s.random_streams().unwrap().allocation.draws_consumed(),
+        )
+    };
+    // Trace retention has no effect on passive status or random consumption.
+    let full = run(true);
+    let compact = run(false);
+    assert_eq!(full.0.unwrap().depth, compact.0.unwrap().depth);
+    assert_eq!(full.1, compact.1);
+}
+
+#[test]
 fn branch_exhaustion_consumes_choice_node_exhaustion_does_not() {
     for (nodes, stop, draws) in [
         (None, RolloutStop::BranchBudget, 1),

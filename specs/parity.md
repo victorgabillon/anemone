@@ -330,3 +330,35 @@ policy remains separate and is unsupported by this bounded native adapter.
 Native/ Python checkpoint encodings and fingerprints remain distinct. No
 cross-backend migration, large-population qualification or production Bootstrap
 activation is claimed. See the [consumer contract](../docs/native_consumer.md#optional-integer-bootstrap-consumer-h6).
+
+
+### R24–R26 optional Morpion application owner
+
+Chipiron can explicitly select a native all-child Morpion runner through its
+existing factory; Python remains default and its omitted configuration bytes stay
+unchanged. Both runners expose source-fenced scientific observations to the same
+compact sampler. Reevaluation reads physical states without adjacency. Dataset,
+EMA, candidate-specific Adam, model acceptance, independent records and complete
+recovery remain application-owned; no Python node graph is manufactured.
+
+Native settled snapshots retain direct-write revisions and random continuation;
+accepted cut sidecars authenticate those revisions, and cold restore issues a
+fresh graph epoch. Constructor seed differences do not reseed restored streams.
+The optional bridge also binds the actual Python ABI and accepts an explicit
+model/input replacement without refreshing old values. Exact shared tapes and
+independent native seeds remain different comparison contracts.
+
+The local application witness is bounded 5T/all-child scalar learning with two
+linear candidates, nonzero EMA after activation, a clean complete cut and cold
+Growth in a fresh process. Four-role process-death/refusal checks and optional
+packaging qualification are tracked in Chipiron's native backend guide. No claim
+of production activation, selective scientific outcome parity, historical or
+cross-backend migration, or full platform/model-matrix qualification follows.
+
+Scientific native consumer reporting now distinguishes one-ply all-child opening
+from one-path selective natural rollout. The latter exposes pre-opening Linoo
+selection, actual allocation/continuation, physical representative actions, passive
+K64 and original resource reasons through the optional bridge. Core refusal,
+all-parent decreases and restored independent random streams retain their existing
+contracts. Application-owned scientific acceptance and installed qualification
+remain Chipiron responsibilities.

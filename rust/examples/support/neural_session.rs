@@ -8,8 +8,8 @@ mod frames;
 use anemone::randomness::{RandomDraw, RandomStream, RandomStreams};
 use anemone::recovery::RecoveryProfile;
 use anemone::{
-    DepthPolicy, EstimatePolicy, EvaluationBatch, Limits, Objective, ReevaluationScope,
-    RolloutBudget, RolloutConfig, Search, Selection,
+    CandidateSource, DepthPolicy, EstimatePolicy, EvaluationBatch, Limits, Objective,
+    ReevaluationScope, RolloutBudget, RolloutConfig, RolloutStop, Search, Selection,
 };
 use atomheart::morpion::{
     Action, ActionMode, CoordinateMode, Finished, Identity, Line, Morpion, MorpionError, State,
@@ -267,8 +267,30 @@ impl Session {
                 .map_err(err)?;
             RandomStream::tape(events).map_err(err)
         };
+        let seed_bytes = |seed: u64| {
+            let mut bytes = [0u8; 32];
+            for chunk in bytes.as_chunks_mut::<8>().0 {
+                chunk.copy_from_slice(&seed.to_le_bytes());
+            }
+            bytes
+        };
         let streams = if draws.is_null() {
             RandomStreams::seeded([23; 32])
+        } else if let Some(seeds) = draws.get("seeds") {
+            let seeded = |name: &str, domain: u64| -> Result<RandomStream, String> {
+                let seed = seeds[name]
+                    .as_u64()
+                    .ok_or("each independent seed must be an unsigned integer")?;
+                Ok(RandomStream::seeded(seed_bytes(seed), domain))
+            };
+            RandomStreams {
+                selection: seeded("selection", 0)?,
+                allocation: seeded("allocation", 1)?,
+                continuation: seeded("continuation", 2)?,
+            }
+        } else if let Some(seed) = draws.get("seed") {
+            let seed = seed.as_u64().ok_or("seed must be an unsigned integer")?;
+            RandomStreams::seeded(seed_bytes(seed))
         } else {
             RandomStreams {
                 selection: stream("selection")?,
@@ -395,9 +417,29 @@ impl Session {
         self.advance_until(None)
     }
     pub fn advance_until(&mut self, stop_after: Option<usize>) -> Result<J, String> {
+        self.advance_with_resources(stop_after, None, None, || None)
+    }
+    /// Application-owned resources are observed before admission and each further
+    /// decision. Accepted prefixes settle through the ordinary evaluation protocol.
+    pub fn advance_with_resources(
+        &mut self,
+        stop_after: Option<usize>,
+        max_new_nodes: Option<usize>,
+        max_edges: Option<usize>,
+        mut resource_stop: impl FnMut() -> Option<String>,
+    ) -> Result<J, String> {
         self.invalidate_observation()?;
         let t = Instant::now();
         let mut calls = 0;
+        let mut resource_reason = None;
+        let remaining_nodes = self.limits.nodes as usize - self.search.node_count();
+        let remaining_edges = self.limits.edges as usize - self.search.edge_count();
+        // Every newly created node may require one external prediction. This is
+        // an explicit transport capacity, not an artificial rollout horizon.
+        let node_budget = max_new_nodes
+            .unwrap_or(remaining_nodes)
+            .min(remaining_nodes);
+        let evaluation_limited = node_budget > 4096;
         let r = self
             .search
             .advance_rollouts(
@@ -408,21 +450,117 @@ impl Session {
                     ..RolloutConfig::default()
                 },
                 RolloutBudget {
-                    max_edges: 10000,
-                    max_new_nodes: Some(4096),
+                    max_edges: max_edges.unwrap_or(remaining_edges).min(remaining_edges),
+                    max_new_nodes: Some(node_budget.min(4096)),
                 },
                 || {
-                    let stopped = stop_after.is_some_and(|n| calls >= n);
+                    let reason = resource_stop().or_else(|| {
+                        stop_after
+                            .is_some_and(|n| calls >= n)
+                            .then(|| "controlled_stop_after".to_string())
+                    });
                     calls += 1;
+                    let stopped = reason.is_some();
+                    if stopped {
+                        resource_reason = reason;
+                    }
                     stopped
                 },
             )
             .map_err(err)?;
         self.search_s += t.elapsed().as_secs_f64();
-        let selected = self.search.last_linoo_selection();
-        Ok(
-            json!({"selected":selected.map(|s|[s.node.index() as u64,s.depth as u64,s.rank as u64]),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"new_nodes":r.report.progress.new_nodes,"paths":r.report.paths.iter().map(|p|json!([p.extra_steps,p.traversals,format!("{:?}",p.stop)])).collect::<Vec<_>>()}),
-        )
+        let selected = self
+            .search
+            .last_linoo_selection()
+            .filter(|_| !r.report.allocations.is_empty());
+        let selection = selected.map(|s| {
+            json!({
+                "parent_id": s.node.index().to_string(), "parent_depth": s.depth,
+                "ordinal": s.step, "parity": if s.step % 2 == 1 { "odd" } else { "even" },
+                "rank": s.rank, "frontier_count": s.candidate_count,
+                "direct_value": r.report.selected_direct.map(|v| v.score.get()),
+                "effective_value": s.candidate.value.score.get(),
+                "value_source": match s.candidate.source {
+                    CandidateSource::Direct => "direct_self",
+                    CandidateSource::TreeChild => "tree_child",
+                },
+            })
+        });
+        self.frames.update(&self.search);
+        let allocations: Vec<_> = r.report.allocations.iter().map(|a| {
+            let projected: Vec<_> = self.frames.actions(
+                &self.search,
+                a.parent,
+                a.candidates.iter().map(|edge| {
+                    self.search.node(edge.parent).unwrap().actions()[edge.action_index]
+                }),
+            ).into_iter().map(|action| action.tuple()).collect();
+            json!({
+                "parent_id": a.parent.index().to_string(),
+                "candidate_actions": &projected,
+                "candidate_children": a.candidates.iter().map(|e| e.child.index().to_string()).collect::<Vec<_>>(),
+                "selected_actions": a.selected.iter().map(|&i| projected[i]).collect::<Vec<_>>(),
+            })
+        }).collect();
+        let paths: Vec<_> = r.report.paths.iter().map(|p| {
+            let endpoint = self.search.node(p.endpoint).unwrap();
+            let initial_index = r.report.allocations[p.allocation_index].candidates.iter()
+                .position(|edge| *edge == p.initial).unwrap();
+            let (stop, reason) = match p.stop {
+                RolloutStop::Terminal => ("terminal", None),
+                RolloutStop::StepLimit => ("max_extra_steps", None),
+                RolloutStop::ExistingNode => ("existing_node", None),
+                RolloutStop::BranchBudget => ("branch_budget_exhausted", None),
+                RolloutStop::NodeBudget => (
+                    "resource_interrupted",
+                    Some(if evaluation_limited { "evaluation_window_capacity" } else { "unique_node_capacity" }),
+                ),
+                RolloutStop::Resource => ("resource_interrupted", resource_reason.as_deref()),
+            };
+            json!({
+                "allocation_index": p.allocation_index,
+                "initial_action": allocations[p.allocation_index]["candidate_actions"][initial_index],
+                "initial_child_id": p.initial.child.index().to_string(),
+                "extra_decisions": p.extra_steps, "created_node_count": p.created_nodes,
+                "extra_edge_count": p.new_edges, "traversal_count": p.traversals,
+                "endpoint_id": p.endpoint.index().to_string(), "endpoint_depth": endpoint.depth(),
+                "is_terminal": matches!(endpoint.status(), Status::Terminal(_)),
+                "stop_reason": stop, "resource_stop_reason": reason,
+                "k64": p.k64.map(|k| json!({"node_id": k.node.index().to_string(), "depth": k.depth, "is_terminal": k.terminal})),
+            })
+        }).collect();
+        Ok(json!({
+            "selected": self.search.last_linoo_selection().map(|s| [s.node.index() as u64, s.depth as u64, s.rank as u64]),
+            "nodes": self.search.node_count(), "edges": self.search.edge_count(),
+            "new_nodes": r.report.progress.new_nodes,
+            "paths": r.report.paths.iter().map(|p| json!([p.extra_steps,p.traversals,format!("{:?}",p.stop)])).collect::<Vec<_>>(),
+            "scientific": {
+                "selection": selection,
+                "requested_initial_count": r.report.initial_progress.new_edges,
+                "executed_initial_count": r.report.initial_progress.new_edges,
+                "created_node_count": r.report.progress.new_nodes,
+                "extra_edge_count": r.report.progress.new_edges - r.report.initial_progress.new_edges,
+                "traversal_count": r.report.paths.iter().map(|p| p.traversals).sum::<usize>(),
+                "allocations": allocations, "paths": paths,
+            },
+        }))
+    }
+    pub fn replace_inputs(
+        &mut self,
+        contract: &str,
+        subset: &str,
+        max_tokens: usize,
+    ) -> Result<(), String> {
+        if !matches!(subset, "geometry" | "entity25" | "entity25_relations") {
+            features::subset(subset, &[0.0; 41]).ok_or("unknown subset")?;
+        }
+        if max_tokens == 0 || max_tokens > 1536 {
+            return Err("invalid entity token bound".into());
+        }
+        self.replace(contract)?;
+        self.subset = subset.to_string();
+        self.max_tokens = max_tokens;
+        Ok(())
     }
     pub fn replace(&mut self, contract: &str) -> Result<(), String> {
         self.invalidate_observation()?;
@@ -931,6 +1069,138 @@ mod tests {
             let restored =
                 Session::restore(&s.snapshot().unwrap(), "replacement", "restored-shared").unwrap();
             assert_eq!(s.observe(), restored.observe());
+        }
+    }
+    #[test]
+    fn consumer_seeded_input_rebinding_and_restore() {
+        for variant in ["5T", "5D"] {
+            let mut s = Session::new(&json!({"variant":variant,"subset":"handcrafted_41","contract":"seed-model","session":"seeded-inputs","opening":"all_children"})).unwrap();
+            resolve(&mut s, 1.0);
+            s.configure(&json!({"seed": 917})).unwrap();
+            s.advance().unwrap();
+            resolve(&mut s, 1.0);
+            let before = s.observe();
+            s.replace_inputs("candidate20", "handcrafted_20_core", 1536)
+                .unwrap();
+            assert_eq!(before, s.observe());
+            assert!(s.request().unwrap().is_none());
+            s.advance().unwrap();
+            let request = s.request().unwrap().unwrap();
+            assert_eq!(request.columns, 20);
+            let binding = (
+                s.contract.clone(),
+                s.subset.clone(),
+                s.search.evaluator_generation(),
+            );
+            assert!(s.replace_inputs("invalid", "handcrafted_41", 1537).is_err());
+            assert_eq!(
+                binding,
+                (
+                    s.contract.clone(),
+                    s.subset.clone(),
+                    s.search.evaluator_generation()
+                )
+            );
+            s.apply(&request.token, &vec![0.25; request.rows], &request.nodes)
+                .unwrap();
+            let mut restored =
+                Session::restore(&s.snapshot().unwrap(), "candidate20", "cold-inputs").unwrap();
+            assert_ne!(
+                s.source().unwrap()["epoch"],
+                restored.source().unwrap()["epoch"]
+            );
+            for _ in 0..2 {
+                assert_eq!(s.advance().unwrap(), restored.advance().unwrap());
+                resolve(&mut s, 0.25);
+                resolve(&mut restored, 0.25);
+                assert_eq!(s.observe(), restored.observe());
+            }
+        }
+    }
+
+    #[test]
+    fn consumer_scientific_rollout_resources_and_independent_seeds() {
+        for variant in ["5T", "5D"] {
+            let mut s = Session::new(&json!({
+                "variant": variant, "subset": "handcrafted_41",
+                "contract": "scientific-model", "session": "scientific",
+                "opening": "selective_natural", "max_nodes": 1000,
+            }))
+            .unwrap();
+            resolve(&mut s, 0.25);
+            s.configure(&json!({"seeds": {
+                "selection": 7, "allocation": 29, "continuation": 11,
+            }}))
+            .unwrap();
+            let before = s.snapshot().unwrap();
+            assert_eq!(
+                s.advance_with_resources(None, Some(1), None, || None)
+                    .unwrap_err(),
+                "InitialBatchRefused"
+            );
+            assert_eq!(s.snapshot().unwrap(), before);
+            assert_eq!(
+                s.advance_with_resources(None, None, Some(0), || None)
+                    .unwrap_err(),
+                "InitialBatchRefused"
+            );
+            assert_eq!(s.snapshot().unwrap(), before);
+            assert_eq!(
+                s.advance_with_resources(None, None, None, || Some("cancelled".into()))
+                    .unwrap_err(),
+                "InitialResourceRefused"
+            );
+            assert_eq!(s.snapshot().unwrap(), before);
+
+            let mut calls = 0;
+            let report = s
+                .advance_with_resources(None, None, None, || {
+                    calls += 1;
+                    (calls > 1).then(|| "original_deadline".to_string())
+                })
+                .unwrap();
+            let scientific = &report["scientific"];
+            let selection = &scientific["selection"];
+            assert_eq!(selection["ordinal"], 1);
+            assert_eq!(selection["parity"], "odd");
+            assert_eq!(selection["parent_id"], "0");
+            assert_eq!(selection["direct_value"], 0.25);
+            assert_eq!(selection["effective_value"], 0.25);
+            assert_eq!(selection["value_source"], "direct_self");
+            assert_eq!(
+                scientific["requested_initial_count"],
+                scientific["executed_initial_count"]
+            );
+            assert!(scientific["executed_initial_count"].as_u64().unwrap() > 1);
+            let paths = scientific["paths"].as_array().unwrap();
+            assert_eq!(paths.len(), 1);
+            assert_eq!(paths[0]["extra_decisions"], 0);
+            assert_eq!(paths[0]["created_node_count"], 1);
+            assert_eq!(paths[0]["stop_reason"], "resource_interrupted");
+            assert_eq!(paths[0]["resource_stop_reason"], "original_deadline");
+            assert_eq!(paths[0]["endpoint_depth"], 1);
+            assert!(paths[0]["k64"].is_null());
+            assert!(s.search.pending_evaluation().is_some());
+            assert_eq!(
+                s.search
+                    .random_streams()
+                    .unwrap()
+                    .continuation
+                    .draws_consumed(),
+                0
+            );
+            resolve(&mut s, 0.25);
+            let mut cold = Session::restore(
+                &s.snapshot().unwrap(),
+                "scientific-model",
+                "cold-scientific",
+            )
+            .unwrap();
+            // Same saved independent streams, without reseeding after restoration.
+            assert_eq!(s.advance().unwrap(), cold.advance().unwrap());
+            resolve(&mut s, 0.25);
+            resolve(&mut cold, 0.25);
+            assert_eq!(s.observe(), cold.observe());
         }
     }
 }
