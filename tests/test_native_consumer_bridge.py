@@ -47,7 +47,7 @@ def satisfy(np: Any, search: Any, bank: Any) -> Any:
         rows = np.frombuffer(r["data"], dtype=np.float32).reshape(
             r["rows"], r["columns"]
         )
-        search.apply(r["token"], bank.predict(rows))
+        search.apply(r["token"], bank.predict(rows), r["nodes"])
     return r
 
 
@@ -66,17 +66,17 @@ def test_owned_buffers_and_atomic_refusals(optional_bridge: Any) -> None:
         np.full(len(values), np.nan, dtype=np.float32),
     ):
         with pytest.raises((ValueError, BufferError)):
-            search.apply(r["token"], wrong)
+            search.apply(r["token"], wrong, r["nodes"])
         assert search.observe() == before
     with pytest.raises(ValueError):
         search.snapshot()
     other = new(native, bank)
     other.request()
     with pytest.raises(ValueError):
-        other.apply(r["token"], values)
+        other.apply(r["token"], values, r["nodes"])
     search.replace(bank.identity)
     with pytest.raises(ValueError):
-        search.apply(r["token"], values)
+        search.apply(r["token"], values, r["nodes"])
     replacement = satisfy(np, search, bank)
     assert replacement["token"] != r["token"]
     saved = bytes(r["data"])
@@ -86,7 +86,7 @@ def test_owned_buffers_and_atomic_refusals(optional_bridge: Any) -> None:
     assert pending["rows"] > 1
     strided = np.zeros(pending["rows"] * 2, dtype=np.float32)[::2]
     with pytest.raises(ValueError):
-        search.apply(pending["token"], strided)
+        search.apply(pending["token"], strided, pending["nodes"])
     satisfy(np, search, bank)
     del search
     assert bytes(r["data"]) == saved  # storage survives graph mutation/destruction
@@ -209,3 +209,146 @@ def test_terminal_bypasses_model(optional_bridge: Any) -> None:
     search.restore(search.snapshot(), bank.identity, uuid.uuid4().hex)
     assert search.request() is None
     assert bank.metrics["requested"] == 0
+
+
+def test_labelled_replies_cancellation_and_retry(optional_bridge: Any) -> None:
+    """Row labels refuse reorder/duplication; cancellation invalidates only the reply."""
+    np, bank_type, native = optional_bridge
+    bank = bank_type("linear")
+    search = new(native, bank)
+    satisfy(np, search, bank)
+    search.configure("null")
+    settled = search.snapshot()
+    with pytest.raises(ValueError, match="InitialResourceRefused"):
+        search.advance(stop_after=0)
+    assert search.snapshot() == settled  # includes all three RNGs
+    search.advance(stop_after=1)  # admitted initial work survives interruption
+    request = search.request()
+    assert request["rows"] > 1
+    before = search.observe()
+    values = np.zeros(request["rows"], dtype=np.float32)
+    for nodes in (request["nodes"][::-1], [request["nodes"][0]] * request["rows"]):
+        with pytest.raises(ValueError):
+            search.apply(request["token"], values, nodes)
+        assert search.observe() == before
+    search.cancel_inference()
+    with pytest.raises(ValueError):
+        search.apply(request["token"], values, request["nodes"])
+    with pytest.raises(ValueError):
+        search.snapshot()
+    retry = search.request()
+    assert retry["token"] != request["token"]
+    assert retry["nodes"] == request["nodes"]
+    assert bytes(retry["data"]) == bytes(request["data"])
+    search.apply(retry["token"], values, retry["nodes"])
+    with pytest.raises(ValueError):
+        search.apply(retry["token"], values, retry["nodes"])
+    snapshot = search.snapshot()
+    cold = new(native, bank)
+    cold.restore(snapshot, bank.identity, uuid.uuid4().hex)
+    for owner in (search, cold):
+        owner.advance()
+        satisfy(np, owner, bank)
+    assert cold.snapshot() == search.snapshot()
+
+
+def test_model_exception_keeps_pending_work_retryable(
+    optional_bridge: Any, monkeypatch: Any
+) -> None:
+    """An inference exception never accepts partial predictions or consumes a new step."""
+    _, bank_type, _ = optional_bridge
+    from examples.native_consumer.native_search import Extension, NativeSearch
+
+    bank = bank_type("linear")
+    peer = Extension(Path(os.environ["ANEMONE_NATIVE_EXTENSION"]))
+    control_peer = Extension(Path(os.environ["ANEMONE_NATIVE_EXTENSION"]))
+    try:
+        search = NativeSearch(dict(variant="5D"), bank, peer)
+        control = NativeSearch(dict(variant="5D"), bank, control_peer)
+        original = bank.predict
+
+        def fail(_rows: Any) -> Any:
+            message = "synthetic inference interruption"
+            raise RuntimeError(message)
+
+        monkeypatch.setattr(bank, "predict", fail)
+        with pytest.raises(RuntimeError, match="synthetic inference"):
+            search.advance()
+        with pytest.raises(ValueError):
+            search.snapshot()
+        monkeypatch.setattr(bank, "predict", original)
+        search.cancel_inference()
+        search.evaluate()
+        control.advance()
+        assert search.observe() == control.observe()
+        assert search.snapshot() == control.snapshot()
+    finally:
+        peer.close()
+        control_peer.close()
+
+
+def test_independent_threads_and_safe_owner_transfer(optional_bridge: Any) -> None:
+    """Independent searches and serial owner transfer do not rely on thread-local drops."""
+    from array import array
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, _, native = optional_bridge
+    config = dict(variant="5D", subset="handcrafted_41", contract="thread-test")
+
+    def run(index: int) -> bytes:
+        search = native(json.dumps(dict(config, session=str(index))))
+        for step in range(3):
+            request = search.request()
+            search.apply(
+                request["token"], array("f", [1] * request["rows"]), request["nodes"]
+            )
+            if step == 0:
+                search.configure("null")
+            if step < 2:
+                search.advance()
+        return search.snapshot()
+
+    foreign = native(json.dumps(dict(config, session="main")))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a, b = list(pool.map(run, [0, 1]))
+        assert pool.submit(foreign.observe).result() == foreign.observe()
+    assert a == b
+
+
+def test_arbitrary_geometry_root_is_exported_in_supplied_frame(
+    optional_bridge: Any,
+) -> None:
+    """Custom sparse starting geometry survives canonical storage and cold recovery."""
+    from array import array
+
+    _, _, native = optional_bridge
+    root = dict(points=[[0, 0], [1, 0], [2, 0], [3, 0]], lines=[])
+    config = dict(
+        variant="5D",
+        subset="geometry",
+        contract="geometry",
+        session="custom",
+        root=root,
+    )
+    owner = native(json.dumps(config))
+    first = owner.request()
+    row = json.loads(first["geometry"])[0]
+    assert row == dict(variant="5D", **root)
+    owner.apply(first["token"], array("f", [0]), first["nodes"])
+    owner.configure("null")
+    snapshot = owner.snapshot()
+    owner.restore(snapshot, "geometry", "fresh-custom")
+    population = json.loads(owner.eligible())
+    owner.refresh(population["epoch"], population["nodes"], 1)
+    fresh = owner.request()
+    with pytest.raises(ValueError):
+        owner.apply(first["token"], array("f", [0]), first["nodes"])
+    assert fresh["geometry"] == first["geometry"]
+    owner.apply(fresh["token"], array("f", [0]), fresh["nodes"])
+    owner.advance()
+    pending = owner.request()
+    if pending:
+        owner.apply(
+            pending["token"], array("f", [0] * pending["rows"]), pending["nodes"]
+        )
+    assert json.loads(owner.observe())["edges"]

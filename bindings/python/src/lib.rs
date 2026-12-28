@@ -7,6 +7,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes, PyDict};
 use serde_json::Value as J;
+use std::sync::Mutex;
 fn error(e: impl std::fmt::Display) -> PyErr {
     PyValueError::new_err(e.to_string())
 }
@@ -17,24 +18,32 @@ fn json(text: &str) -> PyResult<J> {
     serde_json::from_str(text).map_err(error)
 }
 
-/// One graph owner on its creating Python thread. Buffers never borrow the graph.
-#[pyclass(unsendable)]
+/// PyO3's exclusive mutable borrow serializes access, including detached native work.
+/// The Send-only session can be transferred/dropped safely on any Python thread.
+#[pyclass]
 struct MorpionSearch {
-    inner: session::Session,
+    inner: Mutex<session::Session>,
+}
+impl MorpionSearch {
+    fn session(&mut self) -> &mut session::Session {
+        // Never lock: &mut self is already exclusive. Mutex supplies Sync for the
+        // Send-only game counters; no lock is acquired or held across Python calls.
+        self.inner.get_mut().expect("session mutex is never locked")
+    }
 }
 #[pymethods]
 impl MorpionSearch {
     #[new]
     fn new(config: &str) -> PyResult<Self> {
         Ok(Self {
-            inner: session::Session::new(&json(config)?).map_err(error)?,
+            inner: Mutex::new(session::Session::new(&json(config)?).map_err(error)?),
         })
     }
     fn configure(&mut self, draws: &str) -> PyResult<()> {
-        self.inner.configure(&json(draws)?).map_err(error)
+        self.session().configure(&json(draws)?).map_err(error)
     }
     fn request<'py>(&mut self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
-        let Some(r) = self.inner.request().map_err(error)? else {
+        let Some(r) = py.detach(|| self.session().request()).map_err(error)? else {
             return Ok(None);
         };
         let data = PyByteArray::new_with(py, r.data.len() * 4, |bytes| {
@@ -50,44 +59,76 @@ impl MorpionSearch {
         d.set_item("data", data)?;
         d.set_item("nodes", r.nodes)?;
         d.set_item("depths", r.depths)?;
+        d.set_item("geometry", r.geometry.map(|g| g.to_string()))?;
         Ok(Some(d))
     }
-    fn apply(&mut self, py: Python<'_>, token: &str, scores: PyBuffer<f32>) -> PyResult<()> {
+    fn apply(
+        &mut self,
+        py: Python<'_>,
+        token: &str,
+        scores: PyBuffer<f32>,
+        nodes: Vec<u32>,
+    ) -> PyResult<()> {
         if scores.dimensions() != 1 || !scores.is_c_contiguous() || scores.item_count() > 4096 {
             return Err(error(
                 "scores require at most 4096 contiguous float32 values",
             ));
         }
         // Safe bounded copy; do not retain Python memory across graph mutation.
-        self.inner.apply(token, &scores.to_vec(py)?).map_err(error)
+        let values = scores.to_vec(py)?;
+        py.detach(|| self.session().apply(token, &values, &nodes))
+            .map_err(error)
     }
-    fn advance(&mut self) -> PyResult<String> {
-        Ok(self.inner.advance().map_err(error)?.to_string())
+    #[pyo3(signature = (stop_after=None))]
+    fn advance(&mut self, py: Python<'_>, stop_after: Option<usize>) -> PyResult<String> {
+        Ok(py
+            .detach(|| {
+                if stop_after.is_none() {
+                    self.session().advance()
+                } else {
+                    self.session().advance_until(stop_after)
+                }
+            })
+            .map_err(error)?
+            .to_string())
+    }
+    fn cancel_inference(&mut self) {
+        self.session().cancel_inference();
     }
     fn replace(&mut self, contract: &str) -> PyResult<()> {
-        self.inner.replace(contract).map_err(error)
+        self.session().replace(contract).map_err(error)
     }
-    fn recommendation(&self) -> PyResult<String> {
-        Ok(self.inner.recommendation().map_err(error)?.to_string())
+    fn recommendation(&mut self) -> PyResult<String> {
+        Ok(self.session().recommendation().map_err(error)?.to_string())
     }
-    fn eligible(&self) -> String {
-        self.inner.eligible().to_string()
+    fn eligible(&mut self) -> String {
+        self.session().eligible().to_string()
     }
     fn refresh(&mut self, epoch: &str, nodes: Vec<u32>, limit: usize) -> PyResult<()> {
-        self.inner.refresh(epoch, &nodes, limit).map_err(error)
+        self.session().refresh(epoch, &nodes, limit).map_err(error)
     }
-    fn observe(&self) -> String {
-        self.inner.observe().to_string()
+    fn observe(&mut self) -> String {
+        self.session().observe().to_string()
     }
-    fn metrics(&self) -> String {
-        self.inner.metrics().to_string()
+    fn metrics(&mut self) -> String {
+        self.session().metrics().to_string()
     }
-    fn snapshot<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        Ok(PyBytes::new(py, &self.inner.snapshot().map_err(error)?))
+    fn snapshot<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let inner = self.session();
+        let bytes = py.detach(move || inner.snapshot()).map_err(error)?;
+        Ok(PyBytes::new(py, &bytes))
     }
-    fn restore(&mut self, bytes: &[u8], contract: &str, session: &str) -> PyResult<()> {
-        let restored = session::Session::restore(bytes, contract, session).map_err(error)?;
-        self.inner = restored;
+    fn restore(
+        &mut self,
+        py: Python<'_>,
+        bytes: &[u8],
+        contract: &str,
+        session: &str,
+    ) -> PyResult<()> {
+        let restored = py
+            .detach(|| session::Session::restore(bytes, contract, session))
+            .map_err(error)?;
+        *self.session() = restored;
         Ok(())
     }
 }

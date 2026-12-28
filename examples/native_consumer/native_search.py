@@ -87,7 +87,11 @@ class NativeSearch:
             session=uuid.uuid4().hex,
             contract=bank.identity,
             subset=(
-                "handcrafted_20_core" if bank.kind == "mlp20" else "handcrafted_41"
+                "geometry"
+                if bank.kind in {"transformer", "relational"}
+                else "handcrafted_20_core"
+                if bank.kind == "mlp20"
+                else "handcrafted_41"
             ),
         )
         self.evaluate()
@@ -106,7 +110,23 @@ class NativeSearch:
             return
         self.windows.append(request["rows"])
         started = time.perf_counter()
-        if isinstance(request["data"], bytearray):
+        if request.get("geometry") is not None:
+            from chipiron.environments.morpion.types import MorpionState
+
+            from examples.native_neural.geometry import state_from_geometry
+
+            geometry = request["geometry"]
+            if isinstance(geometry, str):
+                geometry = json.loads(geometry)
+            states = [
+                MorpionState.from_atomheart_state(
+                    state_from_geometry(row["variant"], row["points"], row["lines"])
+                )
+                for row in geometry
+            ]
+            self.conversion_s += time.perf_counter() - started
+            rows = self.bank.prepare(states)
+        elif isinstance(request["data"], bytearray):
             rows = np.frombuffer(request["data"], dtype=np.float32).reshape(
                 request["rows"], request["columns"]
             )
@@ -114,9 +134,16 @@ class NativeSearch:
             rows = np.asarray(request["data"], dtype=np.float32).reshape(
                 request["rows"], request["columns"]
             )
-        self.conversion_s += time.perf_counter() - started
+        if request.get("geometry") is None:
+            self.conversion_s += time.perf_counter() - started
         scores = self.bank.predict(rows)
-        self.transport.call("apply", token=request["token"], scores=scores)
+        self.transport.call(
+            "apply", token=request["token"], scores=scores, nodes=request["nodes"]
+        )
+
+    def cancel_inference(self) -> None:
+        """Reject the outstanding response; retry evaluation before advancing or saving."""
+        self.transport.call("cancel_inference")
 
     def advance(self) -> dict[str, Any]:
         """Perform one native search decision and its dependent evaluations."""
