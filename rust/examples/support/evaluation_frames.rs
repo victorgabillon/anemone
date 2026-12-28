@@ -75,6 +75,7 @@ impl Frames {
     /// Project actions to the representatives used by this physical discovery
     /// state, preserving their actual search order. Resolve symmetries once per
     /// parent, without changing search decisions or retaining another inventory.
+    #[allow(dead_code)] // Shared neural example needs states, not scientific action reports.
     pub fn actions<G: Game<State = State, Action = Action, Error = MorpionError>>(
         &mut self,
         search: &Search<G>,
