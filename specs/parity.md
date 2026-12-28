@@ -275,3 +275,17 @@ change masks, ordering, target scaling, inference framework or model identity.
 Near-capacity warm/cold refusals are not counted as admitted expansions. Native
 scientific publication, B3 adoption and cross-backend checkpoint migration are
 not implemented or qualified. The independent Python 0.9.1 candidate is preserved.
+
+
+### R21 bounded observation projection
+
+Native bridge observations preserve creation IDs, depth, parallel incoming and
+outgoing edges, separate values/certainty/evaluator revisions and optional PVs.
+Physical first-discovery frames remain distinct from canonical state identity.
+A settled source fence is mandatory; restoration changes public epoch, not
+persistent prediction-write receipts. Equal-value writes are observable.
+Python and native application projections compare detached training records and
+value contracts on both Morpion variants. Python's legacy terminal-birth
+`all_branches_generated=False` is normalized by the application projection;
+native structural opening completeness is true for terminal states. No scientific
+acceptance or complete learning-cycle parity is implied by these DTO tests.

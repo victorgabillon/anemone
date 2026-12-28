@@ -344,3 +344,36 @@ against the allowance. The shared coordination handoff records ownership and hol
 No package release, Chipiron publication, production activation, B3 access,
 historical migration, training or scientific launch occurred. Native Valanga,
 Atomheart and Anemone remain independently usable without Python or Torch.
+
+
+## Bounded scientific observations (R21)
+
+The optional development bridge exposes `source()`,
+`observation_page(epoch, revision, start, limit, ...)` and
+`observation_nodes(epoch, revision, ids, ...)`. These read the existing native
+arena; they never create a second graph. Page order is creation ID; selected
+queries preserve the requested order. Each response repeats its source fence.
+Callers must reject a changed source before using a prepared cohort.
+
+Rows carry depth, separate direct/tree/effective values and certainty, effective
+source, opening completeness, terminal evidence, prediction/evaluator/PV
+revisions, and ordered incoming/outgoing edges. Parallel edges remain distinct.
+`include_edges=False` omits adjacency and skips its traversal. State geometry,
+first-discovery physical geometry and principal variations are independently
+optional; scalar-only reads do not reconstruct those payloads. Application
+Dataset ordering and scientific provenance remain consumer responsibilities.
+
+A page is limited to 4,096 rows and 16 MiB. Requested PVs have a separate 4,096
+edge limit. A wide response fails rather than silently truncating evidence.
+Queries require settled evaluation and the exact epoch/revision. Mutation
+attempts conservatively invalidate a fence. Equal-score prediction writes still
+advance each node's prediction revision. Model-only activation preserves old
+values and their evaluator identities. Cold restoration preserves those node
+revisions and allocates a fresh public epoch; consumers must supply a fresh
+session namespace across processes (for example a UUID).
+
+These are experimental Morpion bridge DTOs, not a production scientific
+acceptance protocol. The independent Rust search API remains unchanged and
+requires neither Python nor Torch. `consumer_observation` covers native bounded
+reads/fences; `test_native_observation.py` additionally exercises the actual
+optional PyO3 transport when `ANEMONE_NATIVE_EXTENSION` is explicitly supplied.
