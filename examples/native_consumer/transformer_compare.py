@@ -1,6 +1,7 @@
 """Bounded real Transformer search comparison; geometry stays in existing Python converters."""
 
 import argparse
+import gc
 import hashlib
 import json
 import logging
@@ -132,6 +133,9 @@ def main() -> None:
             if not args.verify_only:
                 for repeat in range(args.repeat):
                     for backend in ("python", "rust"):
+                        # Match R14: discard prior cyclic search owners outside
+                        # the next backend's clock; natural in-run GC stays on.
+                        gc.collect()
                         result, final, _ = run_one(
                             backend,
                             mode,
