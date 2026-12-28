@@ -278,7 +278,7 @@ impl MorpionSearch {
 #[pymodule]
 fn anemone_native_consumer(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let abi = env!("ANEMONE_PYTHON_ABI");
-    if !m.py().version().starts_with(&format!("{abi}.")) {
+    if !Python::version_str().starts_with(&format!("{abi}.")) {
         return Err(pyo3::exceptions::PyImportError::new_err(format!(
             "native bridge was built for Python {abi}; rebuild with PYO3_PYTHON pointing to this interpreter"
         )));
