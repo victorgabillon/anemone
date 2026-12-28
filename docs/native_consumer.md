@@ -11,6 +11,12 @@ Growth benefit is modest. Production Chipiron adoption, EMA integration and pack
 publication remain separate decisions. The independently releasable Python 0.9.1
 candidate is unchanged.
 
+The native CI job also builds the optional bridge and runs
+`python -I bindings/python/smoke.py PATH_TO_EXTENSION`. This boundary check uses
+only the standard library: no Torch, NumPy, Chipiron or Python Anemone installation.
+It covers owned buffers, invalid replies, generation replacement and cold continuation;
+the actual-model evidence below remains a separate focused local check.
+
 ## Run it
 
 From the Anemone checkout, use sibling Valanga/Atomheart Rust checkouts and the
