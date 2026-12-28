@@ -377,3 +377,133 @@ acceptance protocol. The independent Rust search API remains unchanged and
 requires neither Python nor Torch. `consumer_observation` covers native bounded
 reads/fences; `test_native_observation.py` additionally exercises the actual
 optional PyO3 transport when `ANEMONE_NATIVE_EXTENSION` is explicitly supplied.
+
+## Real learning-cycle comparison (R22–R23)
+
+The local Chipiron `examples/native_shadow/learning_cycle.py` and
+`learning_compare.py` now compose actual Growth, the compact canonical Dataset
+sampler, descendant-derived D supervision, two-candidate PyTorch Training,
+held-out incumbent comparison, model-only activation, EMA 0.1, backup, another
+Growth phase and cold continuation. They reuse the application computations;
+they do not implement a second production Bootstrap scheduler. The runnable
+commands and source-environment requirements are in that example's README.
+
+Each backend owns one graph. The Python baseline uses its real runner and origin
+hooks. Native search supplies bounded detached observations and persistent direct
+write receipts; Chipiron retains EMA, model/optimizer ownership and provenance.
+The shared Dataset reads all scalar contracts and only reconstructs selected
+training states. Certificate extraction still traverses physical state payloads;
+that separate cost is included below, not hidden as diagnostic work.
+
+### Verified bounded work
+
+Two controlled cases use eight Growth operations, two actual learning rounds and
+four intervening Growth operations. The two linear candidates each retain their
+own Adam history (`0 → 6 → 12` optimizer steps), including the losing candidate.
+A settled checkpoint after round one retains all candidate bundles, optimizer
+files, Dataset, certificates, origins and RNG policy. A separate process restores
+it and repeats the next Growth and learning interaction. Python and native each
+pass this cold comparison. Morpion's existing per-round/candidate seed reset is
+unchanged; it is not Integer's continuing candidate RNG policy.
+
+| Controlled case | Final nodes | Terminal certificates, rounds 1 → 2 | EMA stores changed, rounds 1 → 2 |
+|---|---:|---:|---:|
+| 5T, all children | 241 | 0 → 0 | 128 → 0 (repeat suppression) |
+| 5D, selective natural rollout | 679 | 8 → 12 | 125 → 125 |
+
+The 5D first refresh includes a decrease. Both cases match graph topology,
+parallel edges, physical Dataset frames, values/certainty, descendant labels,
+ordered samples, held-out membership, decisions, candidate weight and Adam file
+hashes, certificates and subsequent selections. Maximum observed difference in
+graph scores and Dataset targets is **0.0**; the inherited R8 comparison ceiling
+remains absolute `1e-12`. These are shared typed decision tapes, not independently
+seeded trajectory claims. Earlier R22 5T counterfactual evidence also shows that
+learned activation/reevaluation changes subsequent selection from the same saved
+RNG state; a finite 5D counterfactual did not change its next four choices.
+
+The 5D second validation-population hash differs for a valid representational
+reason: its target-confidence payload contains interned origin indices. Old and
+new `growth_birth` origins occupy opposite table slots because their actual
+artifact/evidence hashes differ. Each original Dataset extraction hash and
+validation-population hash is verified against its own full payload. Comparison
+then resolves the origin index to kind, exact model-weight identity and numerical
+recipe, and compares exact held-out indices and the full scientific row content.
+Original provenance and receipts are retained; they are not rewritten to force
+identical hashes. Cross-backend checkpoint migration is still unsupported.
+
+### Measurements and limits
+
+One sample per case, CPU 11, one Torch intra/inter-op thread, strict CPU numerical
+profile, existing CPython 3.14.10 / Torch 2.16.0+cpu, optional native release bridge.
+Training uses 64 rows, two epochs and batch size 16. These are inexpensive
+functional measurements, not confidence intervals or application-scale promises.
+
+| Measurement | 5T Python | 5T native | 5D selective Python | 5D selective native |
+|---|---:|---:|---:|---:|
+| Growth, both phases, seconds | 0.450 | 0.056 | 3.004 | 0.286 |
+| Dataset, seconds | 0.202 | 0.178 | 1.961 | 1.390 |
+| Training, seconds | 1.215 | 1.214 | 2.065 | 2.063 |
+| Reevaluation + finalization, seconds | 0.397 | 0.434 | 0.663 | 0.762 |
+| Certificate extraction, seconds | 0.036 | 0.060 | 0.689 | 0.870 |
+| Settled checkpoint closure, seconds | 0.204 | 0.007 | 0.397 | 0.015 |
+| Cold restoration, seconds | 0.232 | 0.073 | 0.316 | 0.145 |
+| Complete computational stages + cut/restore, wall seconds | 3.069 | 2.191 | 9.559 | 5.839 |
+| Same stages, CPU seconds | 3.067 | 2.181 | 9.553 | 5.827 |
+| Growth nodes/second | 534 | 4,285 | 226 | 2,369 |
+| Peak process RSS, MiB | 377.2 | 381.9 | 412.3 | 411.6 |
+| Checkpoint closure bytes | 240,498 | 430,701 | 521,116 | 1,291,178 |
+
+The computational total also includes construction, incumbent comparison,
+activation and certificate writing. It excludes imports and full conformance
+graph diagnostics, whose timings are retained separately. The complete warm and
+cold worker processes, including imports/output/diagnostics and the repeated
+second learning round, take **11.10 versus 10.00 seconds** for 5T and **21.37
+versus 15.91 seconds** for 5D. That is a different, explicitly repeated workload.
+
+Growth improves **8.03× / 10.49×**; the computational cycle improves only
+**1.40× / 1.64×**. Identical Torch learning remains dominant. Native reevaluation
+and certificate projection are slightly slower here: application identity and
+physical reconstruction costs remain. Peak RSS is dominated by the shared Python
+and Torch process; these tiny graphs demonstrate no memory reduction. Native
+cuts are larger: the experimental native graph/receipt closure and the compressed
+Python checkpoint are different formats. Faster serialization does not imply
+smaller output or production durability qualification.
+
+Exact workload source is Chipiron `8798b524` and Anemone `ef801cf`, with the
+later comparison-only correction for interned validation identities. Existing
+local receipts are `r23-8798b524-5t-all`, `r23-8798b524-5d-selective` and
+`r23-verified-comparisons.log` in the R audit holder. Both original comparison
+failures were retained. No Training or Growth was repeated merely to recheck the
+corrected identity comparison. Two focused actual-codec recovery/refusal cases
+also pass after the shared finalization refactor.
+
+### Adoption recommendation
+
+Keep the current Python backend default. Integrate the reviewed R18–R20 example
+in its reserved Chipiron slot; review the local R21–R23 source separately. The
+independent Python 0.9.1 candidate remains untouched, and no package publication
+is part of this proposal.
+
+The smallest eventual production change is a factory-selected implementation of
+H's existing search operations, plus bounded scientific observation access for
+Morpion's population consumers. Search owns its graph, backup, evaluator requests
+and backend-specific snapshot; Chipiron owns observation acceptance, EMA, candidate
+training and application recovery. Keep the optional bridge import inside native
+construction. Do not copy the Growth scheduler, export a full graph per operation,
+or reproduce Python node objects around the Rust arena.
+
+Before production adoption, reconcile with C/H's merged runner and source-fencing
+contracts, qualify actual installed producer identities, and exercise the real
+continuous acceptance/publication/recovery path. Current witnesses deliberately
+use experimental source identities and a small explicit learning manifest; they
+do not qualify leases, live-ledger acceptance, crash durability or B3. Learning
+parity here covers linear candidates; actual Transformer inference is covered by
+R18–R20, but Transformer training-cycle parity and larger learning populations
+remain unmeasured. Remove unnecessary certificate state reconstruction before
+considering an additional cache or another inference framework.
+
+H6 Integer Reduction is now R's subsequent milestone, anchored to H's preserved
+`search_backend.py` and Python fixtures at `27aa4f79`. It must preserve the
+application objective, accumulated steps, parallel actions and nonzero offsets,
+then demonstrate two learning rounds, individual Adam histories and cold next
+learning. This transfer does not expand the Morpion parity claim above.

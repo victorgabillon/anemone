@@ -289,3 +289,21 @@ value contracts on both Morpion variants. Python's legacy terminal-birth
 `all_branches_generated=False` is normalized by the application projection;
 native structural opening completeness is true for terminal states. No scientific
 acceptance or complete learning-cycle parity is implied by these DTO tests.
+
+### R22–R23 real application learning (experimental)
+
+Chipiron's controlled two-round examples compare native and Python graph owners
+through the same Dataset, D supervision, real PyTorch candidate Training,
+comparison, model activation and EMA functions. 5T all-child and 5D selective
+profiles match ordered scientific rows, descendant labels, exact held-out
+membership, candidate weight/Adam hashes, terminal certificates and cold next
+learning. Candidate optimizer steps continue independently `0 → 6 → 12`.
+Observed graph-score/target difference is zero; comparison tolerance remains
+absolute `1e-12`. Random choices use shared typed tapes.
+
+Artifact identities remain backend-specific. Original Dataset and population
+hashes are authenticated before resolving interned origin indices to their
+scientific meanings. This is not a relaxation of installed-producer identity or
+authorization for production acceptance. Full continuous-ledger recovery,
+Transformer training cycles and cross-backend checkpoint migration are outside
+this bounded claim. See [measurements and adoption limits](../docs/native_readiness.md#real-learning-cycle-comparison-r22r23).
