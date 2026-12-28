@@ -127,6 +127,8 @@ default branch. For the examples, use the package version in the tutorial.
    :maxdepth: 1
 
    docs/native_rust
+   docs/native_neural
+   specs/morpion-features-v1
    specs/search-v1
    specs/recovery-v1
    specs/stochastic-v1

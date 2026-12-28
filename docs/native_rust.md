@@ -421,7 +421,7 @@ model. It is not a content-authenticated model archive, portable Python checkpoi
 crash-durable publication protocol or Chipiron recovery replacement. Applications
 own those choices and the mapping from model generations to scientific origins.
 
-## Validation and next performance work
+## Validation and later performance work
 
 The local R9–R11 checks cover the following:
 
@@ -446,45 +446,29 @@ cargo +1.99.0 test --manifest-path rust/Cargo.toml --offline --locked --test ree
 cargo +1.99.0 clippy --manifest-path rust/Cargo.toml --offline --locked --all-targets -- -D warnings
 ```
 
-R12 should first measure **native learning/search overhead** using the existing
-R5/R6 controlled-work methodology. Keep a fixed model, explicit selected node lists,
-ordered prediction vectors and saved small 5T/5D graphs; compare future-only
-activation, 1/32-node updates, local observation extraction, complete expansion
-and settled recovery. Also run a separate ordinary seeded trajectory. Report graph
-size, edges, actual updates, recomputed ancestors, frontier width, allocation
-counts/bytes and phase time. Match work before comparing time; the tutorial's
-achieved scores are not a benchmark target.
+The completed next milestone is the [real neural-guided search example](native_neural.md).
+It adds compatible handcrafted inputs, explicit evaluation frames and actual
+Python/Torch inference without changing the engine. Its bounded phase measurements
+separate feature work, conversion, inference, backup and trace overhead.
 
-Start with three bounded questions: how much time is spent shifting/sorting the
-current Linoo frontier vectors, scanning children during backup, and copying or
-canonicalizing game states? Test unchanged, increasing, decreasing and equal-score
-certainty updates on both a small wide shared DAG and ordinary Morpion. Borrowed
-feature extraction should be measured separately from evaluator arithmetic and
-atomic response storage. Capture cold restore and the first subsequent expansion
-separately. Reuse existing profilers/counters and installed tools; do not introduce
-a dependency or new index before a measured bottleneck warrants it.
-
-The first R12 implementation, if justified, should remove one recurring allocation
-or repeated scan through an existing interface. More complex incremental backup
-or rank-index redesign belongs in a separate review. Acceptance requires unchanged
-controlled decisions, draw consumption, proofs, all-parent propagation and restore
-continuation, plus measured time/memory tradeoffs. There is no predetermined
-speedup threshold and no R12 implementation in R9–R11.
+A later approved performance investigation can reuse R5/R6 controlled work to
+measure frontier sorting, backup scans, state copying and canonicalization. Keep
+model inputs, selected nodes, prediction vectors and numerical profiles fixed;
+measure cold restore and subsequent expansion separately. Do not treat tutorial
+achieved scores or trace-heavy demonstration timings as production speedups.
 
 ## Readiness for a future Chipiron backend
 
-This is now an independently usable native **learning/search prototype**: games,
-selection, external ordered evaluation, bounded refresh, observations and settled
-continuation work without Python. It is not yet a drop-in Chipiron Bootstrap
-backend. The next consumer work needs explicit model/feature schemas (41-scalar
-and entity-token profiles), evaluator/EMA provenance and queue ownership,
-application checkpoint/model binding, and equivalent sampling and numerical
-profiles. Those contracts need controlled fixtures before optional inference or
-bindings are considered. Scientific training, promotion, orchestration and durable
-record publication remain in the application; they do not belong in Anemone.
+This is an independently usable native **learning/search prototype**, with an
+optional [actual neural inference demonstration](native_neural.md). Games,
+selection, ordered external evaluation, bounded refresh, observations and settled
+continuation still work without Python. It is not a drop-in Chipiron Bootstrap
+backend. The neural guide proposes R14–R16: consumer/model/frame contracts, a thin
+optional adapter justified by measurements, and separately reviewed shadow adoption.
 
-Python prepared-context installation, recursive frontier refresh ordering, neural
-features, seeded RNG equivalence and historical checkpoint interchange remain
-outside the demonstrated cross-language subset. R6/R7 Python production behavior
-is unchanged. See the [parity inventory](../specs/parity.md) and
-[dynamic contract](../specs/dynamic-evaluation-v1.md) for precise differences.
+Scientific training, promotion, orchestration, evaluator/EMA provenance and durable
+record publication remain application responsibilities. Python prepared-context
+installation, recursive frontier refresh ordering, arbitrary-root evaluation frames,
+seeded RNG equivalence and historical checkpoint interchange are not newly claimed.
+R6/R7 Python production behavior is unchanged. See the [parity inventory](../specs/parity.md)
+and [dynamic contract](../specs/dynamic-evaluation-v1.md) for precise differences.
