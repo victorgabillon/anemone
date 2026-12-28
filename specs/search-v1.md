@@ -166,3 +166,26 @@ an accidental scalar comparison without suppressing winner/proof comparisons.
 See [native settled recovery](recovery-v1.md) for restored continuation. Python
 proof retraction through external exact-evidence replacement, arbitrary multiplayer
 payoffs, stochastic search and asynchronous mutation remain outside this subset.
+
+## Explicit estimated-direct refresh (R16)
+
+`request_reevaluation` and `patch_estimates` retain their existing policy: protect
+all effective exact values. Their `*_with_policy` counterparts accept
+`EstimatePolicy::RefreshEstimatedDirect` for the named Chipiron model-write contract.
+This policy requires an estimated direct slot and protects an exact tree while
+opening is incomplete, even if an estimate hides that tree. A complete exact tree
+may receive a new direct estimate; tree/effective values, outcome and PV remain
+proved. Direct Forced/Terminal values are never overwritten by model estimates.
+
+Both policies share ordered tickets, whole-response validation, generation fencing
+and all-parent propagation. Accepted equal scores advance direct prediction revision
+and generation. Policy chooses a request population; settled recovery needs no new
+core snapshot field because it already retains every value/provenance slot. Caller
+population cursors, model contents and EMA observation ledgers remain external.
+
+A minimal discriminator is IntegerReduction(2): direct9, complete tree1 Forced;
+ordinary refresh skips it, explicit direct refresh writes direct−3 Estimate while
+tree/effective remain1 Forced. `rust/examples/direct_refresh.rs` runs this case.
+`rust/tests/reevaluation.rs` also covers shared parents and cold continuation;
+`tests/test_native_direct_refresh_contract.py` uses actual Python Anemone and
+Chipiron protection/blending, including hidden partial proofs and equal-score writes.

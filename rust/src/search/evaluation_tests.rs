@@ -74,3 +74,27 @@ fn stale_revision_and_exhaustion_refuse_without_mutation() {
     );
     assert!(s.pending.is_none());
 }
+
+#[test]
+fn direct_policy_protects_incomplete_tree_proof_even_if_effective_is_estimated() {
+    let mut s = search();
+    let h = s.find(1, 11).unwrap();
+    let n = &mut s.nodes[h.id.0 as usize];
+    // Discriminating consumer slot combination, including a proof hidden by an
+    // estimate. Current native minimax promotes winning proofs immediately.
+    n.outgoing.clear();
+    n.tree = Some(Value {
+        score: Score::new(1.0).unwrap(),
+        certainty: Certainty::Forced,
+    });
+    n.effective = Some(Value {
+        score: Score::new(9.0).unwrap(),
+        certainty: Certainty::Estimate,
+    });
+    assert!(!EstimatePolicy::RefreshEstimatedDirect.permits(n));
+    assert!(EstimatePolicy::ProtectExactEffective.permits(n));
+    n.outgoing.resize(n.actions.len(), EdgeId(0));
+    assert!(EstimatePolicy::RefreshEstimatedDirect.permits(n));
+    n.direct = n.tree;
+    assert!(!EstimatePolicy::RefreshEstimatedDirect.permits(n));
+}

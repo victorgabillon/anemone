@@ -1,8 +1,8 @@
 #[path = "../examples/support/mod.rs"]
 mod support;
 use anemone::{
-    Admission, Budget, DepthPolicy, ReevaluationScope as Scope, Search, SearchError, Selection,
-    randomness::RandomStreams,
+    Admission, Budget, DepthPolicy, EstimatePolicy, ReevaluationScope as Scope, Search,
+    SearchError, Selection, randomness::RandomStreams,
 };
 use serde_json::{Value as J, json};
 use std::collections::BTreeMap;
@@ -301,4 +301,121 @@ fn reevaluation_and_generation_survive_settled_recovery() {
             restored.snapshot("reevaluation-test-v1").unwrap()
         );
     }
+}
+
+#[test]
+fn explicit_direct_refresh_preserves_complete_tree_proofs_and_shared_parents() {
+    let mut s = graph();
+    open(&mut s, 2, "x");
+    let x = s.find(2, "x".into()).unwrap();
+    let proof = s.node(x).unwrap().tree_value();
+    let old = snapshot(&s);
+    assert!(
+        s.request_reevaluation(Scope::Nodes(&[x]), 1)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        s.patch_estimates(0, &[(x, -3.0)]),
+        Err(SearchError::ExactValue)
+    );
+    assert_eq!(old, snapshot(&s));
+    let old_revision = s.node(x).unwrap().prediction_revision();
+    s.set_evaluator_for_future().unwrap();
+    for score in [-3.0, 100.0, 100.0] {
+        let batch = s
+            .request_reevaluation_with_policy(
+                Scope::Nodes(&[x, x]),
+                1,
+                EstimatePolicy::RefreshEstimatedDirect,
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(batch.tickets.len(), 1);
+        s.apply(batch.response([score]).unwrap()).unwrap();
+        assert_eq!(
+            s.node(x).unwrap().direct_value().unwrap().score.get(),
+            score
+        );
+        assert_eq!(s.node(x).unwrap().tree_value(), proof);
+        assert_eq!(s.node(x).unwrap().effective_value(), proof);
+        assert_eq!(s.node(x).unwrap().evaluator_generation(), Some(1));
+        for (i, (_, node)) in s.nodes().enumerate() {
+            // Every parent's tree/effective value and PV stays proved and unchanged.
+            for slot in [2, 3, 6] {
+                assert_eq!(snapshot(&s)[i][slot], old[i][slot]);
+            }
+            if i == x.index() as usize {
+                continue;
+            }
+            assert_eq!(node.prediction_revision(), old[i][4].as_u64().unwrap());
+        }
+        oracle(&s);
+    }
+    assert_eq!(s.node(x).unwrap().prediction_revision(), old_revision + 3);
+    let terminal = s.find(3, "t".into()).unwrap();
+    assert_eq!(
+        s.patch_estimates_with_policy(
+            1,
+            &[(x, 0.0), (terminal, 0.0)],
+            EstimatePolicy::RefreshEstimatedDirect
+        ),
+        Err(SearchError::ExactValue)
+    );
+    assert_eq!(
+        s.node(x).unwrap().direct_value().unwrap().score.get(),
+        100.0
+    );
+}
+
+#[test]
+fn direct_refresh_and_provenance_survive_cold_restore() {
+    use anemone::{Limits, Objective, recovery::RecoveryProfile};
+    use atomheart::integer_reduction::{IntegerReduction, State};
+    let mut s = Search::new(IntegerReduction, State::new(2).unwrap(), |_, _| 1.0).unwrap();
+    s.evaluate_pending(|_, _| 9.0).unwrap();
+    s.advance(
+        Selection::Uniform,
+        Budget {
+            max_edges: 2,
+            admission: Admission::Complete,
+        },
+    )
+    .unwrap();
+    let root = s.root();
+    s.set_evaluator_for_future().unwrap();
+    s.patch_estimates_with_policy(1, &[(root, -3.0)], EstimatePolicy::RefreshEstimatedDirect)
+        .unwrap();
+    let bytes = s.snapshot("direct-v1").unwrap();
+    let mut cold = Search::restore(
+        IntegerReduction,
+        &bytes,
+        RecoveryProfile {
+            id: "direct-v1",
+            terminal_score: |_, _| 1.0,
+            objective: Objective::Maximize,
+        },
+        Limits::default(),
+    )
+    .unwrap();
+    assert!(cold.node(root).is_err());
+    for owner in [&mut s, &mut cold] {
+        let batch = owner
+            .request_reevaluation_with_policy(
+                Scope::Nodes(&[owner.root()]),
+                1,
+                EstimatePolicy::RefreshEstimatedDirect,
+            )
+            .unwrap()
+            .unwrap();
+        owner.apply(batch.response([-3.0]).unwrap()).unwrap();
+        let n = owner.node(owner.root()).unwrap();
+        assert_eq!(n.direct_value().unwrap().score.get(), -3.0);
+        assert_eq!(n.tree_value().unwrap().score.get(), 1.0);
+        assert_eq!(n.effective_value().unwrap().certainty, Certainty::Forced);
+    }
+    assert_eq!(
+        s.snapshot("direct-v1").unwrap(),
+        cold.snapshot("direct-v1").unwrap()
+    );
 }
