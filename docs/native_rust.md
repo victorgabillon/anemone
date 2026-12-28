@@ -294,7 +294,7 @@ Rust API reference publication on docs.rs remains a later release decision.
 
 A new model does not retroactively change existing predictions:
 
-```rust,ignore
+```rust
 let generation = search.set_evaluator_for_future()?;
 // Existing direct values still carry their original generation.
 if let Some(batch) = search.request_reevaluation(
