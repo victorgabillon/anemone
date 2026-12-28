@@ -464,6 +464,10 @@ impl<G: Game> Search<G> {
     pub fn node_count(&self) -> usize {
         self.nodes.len()
     }
+    /// Configured graph capacity, including the limits retained by a snapshot.
+    pub fn capacity_limits(&self) -> Limits {
+        self.limits
+    }
     pub fn edge_count(&self) -> usize {
         self.edges.len()
     }

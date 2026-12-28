@@ -50,11 +50,27 @@ fn err(e: impl std::fmt::Debug) -> String {
 fn terminal(_: &State, end: &Finished) -> f64 {
     end.moves as f64
 }
-fn limits() -> Limits {
-    Limits {
-        nodes: 10000,
-        edges: 30000,
-    }
+const MAX_SNAPSHOT: usize = 256 * 1024 * 1024;
+const ENVELOPE: &[u8; 8] = b"ANMCNS02";
+fn capacities(config: &J) -> Result<(Limits, usize), String> {
+    let bounded = |name: &str, default: u64, max: u64| -> Result<u64, String> {
+        let n = if config[name].is_null() {
+            default
+        } else {
+            config[name].as_u64().ok_or("invalid capacity")?
+        };
+        if n == 0 || n > max {
+            return Err("capacity outside supported bounds".into());
+        }
+        Ok(n)
+    };
+    Ok((
+        Limits {
+            nodes: bounded("max_nodes", 10000, 100000)? as u32,
+            edges: bounded("max_edges", 30000, 1000000)? as u32,
+        },
+        bounded("max_snapshot_bytes", 16 * 1024 * 1024, MAX_SNAPSHOT as u64)? as usize,
+    ))
 }
 
 /// Timing stays in this optional game wrapper, never in the game/search libraries.
@@ -145,6 +161,8 @@ pub struct Session {
     next_request: u64,
     refresh_policy: EstimatePolicy,
     all_children: bool,
+    limits: Limits,
+    max_snapshot_bytes: usize,
     search_s: f64,
     apply_s: f64,
     frame_s: f64,
@@ -184,7 +202,8 @@ impl Session {
             .filter(|s| !s.is_empty())
             .ok_or("missing contract")?
             .to_string();
-        let search = Search::with_limits(MeasuredGame::new(), canonical.state, terminal, limits())
+        let (limits, max_snapshot_bytes) = capacities(config)?;
+        let search = Search::with_limits(MeasuredGame::new(), canonical.state, terminal, limits)
             .map_err(err)?;
         Ok(Self {
             search,
@@ -195,6 +214,8 @@ impl Session {
             epoch: fresh_epoch(config["session"].as_str().ok_or("missing session")?)?,
             issued: None,
             next_request: 0,
+            limits,
+            max_snapshot_bytes,
             refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
             all_children: match config["opening"].as_str().unwrap_or("selective_natural") {
                 "all_children" => true,
@@ -459,15 +480,50 @@ impl Session {
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         let graph = self.search.snapshot(PROFILE).map_err(err)?;
-        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"graph":graph})).map_err(err)
+        let metadata = serde_json::to_vec(&json!({"version":2,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"max_nodes":self.limits.nodes,"max_edges":self.limits.edges,"max_snapshot_bytes":self.max_snapshot_bytes})).map_err(err)?;
+        if metadata.len() > 16384 || 12 + metadata.len() + graph.len() > self.max_snapshot_bytes {
+            return Err("snapshot exceeds configured capacity".into());
+        }
+        let mut bytes = Vec::with_capacity(12 + metadata.len() + graph.len());
+        bytes.extend(ENVELOPE);
+        bytes.extend((metadata.len() as u32).to_le_bytes());
+        bytes.extend(metadata);
+        bytes.extend(graph);
+        Ok(bytes)
     }
     pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {
-        if bytes.len() > 16 * 1024 * 1024 {
+        if bytes.len() > MAX_SNAPSHOT {
             return Err("oversized snapshot".into());
         }
-        let j: J = serde_json::from_slice(bytes).map_err(err)?;
-        if j["version"] != 1 || j["contract"] != contract {
-            return Err("snapshot version/model/numerical contract mismatch".into());
+        let (j, graph): (J, std::borrow::Cow<'_, [u8]>) = if bytes.starts_with(ENVELOPE) {
+            let raw = bytes.get(8..12).ok_or("truncated envelope")?;
+            let length = u32::from_le_bytes(raw.try_into().unwrap()) as usize;
+            if length > 16384 {
+                return Err("oversized snapshot metadata".into());
+            }
+            let data = bytes.get(12..12 + length).ok_or("truncated metadata")?;
+            let j: J = serde_json::from_slice(data).map_err(err)?;
+            if j["version"] != 2 {
+                return Err("unsupported envelope version".into());
+            }
+            (j, std::borrow::Cow::Borrowed(&bytes[12 + length..]))
+        } else {
+            if bytes.len() > 16 * 1024 * 1024 {
+                return Err("oversized legacy snapshot".into());
+            }
+            let j: J = serde_json::from_slice(bytes).map_err(err)?;
+            if j["version"] != 1 {
+                return Err("unsupported legacy envelope".into());
+            }
+            let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
+            (j, std::borrow::Cow::Owned(graph))
+        };
+        if j["contract"] != contract {
+            return Err("snapshot model/numerical contract mismatch".into());
+        }
+        let (limits, max_snapshot_bytes) = capacities(&j)?;
+        if bytes.len() > max_snapshot_bytes {
+            return Err("snapshot exceeds configured capacity".into());
         }
         let root_frame = Symmetry::from_index(
             j["root_frame"]
@@ -480,7 +536,6 @@ impl Session {
         if subset != "geometry" {
             features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
         }
-        let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
         let search = Search::restore(
             MeasuredGame::new(),
             &graph,
@@ -489,9 +544,13 @@ impl Session {
                 terminal_score: terminal,
                 objective: Objective::Maximize,
             },
-            limits(),
+            limits,
         )
         .map_err(err)?;
+        let stored = search.capacity_limits();
+        if stored.nodes != limits.nodes || stored.edges != limits.edges {
+            return Err("snapshot capacities disagree with consumer envelope".into());
+        }
         Ok(Self {
             search,
             frames: frames::Frames::with_root_frame(root_frame),
@@ -501,6 +560,8 @@ impl Session {
             epoch: fresh_epoch(session)?,
             issued: None,
             next_request: 0,
+            limits,
+            max_snapshot_bytes,
             refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
             all_children: j["all_children"].as_bool().unwrap_or(false),
             search_s: 0.0,
