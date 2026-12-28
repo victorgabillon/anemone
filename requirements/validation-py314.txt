@@ -2,4 +2,4 @@
 # URL fragments verify artifact identities without selecting local development wheels.
 valanga @ https://files.pythonhosted.org/packages/3e/ba/8d37d6cbf6c57c2e9ed39a9789ca6dcbe93a3c0604da58dedfe89b2f4967/valanga-0.3.0-py3-none-any.whl#sha256=94b4b9e2b5b45890378416d936d956afda38f7402b726d14b264dc714e475e93
 atomheart @ https://files.pythonhosted.org/packages/4c/2d/f46b86d0fdb1e32b6fbfe84a63a5bca294e8a4593902f2f76af0bdba6218/atomheart-0.3.2-py3-none-any.whl#sha256=70c648084b304724232f279e0f56d26fac6af66f56ebd6b69e19e8a791cc6b0d
-parsley-coco @ https://files.pythonhosted.org/packages/eb/fc/04ec07a584f4e32810cee4eb0846d87067c4a03d5c065b9e009361c570a3/parsley_coco-0.3.0-py3-none-any.whl#sha256=aec44095acdbe77e0f3f7e484333774e7e11d9edcc03b6a077216cca8ccbdd3a
+parsley-coco @ https://files.pythonhosted.org/packages/51/01/3e08c3b5e941c9abbd9027a880b693e56555716d2817eee4fe07d873c9fb/parsley_coco-0.4.0-py3-none-any.whl#sha256=6e02910679391b12b6627ad34814b6108b90c6ecc362445d32ec71ed073b4c15
