@@ -47,6 +47,7 @@ def run_one(
     *,
     restore: bool = False,
     diagnostic: bool = False,
+    native_entities: bool = False,
     bank_factory: Callable[..., EvaluatorBank] = EvaluatorBank,
 ) -> tuple[dict, list, dict]:
     """Time only real search phases; construct models and compare graphs separately."""
@@ -64,7 +65,12 @@ def run_one(
         search = (
             PythonSearch(dict(variant=variant), bank, draws)
             if peer is None
-            else NativeSearch(dict(variant=variant), bank, peer, draws)
+            else NativeSearch(
+                dict(variant=variant, native_entities=native_entities),
+                bank,
+                peer,
+                draws,
+            )
         )
         init_s = time.perf_counter() - started
         growth_before, inference_before = search.metrics(), bank.metrics

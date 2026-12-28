@@ -7,8 +7,11 @@ bridge. R17 reuses Python converters; it does not duplicate token encoding or at
 
 R14–R15 was integrated through [PR115](https://github.com/victorgabillon/anemone/pull/115)
 at `c4a4885`, preserving the reviewed commits. Python/type, native/bridge and Sphinx
-CI passed. R16–R17 is a local proposal. Python production, package versions, the
-separate Python 0.9.1 candidate, Chipiron, Coral and B3 remain unchanged.
+CI passed. R16–R17 subsequently merged through [PR117](https://github.com/victorgabillon/anemone/pull/117)
+at `a197710`; required checks also passed on main. The
+[R18–R20 shadow review](native_readiness.md) describes the current local follow-up.
+Python production, package versions, the separate Python 0.9.1 candidate, Coral
+and B3 remain unchanged.
 
 ## Run the supported examples
 

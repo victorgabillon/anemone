@@ -77,6 +77,14 @@ class NativeSearch:
         draws: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
         """Bind a fresh graph session and satisfy its initial evaluation request."""
+        native_entities = config.get("native_entities", False)
+        if native_entities and (
+            bank.kind not in {"transformer", "relational"}
+            or bank.contract["features"]["schema"] != "morpion_entity_tokens_v1"
+        ):
+            message = "native entity buffers require the default entity25 schema"
+            raise ValueError(message)
+        config = {**config, "max_tokens": getattr(bank, "max_tokens", 1536)}
         self.bank, self.transport = bank, transport
         self.identity = bank.identity
         self.windows: list[int] = []
@@ -87,7 +95,9 @@ class NativeSearch:
             session=uuid.uuid4().hex,
             contract=bank.identity,
             subset=(
-                "geometry"
+                ("entity25_relations" if bank.kind == "relational" else "entity25")
+                if native_entities
+                else "geometry"
                 if bank.kind in {"transformer", "relational"}
                 else "handcrafted_20_core"
                 if bank.kind == "mlp20"
@@ -110,7 +120,9 @@ class NativeSearch:
             return
         self.windows.append(request["rows"])
         started = time.perf_counter()
-        if request.get("geometry") is not None:
+        if request.get("entity_offsets") is not None:
+            rows = self.bank.from_native_buffers(request)
+        elif request.get("geometry") is not None:
             from chipiron.environments.morpion.types import MorpionState
 
             from examples.native_neural.geometry import state_from_geometry

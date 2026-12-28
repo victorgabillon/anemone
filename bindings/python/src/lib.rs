@@ -60,6 +60,15 @@ impl MorpionSearch {
         d.set_item("nodes", r.nodes)?;
         d.set_item("depths", r.depths)?;
         d.set_item("geometry", r.geometry.map(|g| g.to_string()))?;
+        d.set_item("entity_offsets", r.entity_offsets)?;
+        let relations = PyByteArray::new_with(py, r.relations.len() * 8, |bytes| {
+            for (dst, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(r.relations) {
+                dst.copy_from_slice(&value.to_ne_bytes());
+            }
+            Ok(())
+        })?;
+        d.set_item("relations", relations)?;
+        d.set_item("relation_offsets", r.relation_offsets)?;
         Ok(Some(d))
     }
     fn apply(
@@ -100,6 +109,24 @@ impl MorpionSearch {
     }
     fn recommendation(&mut self) -> PyResult<String> {
         Ok(self.session().recommendation().map_err(error)?.to_string())
+    }
+    /// Ordered, already scaled f64 direct values accepted by the application.
+    fn patch(
+        &mut self,
+        py: Python<'_>,
+        epoch: &str,
+        generation: u64,
+        nodes: Vec<u32>,
+        scores: PyBuffer<f64>,
+    ) -> PyResult<()> {
+        if scores.dimensions() != 1 || !scores.is_c_contiguous() || scores.item_count() > 4096 {
+            return Err(error(
+                "direct patch requires at most 4096 contiguous float64 values",
+            ));
+        }
+        let values = scores.to_vec(py)?;
+        py.detach(|| self.session().patch(epoch, generation, &nodes, &values))
+            .map_err(error)
     }
     fn eligible(&mut self) -> String {
         self.session().eligible().to_string()

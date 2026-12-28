@@ -352,3 +352,120 @@ def test_arbitrary_geometry_root_is_exported_in_supplied_frame(
             pending["token"], array("f", [0] * pending["rows"]), pending["nodes"]
         )
     assert json.loads(owner.observe())["edges"]
+
+
+@pytest.mark.parametrize("variant", ["5T", "5D"])
+def test_accepted_f64_patch_and_all_child_boundary(
+    optional_bridge: Any, variant: str
+) -> None:
+    """EMA is applied once in Python; direct binary64 scores survive the boundary."""
+    np, bank_type, native = optional_bridge
+    bank = bank_type("linear")
+    owner = native(
+        json.dumps(
+            dict(
+                variant=variant,
+                subset="handcrafted_41",
+                contract=bank.identity,
+                session="patch",
+                refresh_policy="estimated_direct",
+                opening="all_children",
+            )
+        )
+    )
+    satisfy(np, owner, bank)
+    owner.configure("null")
+    result = json.loads(owner.advance())
+    assert result["paths"] == []
+    satisfy(np, owner, bank)
+    population = json.loads(owner.eligible())
+    ids = population["nodes"][:2]
+    generation = json.loads(owner.metrics())["generation"]
+    values = np.array([0.12345678912345678, -2.123456789123456], dtype=np.float64)
+    owner.patch(population["epoch"], generation, ids, values)
+    rows = {r["id"]: r for r in json.loads(owner.observe())["nodes"]}
+    assert [rows[i]["direct"][0] for i in ids] == values.tolist()
+    settled = owner.snapshot()
+    for epoch, gen, nodes, scores in (
+        ("stale", generation, ids, values),
+        (population["epoch"], generation + 1, ids, values),
+        (population["epoch"], generation, [ids[0], ids[0]], values),
+        (population["epoch"], generation, ids, np.array([1.0, np.nan])),
+        (population["epoch"], generation, ids, values.astype(np.float32)),
+    ):
+        with pytest.raises((ValueError, BufferError)):
+            owner.patch(epoch, gen, nodes, scores)
+        assert owner.snapshot() == settled
+    owner.restore(settled, bank.identity, "cold")
+    with pytest.raises(ValueError):
+        owner.patch(population["epoch"], generation, ids, values)
+    assert json.loads(owner.advance())["paths"] == []
+
+
+def test_bounded_binary_envelope_and_legacy_reader(optional_bridge: Any) -> None:
+    """Keep exact core validation and explicit ceilings while avoiding JSON byte arrays."""
+    np, bank_type, native = optional_bridge
+    bank = bank_type("linear")
+    owner = new(native, bank)
+    satisfy(np, owner, bank)
+    owner.configure("null")
+    owner.advance()
+    satisfy(np, owner, bank)
+    data = owner.snapshot()
+    assert data[:8] == b"ANMCNS02"
+    length = int.from_bytes(data[8:12], "little")
+    metadata = json.loads(data[12 : 12 + length])
+    graph = data[12 + length :]
+    legacy = json.dumps(
+        {**metadata, "version": 1, "graph": list(graph)}, separators=(",", ":")
+    ).encode()
+    assert len(data) < len(legacy) * 0.6
+    cold = new(native, bank)
+    cold.restore(legacy, bank.identity, "legacy")
+    assert cold.observe() == owner.observe()
+    assert cold.snapshot() == data
+    wrong_meta = json.dumps({**metadata, "max_nodes": 9999}).encode()
+    mismatched_capacity = (
+        b"ANMCNS02" + len(wrong_meta).to_bytes(4, "little") + wrong_meta + graph
+    )
+    for corrupt in (
+        mismatched_capacity,
+        data[:10],
+        b"ANMCNS02" + (16385).to_bytes(4, "little"),
+        data[:-1],
+        data + b"extra",
+    ):
+        with pytest.raises(ValueError):
+            cold.restore(corrupt, bank.identity, "invalid")
+        assert cold.snapshot() == data
+    for limit in (0, -1, 100001, True):
+        with pytest.raises(ValueError):
+            native(
+                json.dumps(
+                    dict(
+                        variant="5T",
+                        subset="handcrafted_41",
+                        contract=bank.identity,
+                        session="limit",
+                        max_nodes=limit,
+                    )
+                )
+            )
+    limited = native(
+        json.dumps(
+            dict(
+                variant="5T",
+                subset="handcrafted_41",
+                contract=bank.identity,
+                session="limit",
+                max_nodes=1,
+                opening="all_children",
+            )
+        )
+    )
+    satisfy(np, limited, bank)
+    limited.configure("null")
+    before = limited.snapshot()
+    with pytest.raises(ValueError):
+        limited.advance()
+    assert limited.snapshot() == before

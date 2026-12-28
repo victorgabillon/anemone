@@ -1,7 +1,8 @@
 # Native search with a Python model owner
 
 For the subsequent explicit refresh policy, bridge hardening and actual Transformer
-search, see the [R16–R17 interop review](native_interop.md). The measurements below
+search, see the [R16–R17 interop review](native_interop.md) and
+[current Chipiron shadow review](native_readiness.md). The measurements below
 retain their original R14–R15 scope.
 
 R14–R15 provides a working, optional Morpion consumer: Rust owns search; Python
@@ -103,15 +104,18 @@ The contract is deliberately concrete:
   Old population handles refuse; callers must capture a new population. Restore
   is staged before replacing the old owner. Unresolved evaluations cannot be saved.
 
-The optional class is single-owner and stays on its creating Python thread. It
+The optional class has one graph owner. PyO3 serializes mutation and permits safe
+owner transfer between threads, as checked by the R16 bridge tests. It
 copies a bounded Rust feature vector once into an owned Python `bytearray`; NumPy
 and Torch view that storage. Scores use PyO3's safe buffer copy, then native atomic
 application. No Python callback occurs per node, no graph borrow crosses the
 boundary, and no handwritten unsafe code is required. The core Cargo manifest
 has no PyO3, Python, Torch or neural-framework dependency.
 
-The example bounds requests to 4,096 rows, graphs to 10,000 nodes/30,000 edges and
-snapshots/messages to 16 MiB. A maximum 41-feature buffer is 656 KiB, temporarily
+The default bounds are 4,096 request rows, 10,000 nodes/30,000 edges and 16 MiB
+snapshots/messages. R20 adds explicit graph/snapshot opt-ins and a bounded binary
+envelope; see the [current limits and measured costs](native_readiness.md).
+The JSON-lines reference transport retains its 16 MiB message bound. A maximum 41-feature buffer is 656 KiB, temporarily
 present as both the Rust vector and Python-owned copy. Optional memoization is
 limited by row count and a conservative 8 MiB payload accounting budget; Python
 object overhead is additional. The default runnable search has no prediction cache.

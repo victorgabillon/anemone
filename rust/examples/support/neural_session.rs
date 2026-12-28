@@ -1,4 +1,6 @@
 //! Optional Morpion consumer. Core search, rules and numerical models keep their owners.
+#[path = "morpion_entity_features.rs"]
+mod entity;
 #[path = "morpion_features.rs"]
 mod features;
 #[path = "evaluation_frames.rs"]
@@ -50,10 +52,34 @@ fn err(e: impl std::fmt::Debug) -> String {
 fn terminal(_: &State, end: &Finished) -> f64 {
     end.moves as f64
 }
-fn limits() -> Limits {
-    Limits {
-        nodes: 10000,
-        edges: 30000,
+const MAX_SNAPSHOT: usize = 256 * 1024 * 1024;
+const ENVELOPE: &[u8; 8] = b"ANMCNS02";
+fn capacities(config: &J) -> Result<(Limits, usize), String> {
+    let bounded = |name: &str, default: u64, max: u64| -> Result<u64, String> {
+        let n = if config[name].is_null() {
+            default
+        } else {
+            config[name].as_u64().ok_or("invalid capacity")?
+        };
+        if n == 0 || n > max {
+            return Err("capacity outside supported bounds".into());
+        }
+        Ok(n)
+    };
+    Ok((
+        Limits {
+            nodes: bounded("max_nodes", 10000, 100000)? as u32,
+            edges: bounded("max_edges", 30000, 1000000)? as u32,
+        },
+        bounded("max_snapshot_bytes", 16 * 1024 * 1024, MAX_SNAPSHOT as u64)? as usize,
+    ))
+}
+
+fn token_capacity(config: &J) -> Result<usize, String> {
+    match config["max_tokens"].as_u64() {
+        None if config["max_tokens"].is_null() => Ok(1536),
+        Some(n) if (1..=1536).contains(&n) => Ok(n as usize),
+        _ => Err("token capacity must be an integer in [1,1536]".into()),
     }
 }
 
@@ -133,6 +159,9 @@ pub struct Request {
     pub nodes: Vec<u32>,
     pub depths: Vec<u32>,
     pub geometry: Option<J>,
+    pub entity_offsets: Option<Vec<usize>>,
+    pub relations: Vec<i64>,
+    pub relation_offsets: Vec<usize>,
 }
 pub struct Session {
     search: Search<MeasuredGame>,
@@ -144,6 +173,10 @@ pub struct Session {
     issued: Option<(String, EvaluationBatch)>,
     next_request: u64,
     refresh_policy: EstimatePolicy,
+    all_children: bool,
+    max_tokens: usize,
+    limits: Limits,
+    max_snapshot_bytes: usize,
     search_s: f64,
     apply_s: f64,
     frame_s: f64,
@@ -175,7 +208,10 @@ impl Session {
             .as_str()
             .ok_or("missing subset")?
             .to_string();
-        if subset != "geometry" {
+        if !matches!(
+            subset.as_str(),
+            "geometry" | "entity25" | "entity25_relations"
+        ) {
             features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
         }
         let contract = config["contract"]
@@ -183,7 +219,8 @@ impl Session {
             .filter(|s| !s.is_empty())
             .ok_or("missing contract")?
             .to_string();
-        let search = Search::with_limits(MeasuredGame::new(), canonical.state, terminal, limits())
+        let (limits, max_snapshot_bytes) = capacities(config)?;
+        let search = Search::with_limits(MeasuredGame::new(), canonical.state, terminal, limits)
             .map_err(err)?;
         Ok(Self {
             search,
@@ -194,7 +231,15 @@ impl Session {
             epoch: fresh_epoch(config["session"].as_str().ok_or("missing session")?)?,
             issued: None,
             next_request: 0,
+            limits,
+            max_snapshot_bytes,
             refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
+            max_tokens: token_capacity(config)?,
+            all_children: match config["opening"].as_str().unwrap_or("selective_natural") {
+                "all_children" => true,
+                "selective_natural" => false,
+                _ => return Err("unknown opening policy".into()),
+            },
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
@@ -259,12 +304,30 @@ impl Session {
         let mut nodes = Vec::new();
         let mut depths = Vec::new();
         let mut geometry = Vec::new();
+        let native_entities = matches!(self.subset.as_str(), "entity25" | "entity25_relations");
+        let mut entity_offsets = vec![0];
+        let mut relations = Vec::new();
+        let mut relation_offsets = vec![0];
         for ticket in &batch.tickets {
             let t = Instant::now();
             let state = self.frames.state(&self.search, ticket.node());
             self.frame_s += t.elapsed().as_secs_f64();
             let t = Instant::now();
-            if self.subset == "geometry" {
+            if native_entities {
+                let encoded = entity::extract(&state, self.max_tokens)?;
+                let related = self.subset == "entity25_relations";
+                let bytes = (data.len() + encoded.entities.len()) * 4
+                    + (relations.len() + if related { encoded.relations.len() } else { 0 }) * 8;
+                if bytes > 16 * 1024 * 1024 {
+                    return Err("prepared entity buffer exceeds 16 MiB".into());
+                }
+                data.extend(encoded.entities);
+                entity_offsets.push(data.len() / entity::WIDTH);
+                if related {
+                    relations.extend(encoded.relations);
+                }
+                relation_offsets.push(relations.len() / 3);
+            } else if self.subset == "geometry" {
                 geometry.push(json!({"variant": match state.variant() { Variant::Touching5T => "5T", Variant::Disjoint5D => "5D" }, "points": state.points(), "lines": state.played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>()}));
             } else {
                 data.extend(
@@ -277,7 +340,11 @@ impl Session {
             depths.push(self.search.node(ticket.node()).map_err(err)?.depth());
         }
         let rows = batch.tickets.len();
-        let columns = data.len() / rows;
+        let columns = if native_entities {
+            entity::WIDTH
+        } else {
+            data.len() / rows
+        };
         self.issued = Some((token.clone(), batch));
         Ok(Some(Request {
             token,
@@ -287,6 +354,9 @@ impl Session {
             nodes,
             depths,
             geometry: (self.subset == "geometry").then(|| json!(geometry)),
+            entity_offsets: native_entities.then_some(entity_offsets),
+            relations,
+            relation_offsets,
         }))
     }
     pub fn apply(&mut self, token: &str, scores: &[f32], nodes: &[u32]) -> Result<(), String> {
@@ -328,6 +398,7 @@ impl Session {
             .advance_rollouts(
                 Selection::Linoo,
                 RolloutConfig {
+                    count: if self.all_children { 0 } else { 1 },
                     retain_edges: false,
                     ..RolloutConfig::default()
                 },
@@ -383,6 +454,36 @@ impl Session {
             .map_err(err)?;
         Ok(())
     }
+    /// Apply application-accepted direct values, already depth-scaled and blended.
+    /// Scientific observation identity and EMA remain with the Python consumer.
+    pub fn patch(
+        &mut self,
+        epoch: &str,
+        generation: u64,
+        ids: &[u32],
+        scores: &[f64],
+    ) -> Result<(), String> {
+        if epoch != self.epoch || ids.len() > 4096 || ids.len() != scores.len() {
+            return Err("stale graph epoch or malformed direct patch".into());
+        }
+        let updates = ids
+            .iter()
+            .zip(scores)
+            .map(|(&id, &score)| {
+                self.search
+                    .nodes()
+                    .nth(id as usize)
+                    .map(|(h, _)| (h, score))
+                    .ok_or("unknown node")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let started = Instant::now();
+        self.search
+            .patch_estimates_with_policy(generation, &updates, self.refresh_policy)
+            .map_err(err)?;
+        self.apply_s += started.elapsed().as_secs_f64();
+        Ok(())
+    }
     pub fn eligible(&self) -> J {
         let nodes: Vec<u32> = self
             .search
@@ -418,19 +519,54 @@ impl Session {
     }
     pub fn metrics(&self) -> J {
         let g = self.search.game();
-        json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count()})
+        json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"generation":self.search.evaluator_generation()})
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         let graph = self.search.snapshot(PROFILE).map_err(err)?;
-        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"graph":graph})).map_err(err)
+        let metadata = serde_json::to_vec(&json!({"version":2,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"max_tokens":self.max_tokens,"max_nodes":self.limits.nodes,"max_edges":self.limits.edges,"max_snapshot_bytes":self.max_snapshot_bytes})).map_err(err)?;
+        if metadata.len() > 16384 || 12 + metadata.len() + graph.len() > self.max_snapshot_bytes {
+            return Err("snapshot exceeds configured capacity".into());
+        }
+        let mut bytes = Vec::with_capacity(12 + metadata.len() + graph.len());
+        bytes.extend(ENVELOPE);
+        bytes.extend((metadata.len() as u32).to_le_bytes());
+        bytes.extend(metadata);
+        bytes.extend(graph);
+        Ok(bytes)
     }
     pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {
-        if bytes.len() > 16 * 1024 * 1024 {
+        if bytes.len() > MAX_SNAPSHOT {
             return Err("oversized snapshot".into());
         }
-        let j: J = serde_json::from_slice(bytes).map_err(err)?;
-        if j["version"] != 1 || j["contract"] != contract {
-            return Err("snapshot version/model/numerical contract mismatch".into());
+        let (j, graph): (J, std::borrow::Cow<'_, [u8]>) = if bytes.starts_with(ENVELOPE) {
+            let raw = bytes.get(8..12).ok_or("truncated envelope")?;
+            let length = u32::from_le_bytes(raw.try_into().unwrap()) as usize;
+            if length > 16384 {
+                return Err("oversized snapshot metadata".into());
+            }
+            let data = bytes.get(12..12 + length).ok_or("truncated metadata")?;
+            let j: J = serde_json::from_slice(data).map_err(err)?;
+            if j["version"] != 2 {
+                return Err("unsupported envelope version".into());
+            }
+            (j, std::borrow::Cow::Borrowed(&bytes[12 + length..]))
+        } else {
+            if bytes.len() > 16 * 1024 * 1024 {
+                return Err("oversized legacy snapshot".into());
+            }
+            let j: J = serde_json::from_slice(bytes).map_err(err)?;
+            if j["version"] != 1 {
+                return Err("unsupported legacy envelope".into());
+            }
+            let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
+            (j, std::borrow::Cow::Owned(graph))
+        };
+        if j["contract"] != contract {
+            return Err("snapshot model/numerical contract mismatch".into());
+        }
+        let (limits, max_snapshot_bytes) = capacities(&j)?;
+        if bytes.len() > max_snapshot_bytes {
+            return Err("snapshot exceeds configured capacity".into());
         }
         let root_frame = Symmetry::from_index(
             j["root_frame"]
@@ -440,10 +576,12 @@ impl Session {
         )
         .map_err(err)?;
         let subset = j["subset"].as_str().ok_or("subset")?.to_string();
-        if subset != "geometry" {
+        if !matches!(
+            subset.as_str(),
+            "geometry" | "entity25" | "entity25_relations"
+        ) {
             features::subset(&subset, &[0.0; 41]).ok_or("unknown subset")?;
         }
-        let graph: Vec<u8> = serde_json::from_value(j["graph"].clone()).map_err(err)?;
         let search = Search::restore(
             MeasuredGame::new(),
             &graph,
@@ -452,9 +590,13 @@ impl Session {
                 terminal_score: terminal,
                 objective: Objective::Maximize,
             },
-            limits(),
+            limits,
         )
         .map_err(err)?;
+        let stored = search.capacity_limits();
+        if stored.nodes != limits.nodes || stored.edges != limits.edges {
+            return Err("snapshot capacities disagree with consumer envelope".into());
+        }
         Ok(Self {
             search,
             frames: frames::Frames::with_root_frame(root_frame),
@@ -464,7 +606,11 @@ impl Session {
             epoch: fresh_epoch(session)?,
             issued: None,
             next_request: 0,
+            limits,
+            max_snapshot_bytes,
             refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
+            all_children: j["all_children"].as_bool().unwrap_or(false),
+            max_tokens: token_capacity(&j)?,
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
