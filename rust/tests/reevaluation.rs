@@ -341,7 +341,7 @@ fn explicit_direct_refresh_preserves_complete_tree_proofs_and_shared_parents() {
         assert_eq!(s.node(x).unwrap().effective_value(), proof);
         assert_eq!(s.node(x).unwrap().evaluator_generation(), Some(1));
         for (i, (_, node)) in s.nodes().enumerate() {
-            // Every parent's tree/effective value and PV stays proved and unchanged.
+            // Every ancestor's tree/effective slots and PV remain unchanged.
             for slot in [2, 3, 6] {
                 assert_eq!(snapshot(&s)[i][slot], old[i][slot]);
             }

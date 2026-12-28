@@ -16,7 +16,8 @@ Use existing compatible tools and sibling repositories. The reviewed source prof
 is Rust1.99, CPython3.14.10, CPU Torch2.16.0, NumPy2.5.5, Chipiron production
 `bd463c67` (identical `src` to checkout `a76f644`), Coral `c5a9d45`,
 Atomheart `4542e27`, Valanga `957f9c0`. H's Integer Bootstrap assessment was checked
-at `3c436fe` and its `e32b263` reconciliation; no live artifact was opened.
+at `3c436fe` and its `e32b263` reconciliation; the detached `SearchBackend` contract
+was rechecked at `9005e7e4`. No live artifact was opened.
 
 ```sh
 # Fully native; no Python, model framework or binding needed.
@@ -32,6 +33,8 @@ PYO3_PYTHON="$NEURAL_PYTHON" cargo +1.99.0 build --manifest-path bindings/python
 Each neural example does actual search, model replacement, bounded refresh and two
 subsequent expansions after cold restoration. Supplied weights are deterministic
 synthetic weights of the real model classes, never historical or trained models.
+The standalone runner observes the current Torch profile; the comparison command
+enters `strict_math`. Neither changes production defaults.
 The small architecture is width16, two heads, two layers, FF32, dropout0. Production
 architecture dimensions are not silently substituted in an existing model bundle.
 
@@ -96,7 +99,10 @@ batched inference remains a separate consumer policy, not production cache parit
 
 Consumer identity additionally records ordered feature schema, frame convention,
 scalar versus original-order chunks, chunk size, padding, output transformation,
-CPU capability/model/microcode/flags, Torch build and mutable MKLDNN state. Exact
+CPU capability/model/microcode/flags, Torch build and mutable MKLDNN state. Source
+qualification remains separate: this identity alone does not authenticate converter
+or application code. Cross-source restore requires a matching source receipt or an
+explicit application compatibility decision. Exact
 identity is a conservative refusal boundary, **not proof** of cross-machine bitwise
 reproducibility. Runtime drift, autocast, training mode and supported parameter
 mutation are rejected. Private `.data` mutation bypassing Torch version counters is
@@ -165,7 +171,7 @@ mutation or algorithm change is implied.
 | PyO3 | Preferred candidate for an **isolated R18 shadow**: direct buffers, owned bytes for snapshots, normal Python exception handling, less recovery transport overhead. Native crashes share the Python process; ABI/wheel support needs explicit packaging work. |
 | Local process | Keep as development reference/failure-isolation probe, not a second production backend or permanent service. JSON copies and byte-array recovery are costlier; lifecycle/timeouts/pipes add maintenance. |
 
-R14 measured only a1.2% Growth difference between transports, within variation;
+R14 measured only a 1.2% Growth difference between transports, within variation;
 that is not a performance reason to maintain both in production. Its parent-plus-
 child RSS and recovery results remain in the [R14–R15 guide](native_consumer.md).
 The ordinary Python distribution still needs no Rust; the Rust library needs no
@@ -203,8 +209,107 @@ summed as independent phases. Fresh-process memory is measured before graph expo
 "$NEURAL_PYTHON" -B -m examples.native_consumer.memory_probe --backend extension --model relational --strict --tape /tmp/transformer-NEW.json
 ```
 
-Final measured tables and source-qualified receipts accompany this local proposal.
-No observation here is an end-to-end Bootstrap speed claim.
+Final Growth medians, two repeats per numerical profile, CPU11 / strict math /
+1 intra-op and1 inter-op thread (milliseconds; initialization excluded):
+
+| Actual model | Variant | Python scalar | Rust scalar | Python batch | Rust batch | Batch ratio |
+|---|---|---:|---:|---:|---:|---:|
+| Entity Transformer | 5T | 516.7 | 431.1 | 502.8 | 433.9 | 1.16× |
+| Entity Transformer | 5D | 279.2 | 241.0 | 261.1 | 225.4 | 1.16× |
+| Relational Transformer | 5T | 613.1 | 531.9 | 641.0 | 559.9 | 1.14× |
+| Relational Transformer | 5D | 334.0 | 297.6 | 315.9 | 279.0 | 1.13× |
+
+These are a different model/input path from R14's approximately 8× handcrafted
+result. Both engines now spend most time in the **same Python converter and Torch**.
+No native token encoder was added to chase the previous ratio.
+
+For relational5T batching, component medians are:
+
+| Phase, ms | Python | Rust/PyO3 |
+|---|---:|---:|
+| Selection | 2.54 | included in advance |
+| Expansion / native advance including game+graph | 105.13 | 6.14 |
+| Backup / native apply+backup | 8.51 | 0.11 |
+| Existing Python entity/relation conversion | 291.11 | 289.94 |
+| Native frame reconstruction | in Python state ownership | 17.62 |
+| Native geometry → Python state conversion | in evaluator preparation | 27.02 |
+| Padding/tensor/output conversion | 1.99 | 1.93 |
+| Actual Torch inference | 216.61 | 204.67 |
+| All bridge calls, including native work | — | 26.69 |
+
+The bridge/other-work residual after native advance/apply/frame/export is about
+2.3ms; this subtraction is **not** an isolated FFI measurement. Python's feature
+wrapper includes another approximately10ms of state wrapping; counters overlap.
+A Rust encoder could target approximately290ms here, but would need complete
+schema/relational conformance and continuing maintenance. R18 compatibility remains
+the priority over that separate optimization.
+
+Batching is not uniformly faster: relational5T is slower than scalar. Its padded
+attention visits about 1.27× as many query/key position pairs as the unpadded scalar
+inputs, with dense directed bias work; this supports investigating shape-aware
+batching later, not changing scientific ordering now. Native first refresh was
+83.8ms versus86.4ms Python; the16-row follow-up52.2 versus50.7ms. Native cold recovery
+was33.2ms versus23.2ms Python. Faster graph mutation does not imply faster recovery
+or inference.
+
+An initial native scalar outlier was localized to geometry conversion (260ms
+versus24ms), with native search, feature conversion and Torch timings essentially
+unchanged. The new comparison loop had omitted R14's pre-run `gc.collect()`;
+restoring it excludes disposal of earlier cyclic Python graphs from the next
+backend's clock. Natural collection remains enabled within runs. Original results
+are retained; the final table uses this corrected methodology. This correction and
+phase localization do not establish that GC caused every observed variance.
+
+Each of the eight variant/model/mode profiles matched seven ordered input/raw-score
+windows and six graph stages, including replacement, two refreshes and cold future
+work. Scalar/batch observed selections and topology matched in these short traces,
+while graph scores differed by up to 9.54e-7. 5T ended at277 nodes/279 edges, 5D at160/161.
+That is evidence for this corpus, not universal scalar/batch decision equivalence.
+
+Fresh-process resident high-water after **Growth only**, before exports:
+
+| Model / variant | Python MiB | PyO3 MiB | Growth nodes/edges |
+|---|---:|---:|---:|
+| Entity /5T | 399.1 | 402.6 | 141/142 |
+| Entity /5D | 384.7 | 387.3 | 98/99 |
+| Relational /5T | 428.8 | 432.0 | 141/142 |
+| Relational /5D | 405.4 | 407.9 | 98/99 |
+
+Relational5T process transport used430.1MiB parent plus5.7MiB child high-water;
+these are separate process maxima, not a simultaneous peak sum. Startup/model
+high-water was approximately346.5/352–354MiB. Imports and padded attention dominate;
+these small graphs cannot establish large-graph memory scaling. The standalone
+bridge retained approximately16.65MiB RSS across 40 create/destroy cycles, increasing
+only 16KiB between the first and fourth ten-cycle samples. This is a bounded
+retention probe, not proof against every lifetime leak.
+
+Validation:38 unique focused Python cases,17 native unit/reevaluation cases and
+the native consumer shared-parent test passed, as did whole pinned Ruff,
+native/bridge Clippy and formatting, actual CLI examples and standard-library
+isolated deployment. Local documentation qualification remains incomplete:
+Furo is unavailable. Parsing and alternate-theme HTML completed with older
+MyST5.1.0/Sphinx9.2.0, but warnings-as-errors failed on two unchanged cross-references
+(`build_your_game` → `getting_started#install`, `recovery` → the API refresh
+section); the alternate theme also rejected Furo options. No new guide warning
+was reported. No theme or package was installed. Exact hosted R16/R17 HTML/CI
+qualification remains pending integration authorization.
+
+Implementation commits: `3b49a3c` (explicit policy), `54aaef0` (bridge), `aae3450`
+(Transformer path); `7214e11` restores the R14 measurement lifecycle. Exact timing
+receipts use clean source `7214e11`; unchanged-code tensor/trajectory verification
+uses `a64ee81`. Artifact digests and model contracts match. Evidence stays in the
+existing workspace `audits/anemone-rust-r7-20261227`: `r17-*-gc-isolated.json`,
+`r17-*-final.json`, `r17-memory.jsonl`, `r16-r17-contracts.xml`,
+`r16-r17-validation.jsonl`, and `r16-isolated-cp314/receipt.json`. The focused
+remeasurement script verifies that only the benchmark lifecycle changed, reuses
+verified tapes/contracts and compares final graphs again. Original failures and
+pre-correction timings remain labelled and retained. No observation here is an
+end-to-end Bootstrap speed claim.
+
+At handoff, default Anemone is `c3df076` after P's independent test-only Parsley
+adoption. This proposal retains reviewed base `c4a4885`; the two intervening
+dependency declaration lines are outside its changes and should be reconciled at
+authorized integration. Python 0.9.1 candidate `9932549` remains unchanged.
 
 ## R18 proposal: isolated Chipiron shadow, approval required
 
@@ -221,6 +326,18 @@ Chipiron continues to own model activation, fixed refresh populations/cursors,
 EMA/repeated-observation ledger, training targets, records, accepted checkpoints and
 model/Adam/queue closure. Anemone owns tickets, generation fencing and graph mutation.
 Preserve the legacy direct-target/node-exactness convention explicitly in comparisons.
+
+H's `SearchBackend` already supplies the application boundary; reuse it rather
+than inventing another backend registry. Its Integer learning task is **not**
+exposed by the current Morpion-only bridge. The smallest additional consumer
+would wrap Atomheart integer transitions with application state `(value, steps)`,
+terminal return `-steps`, and the existing depth transformation. Both fields must
+participate in identity. Expose bounded growth, detached ordered observations,
+atomic accepted predictions, future-only replacement, settled recovery and actual
+recommendations through the same native engine. The distinguishing fixtures are
+the two paths4→2→1 versus4→3→2→1, parallel2→1 actions, nonzero starting steps and
+cold continuation. This is a proposed R18 delivery boundary for H, not claimed
+R16/R17 Integer interoperability or a prerequisite for H's Python work.
 
 Completion: ordinary and refused/stale windows, same-observation suppression,
 equal-score provenance, model replacement, source-change refusal, settled cold

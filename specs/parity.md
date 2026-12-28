@@ -215,7 +215,7 @@ Anemone core has no neural dependency or new game requirement. The process examp
 is not a public bindings API, a production Bootstrap backend or an interoperable
 historical checkpoint format. Python R6/R7 production behavior remains unchanged.
 
-### R14–R15 optional consumer (local proposal)
+### R14–R15 optional consumer (integrated examples)
 
 The [consumer guide](../docs/native_consumer.md) defines first-discovery frame
 retention including asymmetric roots, explicit model/numerical identities, ordered
