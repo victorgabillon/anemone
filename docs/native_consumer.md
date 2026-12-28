@@ -1,5 +1,9 @@
 # Native search with a Python model owner
 
+For the subsequent explicit refresh policy, bridge hardening and actual Transformer
+search, see the [R16–R17 interop review](native_interop.md). The measurements below
+retain their original R14–R15 scope.
+
 R14–R15 provides a working, optional Morpion consumer: Rust owns search; Python
 owns real Chipiron linear/MLP models. Both a persistent process and a small PyO3
 extension call **the same native search owner**. Neither native library nor the

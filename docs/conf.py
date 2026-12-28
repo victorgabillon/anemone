@@ -29,6 +29,7 @@ include_patterns = [
     "docs/native_rust.md",
     "docs/native_neural.md",
     "docs/native_consumer.md",
+    "docs/native_interop.md",
     "specs/morpion-features-v1.md",
     "specs/search-v1.md",
     "specs/recovery-v1.md",

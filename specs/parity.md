@@ -230,3 +230,24 @@ search implementation. Core APIs/dependencies and Python publications are unchan
 No production Chipiron, Coral, Bootstrap, EMA or neural-framework integration is
 claimed. Source-level optional regressions skip without the explicitly configured
 consumer environment; they do not silently install one.
+
+### R16–R17 consumer compatibility
+
+The [interop review](../docs/native_interop.md) supersedes the earlier future-work
+items for bridge hardening and Transformer search. Existing Python production
+behavior remains unchanged. Native default exact-effective protection is retained;
+explicit `EstimatePolicy::RefreshEstimatedDirect` matches Chipiron's estimated-direct
+write protection, including complete exact-tree refresh and hidden partial proofs.
+
+The optional bridge returns owned inputs and requires the original ordered node
+labels with every score buffer. Cancellation invalidates an issued reply, retains
+admitted pending work and requires fresh evaluation before checkpoint/continuation.
+PyO3 serializes mutation and releases the GIL for expensive native phases; independent
+searches and safe transfer/destruction are supported, concurrent mutation is refused.
+
+Actual Chipiron entity/relational converters and Coral Transformers run in Python
+on ordered first-discovery geometry from native search. Modern 25/26/28-column
+schemas, heterogeneous padding/validity masks, relation biases, scalar/batch profiles,
+replacement and cold continuation have focused coverage. Native token encoding,
+legacy graph-token adaptation, training/EMA/provenance adoption and cross-machine
+bitwise inference are not claimed. A tolerance does not establish decision equivalence.
