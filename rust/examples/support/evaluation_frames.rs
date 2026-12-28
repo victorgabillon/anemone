@@ -1,19 +1,35 @@
 //! Reconstruct Python first-discovery frames from retained canonical graph witnesses.
 //! One byte per node, application-owned; never key predictions by D4 identity alone.
 use anemone::{NodeHandle, Search};
-use atomheart::morpion::{Morpion, State, Symmetry};
+use atomheart::morpion::{Action, MorpionError, State, Symmetry};
+use valanga::Game;
 
-#[derive(Default)]
 pub struct Frames {
     root: Option<NodeHandle>,
     maps: Vec<Symmetry>,
+    root_frame: Symmetry,
+}
+impl Default for Frames {
+    fn default() -> Self {
+        Self::with_root_frame(Symmetry::IDENTITY)
+    }
 }
 impl Frames {
-    pub fn update(&mut self, search: &Search<Morpion>) {
+    pub fn with_root_frame(root_frame: Symmetry) -> Self {
+        Self {
+            root_frame,
+            root: None,
+            maps: Vec::new(),
+        }
+    }
+    pub fn update<G: Game<State = State, Action = Action, Error = MorpionError>>(
+        &mut self,
+        search: &Search<G>,
+    ) {
         if self.root != Some(search.root()) {
             self.root = Some(search.root());
             self.maps.clear();
-            self.maps.push(Symmetry::IDENTITY);
+            self.maps.push(self.root_frame);
         }
         for (h, node) in search.nodes().skip(self.maps.len()) {
             // First incoming edge created this node; later transpositions never replace it.
@@ -38,7 +54,11 @@ impl Frames {
             self.maps.push(map);
         }
     }
-    pub fn state(&self, search: &Search<Morpion>, h: NodeHandle) -> State {
+    pub fn state<G: Game<State = State, Action = Action, Error = MorpionError>>(
+        &self,
+        search: &Search<G>,
+        h: NodeHandle,
+    ) -> State {
         assert_eq!(self.root, Some(search.root()));
         search
             .node(h)

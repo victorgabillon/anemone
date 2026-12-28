@@ -11,6 +11,9 @@ feature recipe and inference adapter are examples, outside the generic library.
 Start with the [native guide](native_rust.md) for ordinary Rust use. The precise
 geometry/input contract is [Morpion feature compatibility v1](../specs/morpion-features-v1.md).
 
+For a lighter driver, equivalent-work measurements and the optional contiguous-buffer
+binding, continue to the [consumer guide](native_consumer.md).
+
 ## Run a small complete comparison
 
 Use the existing sibling Valanga/Atomheart Rust checkouts described in the native

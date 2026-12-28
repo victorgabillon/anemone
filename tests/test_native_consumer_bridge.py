@@ -1,0 +1,211 @@
+"""Optional extension boundary; explicitly select an offline built shared library."""
+
+import copy
+import json
+import os
+import uuid
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+
+@pytest.fixture(scope="module")
+def optional_bridge() -> tuple[Any, Any, Any]:
+    """Keep the normal Anemone installation independent of the consumer stack."""
+    path = os.environ.get("ANEMONE_NATIVE_EXTENSION")
+    if not path:
+        pytest.skip("set ANEMONE_NATIVE_EXTENSION to the optional local cdylib")
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    pytest.importorskip("chipiron")
+    from examples.native_consumer.inference import EvaluatorBank
+    from examples.native_consumer.native_search import Extension
+
+    return np, EvaluatorBank, Extension(Path(path)).module.MorpionSearch
+
+
+def new(native: Any, bank: Any, root: Any = None) -> Any:
+    """Give every foreign client a distinct namespace, including across processes."""
+    return native(
+        json.dumps(
+            dict(
+                variant="5T",
+                subset="handcrafted_41",
+                contract=bank.identity,
+                session=uuid.uuid4().hex,
+                root=root,
+            )
+        )
+    )
+
+
+def satisfy(np: Any, search: Any, bank: Any) -> Any:
+    """Submit actual ordered predictions from the owned feature buffer."""
+    r = search.request()
+    if r is not None:
+        rows = np.frombuffer(r["data"], dtype=np.float32).reshape(
+            r["rows"], r["columns"]
+        )
+        search.apply(r["token"], bank.predict(rows))
+    return r
+
+
+def test_owned_buffers_and_atomic_refusals(optional_bridge: Any) -> None:
+    """Bad dtype/layout/size/value and stale/cross-session replies preserve retry."""
+    np, bank_type, native = optional_bridge
+    bank = bank_type()
+    search = new(native, bank)
+    r = search.request()
+    values = np.zeros(r["rows"], dtype=np.float32)
+    before = search.observe()
+    for wrong in (
+        values.astype(np.float64),
+        values.reshape(-1, 1),
+        np.empty(0, dtype=np.float32),
+        np.full(len(values), np.nan, dtype=np.float32),
+    ):
+        with pytest.raises((ValueError, BufferError)):
+            search.apply(r["token"], wrong)
+        assert search.observe() == before
+    with pytest.raises(ValueError):
+        search.snapshot()
+    other = new(native, bank)
+    other.request()
+    with pytest.raises(ValueError):
+        other.apply(r["token"], values)
+    search.replace(bank.identity)
+    with pytest.raises(ValueError):
+        search.apply(r["token"], values)
+    replacement = satisfy(np, search, bank)
+    assert replacement["token"] != r["token"]
+    saved = bytes(r["data"])
+    search.configure("null")
+    search.advance()
+    pending = search.request()
+    assert pending["rows"] > 1
+    strided = np.zeros(pending["rows"] * 2, dtype=np.float32)[::2]
+    with pytest.raises(ValueError):
+        search.apply(pending["token"], strided)
+    satisfy(np, search, bank)
+    del search
+    assert bytes(r["data"]) == saved  # storage survives graph mutation/destruction
+
+
+def test_asymmetric_root_replacement_and_cold_continuation(
+    optional_bridge: Any,
+) -> None:
+    """First physical root, fresh epochs and two later expansions survive restore."""
+    np, bank_type, native = optional_bridge
+    fixture = json.loads(
+        (
+            Path(__file__).parents[1] / "specs/fixtures/morpion-features-v1.json"
+        ).read_text()
+    )
+    case = next(c for c in fixture["cases"] if c["name"] == "5T-first-representative")
+    bank = bank_type("linear", mode="batch")
+    search = new(native, bank, dict(points=case["points"], lines=case["lines"]))
+    r = search.request()
+    np.testing.assert_array_equal(
+        np.frombuffer(r["data"], dtype=np.float32),
+        np.asarray(case["features"][0], dtype=np.float32),
+    )
+    satisfy(np, search, bank)
+    search.configure("null")
+    search.advance()
+    satisfy(np, search, bank)
+    population = json.loads(search.eligible())
+    bank.replace(100.0)
+    search.replace(bank.identity)
+    search.refresh(population["epoch"], population["nodes"][:8], 8)
+    satisfy(np, search, bank)
+    snapshot = search.snapshot()
+    original = search.observe()
+    for broken, identity in (
+        (snapshot, "wrong-contract"),
+        (b'{"version":1}', bank.identity),
+        (b"bad", bank.identity),
+    ):
+        with pytest.raises(ValueError):
+            search.restore(broken, identity, uuid.uuid4().hex)
+        assert search.observe() == original
+    restored = new(native, bank)
+    cold_bank = bank_type("linear", mode="batch")
+    cold_bank.replace(100.0)
+    restored.restore(snapshot, cold_bank.identity, uuid.uuid4().hex)
+    assert restored.observe() == original
+    with pytest.raises(ValueError, match="epoch"):
+        restored.refresh(population["epoch"], population["nodes"][:8], 8)
+    for _ in range(2):
+        assert restored.advance() == search.advance()
+        satisfy(np, search, bank)
+        satisfy(np, restored, cold_bank)
+        assert restored.observe() == search.observe()
+    assert restored.snapshot() == search.snapshot()
+
+
+@pytest.mark.parametrize("backend", ["python", "native"])
+def test_wrapper_generation_fence_and_restored_population(
+    optional_bridge: Any, backend: str
+) -> None:
+    """Both consumer drivers reject replacement omissions and old recovery populations."""
+    _, bank_type, _ = optional_bridge
+    from examples.native_consumer.native_search import Extension, NativeSearch
+    from examples.native_consumer.python_search import PythonSearch
+
+    bank = bank_type("linear")
+    peer = (
+        Extension(Path(os.environ["ANEMONE_NATIVE_EXTENSION"]))
+        if backend == "native"
+        else None
+    )
+    try:
+        search = (
+            NativeSearch(dict(variant="5D"), bank, peer)
+            if peer
+            else PythonSearch(dict(variant="5D"), bank)
+        )
+        before = search.observe()
+        bank.replace(100.0)
+        with pytest.raises(ValueError, match="identity"):
+            search.advance()
+        assert search.observe() == before
+        search.replace()
+        search.advance()
+        ids = search.eligible()[:4]
+        snapshot = search.snapshot()
+        if backend == "python":
+            original_runtime = search.runtime
+            broken = copy.deepcopy(snapshot)
+            broken["streams"]["continuation"]["state"] = ()
+            with pytest.raises((ValueError, IndexError)):
+                search.restore(broken)
+            assert search.runtime is original_runtime
+        search.restore(snapshot)
+        with pytest.raises(ValueError, match=r"epoch|population"):
+            search.refresh(ids, 4)
+        search.refresh(search.eligible()[:4], 4)
+    finally:
+        if peer:
+            peer.close()
+
+
+def test_terminal_bypasses_model(optional_bridge: Any) -> None:
+    """A certified terminal root needs no external prediction, even after restore."""
+    _, bank_type, native = optional_bridge
+    fixture = json.loads(
+        (
+            Path(__file__).parents[1] / "specs/fixtures/morpion-features-v1.json"
+        ).read_text()
+    )
+    case = next(
+        c for c in fixture["cases"] if c["variant"] == "5T" and len(c["lines"]) == 68
+    )
+    bank = bank_type()
+    search = new(native, bank, dict(points=case["points"], lines=case["lines"]))
+    assert search.request() is None
+    root = json.loads(search.observe())["nodes"][0]
+    assert root["terminal"] and root["effective"] == [68.0, "terminal"]
+    search.restore(search.snapshot(), bank.identity, uuid.uuid4().hex)
+    assert search.request() is None
+    assert bank.metrics["requested"] == 0
