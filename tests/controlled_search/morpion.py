@@ -177,8 +177,8 @@ class Codec:
         )
 
     def dump_state_summary(self, state: State) -> object:
-        """Delegate game summary encoding."""
-        return self.inner.dump_state_summary(state.board)
+        """Retain the opt-in identity in the restored descendant registry."""
+        return replace(self.inner.dump_state_summary(state.board), tag=state.tag)
 
     def dump_state_parent_branch_for_checkpoint(
         self, branch_from_parent: Any

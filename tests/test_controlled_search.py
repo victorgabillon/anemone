@@ -249,3 +249,16 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def test_controlled_checkpoint_summary_identity() -> None:
+    """Restored registry keys must match future controlled transposition keys."""
+    from atomheart.games.morpion import initial_state
+    from atomheart.games.morpion.state import Variant
+
+    from tests.controlled_search.morpion import Codec, State
+
+    state = State(initial_state(Variant("5T")))
+    summary = Codec().dump_state_summary(state)
+    assert summary.tag == state.tag
+    assert summary.tag != state.board.tag
