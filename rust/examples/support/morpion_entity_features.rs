@@ -193,11 +193,13 @@ mod tests {
             assert!(
                 result
                     .entities
-                    .chunks_exact(WIDTH)
+                    .as_chunks::<WIDTH>()
+                    .0
+                    .iter()
                     .all(|row| row[24] == 1.0)
             );
             assert_eq!(result.relations.len(), 280 * 3);
-            let triples: Vec<_> = result.relations.chunks_exact(3).collect();
+            let triples: Vec<_> = result.relations.as_chunks::<3>().0.iter().collect();
             assert!(triples.windows(2).all(|p| p[0] < p[1]));
             assert!(
                 triples
@@ -223,7 +225,9 @@ mod tests {
                     assert_eq!(result.entities, full.entities[..count * WIDTH]);
                     let expected: Vec<_> = full
                         .relations
-                        .chunks_exact(3)
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
                         .filter(|t| t[0] < count as i64 && t[1] < count as i64)
                         .flatten()
                         .copied()

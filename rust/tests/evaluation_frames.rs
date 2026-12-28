@@ -21,7 +21,7 @@ fn open(s: &mut Search<Morpion>, h: NodeHandle) {
     s.evaluate_pending(|state, _| state.move_count() as f64)
         .unwrap();
 }
-fn physical(s: &Search<Morpion>, f: &frames::Frames) -> Vec<State> {
+fn physical(s: &Search<Morpion>, f: &mut frames::Frames) -> Vec<State> {
     s.nodes().map(|(h, _)| f.state(s, h)).collect()
 }
 
@@ -51,10 +51,10 @@ fn first_frames_survive_shared_parents_and_cold_continuation() {
         }
         let children: Vec<_> = s.child_edges(root).unwrap().map(|e| e.child).collect();
         for child in children {
-            let before = physical(&s, &f);
+            let before = physical(&s, &mut f);
             open(&mut s, child);
             f.update(&s);
-            for (old, new) in before.iter().zip(physical(&s, &f)) {
+            for (old, new) in before.iter().zip(physical(&s, &mut f)) {
                 assert_eq!(old.identity(), new.identity());
             }
         }
@@ -91,7 +91,10 @@ fn first_frames_survive_shared_parents_and_cold_continuation() {
         open(&mut restored, rh);
         f.update(&s);
         rf.update(&restored);
-        for (a, b) in physical(&s, &f).iter().zip(physical(&restored, &rf)) {
+        for (a, b) in physical(&s, &mut f)
+            .iter()
+            .zip(physical(&restored, &mut rf))
+        {
             assert_eq!(a.identity(), b.identity());
             assert_eq!(
                 features::subset("handcrafted_41", &features::extract(a)),
