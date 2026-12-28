@@ -214,3 +214,19 @@ replacement, bounded refresh, shared parents and stale-response refusal/retry.
 Anemone core has no neural dependency or new game requirement. The process example
 is not a public bindings API, a production Bootstrap backend or an interoperable
 historical checkpoint format. Python R6/R7 production behavior remains unchanged.
+
+### R14–R15 optional consumer (local proposal)
+
+The [consumer guide](../docs/native_consumer.md) defines first-discovery frame
+retention including asymmetric roots, explicit model/numerical identities, ordered
+owned buffers, generation and graph-epoch fencing, terminal bypass, bounded
+partial-cache recomputation and cold continuation. Equivalent-work CPU measurements
+compare maintained Python scalar/batch search with native scalar/batch search.
+Scalar inference remains the compatibility baseline; observed numerical closeness
+does not authorize cache/EMA identity reuse or a scientific default change.
+
+The PyO3 crate is an optional transport over the same native owner, not a third
+search implementation. Core APIs/dependencies and Python publications are unchanged.
+No production Chipiron, Coral, Bootstrap, EMA or neural-framework integration is
+claimed. Source-level optional regressions skip without the explicitly configured
+consumer environment; they do not silently install one.
