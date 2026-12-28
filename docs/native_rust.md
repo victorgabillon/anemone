@@ -323,3 +323,17 @@ cases then demonstrate the same lifecycle with real geometry and Linoo:
 ```sh
 cargo +1.99.0 run --manifest-path rust/Cargo.toml --offline --example dynamic_evaluation
 ```
+
+## Read observations and supply batches
+
+`node(handle)` borrows one checked node; `nodes()` streams the graph. Use
+`child_edges(handle)` and `parent_edges(handle)` for local relationships, including
+parallel edges. Direct predictions expose their own generation and revision;
+backed-up/effective values and terminal/proven evidence are separate fields.
+
+`pending_inputs()` borrows each ordered state with its ticket/depth. For an
+external evaluator, borrow `pending_evaluation_ref()`, encode its ticket slice in
+bounded chunks, accumulate ordered outputs and call `apply(batch.response(scores)?)`.
+The ordinary `evaluate_pending` adapter uses the same protocol for native models.
+[Learning interfaces v1](../specs/learning-interfaces-v1.md) defines memory bounds,
+observation meanings and future Morpion scalar/entity input ownership.

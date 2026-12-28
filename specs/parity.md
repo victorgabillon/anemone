@@ -153,3 +153,13 @@ snapshot v2 carries the required settled state unchanged. R8 adapters compare th
 shared diamond and dynamic 5T/5D traces, including later selection and recovery.
 Native frontier order, strict effective-exact filtering and revision tokens are
 explicitly distinguished from Python's broader refresh/prepared-context contracts.
+
+## R10 learning observations
+
+[Learning interfaces v1](learning-interfaces-v1.md) reuse native node views and
+ordered tickets, adding borrowed pending inputs and local parent/child iterators.
+Selected observations and feature windows require no graph export, state cloning,
+new index, Python callback or neural dependency. Response construction retains one
+ordered prediction vector and bounds source consumption. Full atomic validation
+still needs O(batch) storage; windowed feature memory is a separate bound. Features,
+model identity, target selection and EMA remain application responsibilities.
