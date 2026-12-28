@@ -325,7 +325,7 @@ Common confusions and notes
   root state is not terminal and some siblings remain unopened.
 
 Controlled Python/Rust conformance
----------------------------------
+----------------------------------
 
 The source-only R8 example runs both engines with stable semantic Morpion actions
 and the existing R4 typed decision tapes. Equal seeds alone do not align different
