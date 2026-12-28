@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Any
 
 
-def load(path: Path) -> Any:
+def load(path: Path, class_name: str = "MorpionSearch") -> Any:
     """Import the explicit artifact; no package installer or source imports."""
     spec = importlib.util.spec_from_file_location("anemone_native_consumer", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.MorpionSearch
+    return getattr(module, class_name)
 
 
 def run(path: Path) -> None:
@@ -69,6 +69,54 @@ def run(path: Path) -> None:
     )
 
 
+def integer(path: Path) -> None:
+    """Check the optional step-aware owner without Python game or Torch imports."""
+    native = load(path, "IntegerSearch")
+    owner = native(4, 7, "integer-smoke")
+
+    def settle(search: Any) -> None:
+        request = search.request()
+        if request is not None:
+            search.apply(
+                request["token"],
+                array("d", [-float(state[1]) for state in request["states"]]),
+                request["nodes"],
+            )
+
+    settle(owner)
+    old_epoch = json.loads(owner.source())["epoch"]
+    snapshot = owner.snapshot()
+    cold = native.from_snapshot(snapshot, "integer-cold")
+    assert json.loads(cold.source())["epoch"] != old_epoch
+    try:
+        cold.patch(old_epoch, 0, [0], array("d", [1]))
+    except ValueError:
+        pass
+    else:
+        message = "restored Integer owner accepted a stale epoch"
+        raise AssertionError(message)
+    assert cold.snapshot() == snapshot
+    for _ in range(3):
+        for search in (owner, cold):
+            search.advance()
+            settle(search)
+        assert cold.snapshot() == owner.snapshot()
+    rows = json.loads(cold.observe())["nodes"]
+    assert [row["state"] for row in rows] == [
+        [4, 7],
+        [2, 8],
+        [3, 8],
+        [2, 9],
+        [1, 9],
+        [1, 10],
+    ]
+    assert rows[0]["effective"]["score"] == -9
+    assert rows[1]["outgoing"][0]["child"] == rows[1]["outgoing"][1]["child"]
+    assert cold.recommendation() == "half"
+    assert "torch" not in sys.modules and "anemone" not in sys.modules
+    print("optional Integer bridge: offsets, parallel edges and cold continuation PASS")
+
+
 def retention(path: Path) -> None:
     """Record resident plateau after releasing repeated settled native owners."""
     native = load(path)
@@ -114,3 +162,4 @@ if __name__ == "__main__":
         retention(Path(sys.argv[1]).resolve())
     else:
         run(Path(sys.argv[1]).resolve())
+        integer(Path(sys.argv[1]).resolve())

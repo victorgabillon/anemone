@@ -307,3 +307,26 @@ scientific meanings. This is not a relaxation of installed-producer identity or
 authorization for production acceptance. Full continuous-ledger recovery,
 Transformer training cycles and cross-backend checkpoint migration are outside
 this bounded claim. See [measurements and adoption limits](../docs/native_readiness.md#real-learning-cycle-comparison-r22r23).
+
+### H6 Integer application objective and learning continuation
+
+The optional Integer consumer wraps Atomheart state with accumulated steps and
+maximizes `-total_steps`; the constant-reward reference game example is unchanged.
+Identity includes steps; depth zero preserves a nonzero offset. Independent root
+`(4,7)` witnesses retain returns −9/−10 and both actions at value two. Native and
+Python observations match all value slots, exactness, ordering, parallel edges,
+model generations and shared-parent decreases. Malformed/exact patches refuse
+atomically; settled restore refreshes public epochs and preserves continuation.
+
+H's unchanged `27aa4f79` search-backend contract and comparison fixtures drive two
+actual Integer learning rounds through the same Chipiron application. The local
+paired witness matches scientific rows, validation populations, both candidates'
+weights/Adam/RNG, promotion, nonzero learned reevaluation, complete same-backend
+cold recovery and the next saved-update/Growth interaction, with maximum numerical
+difference zero. Both candidate Adam histories continue 32→64 steps. Explicit
+`deterministic-best-v1` consumes no recommendation RNG; ordinary Python sampled
+policy remains separate and is unsupported by this bounded native adapter.
+
+Native/ Python checkpoint encodings and fingerprints remain distinct. No
+cross-backend migration, large-population qualification or production Bootstrap
+activation is claimed. See the [consumer contract](../docs/native_consumer.md#optional-integer-bootstrap-consumer-h6).
