@@ -76,3 +76,14 @@ Consult {source}`configuration definitions <src/anemone/factory.py>`,
 {source}`recommendation rules <src/anemone/recommender_rule/recommender_rule.py>`
 for accepted types and exact behavior. [Exploration](exploration.md) explains
 selector and index choices without promising unsupported search guarantees.
+
+## Sparse application inputs
+
+When composing these dataclasses with Parsley, incomplete inputs should be nested
+mappings. Include required selector discriminators even when changing just one
+nested field; a supplied mapping uses that nested schema's defaults rather than
+calling the parent's factory. The [README example](../README.md#development)
+parses a Linoo override and optionally explains CLI/programmatic origins without
+creating a search. Public partial-class helpers retain compatibility tests.
+Parsley remains a development dependency, separate from ordinary search and
+scientific continuation policy.
