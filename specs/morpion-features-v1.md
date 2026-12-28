@@ -104,3 +104,47 @@ environment. Native tests need none of them. The generator's explicit `--write`
 accepts a directory of independently replayed R11 records; verification never
 rewrites fixtures or historical records. No production Python feature, model,
 training recipe, cache, dependency or scientific runtime is modified.
+
+## Optional default entity25 and directed relations v1
+
+R19 implements the existing default entity input recipe beside the optional
+consumer. Its input is the first-discovery **physical** state, including all raw
+legal actions. Search representative/orbit reduction must not change this inventory.
+Only `global_geometry_features=none`, `edge_token_mode=drawn_only` and
+`latent_window_move_features=none` are admitted by the native buffer path.
+
+| Columns | Meaning |
+|---|---|
+| 0–3 | GLOBAL, DOT, EDGE, MOVE one-hot kind |
+| 4–5 | Position normalized about the occupied bounding-box centre; divisor is the maximum extent, at least1 |
+| 6–9 | Direction one-hot for EDGE/MOVE |
+| 10–12 | Occupied dot, candidate dot, drawn edge indicators |
+| 13–16 | DOT directional usage: endpoint bit1, interior bit2 |
+| 17–19 | MOVE legal flag, missing slot0–4, missing slot divided by4 |
+| 20–23 | GLOBAL occupied-dot, played-line, raw-legal-action and unique-unit-segment counts |
+| 24 | Validity1 for every actual row; padding is owned by the model adapter |
+
+All unspecified fields are zero. Arithmetic is binary64 with one final binary32
+cast. Empty geometry uses centre `(0,0)` and divisor1. Rows are GLOBAL, sorted
+occupied DOTs, sorted new candidate DOTs, sorted canonical undirected drawn EDGE
+segments, then sorted raw MOVEs. Token limits retain this exact prefix.
+
+Relations are unique sorted `(source, destination, kind)` signed-int64 triples.
+Kinds1–5 connect MOVE to its five DOT slots;6–10 reverse them. Kinds11/12 connect
+drawn EDGE endpoints to DOTs and back. Kinds13/14 connect MOVE to an existing drawn
+EDGE and back where applicable. Kind15 connects distinct MOVEs sharing their new
+DOT, in both directions. Truncation omits relations with a removed endpoint; it
+does not renumber retained rows or invent padding relations.
+
+Each request has ordered node labels, contiguous f32 entity data and contiguous
+i64 triples, plus `entity_offsets` and `relation_offsets` of length positions+1.
+Offsets count rows/triples, start at0, are monotone and end at buffer length.
+Entities have width25, relations width3. Owned Python bytearrays outlive native
+graph mutation and destruction; Torch views them without constructing per-value
+Python objects. Endianness is the host's for this in-process bridge, not a portable
+checkpoint encoding. Model batching, masks and numerical profile remain unchanged.
+
+`rust/examples/entity_features.rs` provides a JSON-lines comparison probe;
+`tests/test_native_entity_buffers.py` compares real converters/models, scalar and
+batch profiles, truncation, recovery and buffer lifetime. These are optional
+consumer capabilities; native core search still has no Python or neural dependency.
