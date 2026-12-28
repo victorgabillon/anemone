@@ -8,9 +8,12 @@ compacting misses would change the numerical context after eviction or recovery.
 
 import hashlib
 import json
+import platform
 import time
 from collections import OrderedDict
 from dataclasses import asdict
+from functools import cache
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -24,6 +27,47 @@ from examples.native_neural.models import Models
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
+
+
+@cache
+def cpu_identity() -> dict[str, Any]:
+    """Record conservative local hardware/build identity, not portability proof."""
+    fields = {
+        "vendor_id",
+        "cpu family",
+        "model",
+        "model name",
+        "stepping",
+        "microcode",
+        "flags",
+    }
+    info = Path("/proc/cpuinfo")
+    observed = (
+        sorted(
+            {
+                line.strip()
+                for line in info.read_text().splitlines()
+                if line.split(":")[0].strip() in fields
+            }
+        )
+        if info.exists()
+        else []
+    )
+    return dict(
+        machine=platform.machine(),
+        capability=torch.backends.cpu.get_cpu_capability(),
+        cpu_fields=observed,
+        torch_build=torch.__config__.show(),
+    )
+
+
+def numerical_profile() -> dict[str, Any]:
+    """Fence mutable backend flags in addition to Chipiron's execution profile."""
+    return dict(
+        runtime=torch_execution_profile_info().to_metadata(),
+        mkldnn_enabled=torch.backends.mkldnn.enabled,
+        cpu=cpu_identity(),
+    )
 
 
 class EvaluatorBank:
@@ -66,7 +110,7 @@ class EvaluatorBank:
         self.feature_names = tuple(self._models.converter.feature_names())
         self.width = len(self.feature_names)
         self._cache: OrderedDict[tuple[str, bytes, int], np.float32] = OrderedDict()
-        self._profile = torch_execution_profile_info().to_metadata()
+        self._profile = numerical_profile()
         self.reset_metrics()
         self.replace(0.0)
 
@@ -117,7 +161,7 @@ class EvaluatorBank:
         if isinstance(offset, bool) or offset not in self._models.models:
             message = "Unknown supplied generation; expected 0, 100 or -100"
             raise ValueError(message)
-        if torch_execution_profile_info().to_metadata() != self._profile:
+        if numerical_profile() != self._profile:
             message = "Torch numerical profile changed; create a separately bound bank"
             raise ValueError(message)
         model = self._models.models[offset]
@@ -171,7 +215,7 @@ class EvaluatorBank:
         ):
             message = "Inputs require finite C-contiguous rows, exact schema width and at most 4096 rows"
             raise ValueError(message)
-        if torch_execution_profile_info().to_metadata() != self._profile:
+        if numerical_profile() != self._profile:
             message = "Torch numerical profile changed after binding"
             raise ValueError(message)
         if torch.is_autocast_enabled("cpu"):

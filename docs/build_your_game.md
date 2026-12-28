@@ -7,7 +7,7 @@ in this example.
 
 ## Run the complete game
 
-Use the Python 3.14+ environment from [your first search](getting_started.md#install).
+Use the Python 3.14+ environment from {ref}`your first search <install>`.
 If needed, install the same public API version:
 
 ```bash

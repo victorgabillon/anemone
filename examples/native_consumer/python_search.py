@@ -123,12 +123,17 @@ class NeuralEvaluator(Evaluator):
         if not items:
             return []
         started = time.perf_counter()
-        rows = np.empty((len(items), self.bank.width), dtype=np.float32)
-        for i, node in enumerate(items):
-            features = self.converter.state_to_feature_dict(
-                ChipState.from_atomheart_state(node.state.board)
+        if self.bank.kind in {"transformer", "relational"}:
+            rows = self.bank.prepare(
+                [ChipState.from_atomheart_state(node.state.board) for node in items]
             )
-            rows[i] = [features[name] for name in self.bank.feature_names]
+        else:
+            rows = np.empty((len(items), self.bank.width), dtype=np.float32)
+            for i, node in enumerate(items):
+                features = self.converter.state_to_feature_dict(
+                    ChipState.from_atomheart_state(node.state.board)
+                )
+                rows[i] = [features[name] for name in self.bank.feature_names]
         self.features_s += time.perf_counter() - started
         self.windows.append(len(items))
         return [
@@ -149,11 +154,15 @@ class PythonSearch:
         """Construct the existing search with actual game/model implementations."""
         self.bank = bank
         self.refresh_nodes: dict[int, Any] | None = None
-        self.converter = MorpionFeatureTensorConverter(
-            ChipDynamics(),
-            morpion_feature_subset_from_name(
-                "handcrafted_20_core" if bank.kind == "mlp20" else "handcrafted_41"
-            ),
+        self.converter = (
+            bank.converter
+            if bank.kind in {"transformer", "relational"}
+            else MorpionFeatureTensorConverter(
+                ChipDynamics(),
+                morpion_feature_subset_from_name(
+                    "handcrafted_20_core" if bank.kind == "mlp20" else "handcrafted_41"
+                ),
+            )
         )
         self.evaluator = NeuralEvaluator(bank, self.converter)
         self.dynamics = MeasuredDynamics()

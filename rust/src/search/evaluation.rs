@@ -1,7 +1,29 @@
 //! Selected reevaluation uses the same atomic ticket protocol as new positions.
 use super::*;
 
-/// Stable request populations. Every scope skips effective exact values.
+/// Which prediction slots a consumer may refresh. Neither policy revokes proofs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EstimatePolicy {
+    /// Historical native behavior: skip every effective exact value.
+    ProtectExactEffective,
+    /// Chipiron model-write contract: refresh estimated direct slots, including
+    /// beneath complete exact trees; protect direct and incomplete-tree proofs.
+    RefreshEstimatedDirect,
+}
+impl EstimatePolicy {
+    /// Test a borrowed node using the same eligibility rule as requests and patches.
+    pub fn permits<G: Game>(self, node: &Node<G>) -> bool {
+        match self {
+            Self::ProtectExactEffective => !node.effective.is_some_and(Value::is_exact),
+            Self::RefreshEstimatedDirect => {
+                node.direct.is_some_and(|v| !v.is_exact())
+                    && (node.opening_complete() || !node.tree.is_some_and(Value::is_exact))
+            }
+        }
+    }
+}
+
+/// Stable request populations; eligibility is determined by the selected policy.
 /// Limits count unique eligible nodes, not edges or examined candidates.
 #[derive(Debug, Clone, Copy)]
 pub enum ReevaluationScope<'a> {
@@ -36,6 +58,18 @@ impl<G: Game> Search<G> {
         scope: ReevaluationScope<'_>,
         limit: usize,
     ) -> Result<Option<EvaluationBatch>, SearchError<G::Error>> {
+        self.request_reevaluation_with_policy(scope, limit, EstimatePolicy::ProtectExactEffective)
+    }
+
+    /// Explicit direct-slot policy, using the same ordered atomic request protocol.
+    /// Complete-tree refresh changes prediction provenance even if search values,
+    /// proofs and the principal variation stay unchanged. EMA remains caller-owned.
+    pub fn request_reevaluation_with_policy(
+        &mut self,
+        scope: ReevaluationScope<'_>,
+        limit: usize,
+        policy: EstimatePolicy,
+    ) -> Result<Option<EvaluationBatch>, SearchError<G::Error>> {
         if self.pending.is_some() {
             return Err(SearchError::AwaitingEvaluation);
         }
@@ -55,7 +89,7 @@ impl<G: Game> Search<G> {
         let mut requests = Vec::new();
         let mut take = |id: NodeId| {
             let node = &self.nodes[id.0 as usize];
-            if !node.effective.is_some_and(Value::is_exact) && seen.insert(id) {
+            if policy.permits(node) && seen.insert(id) {
                 requests.push(id);
             }
             requests.len() == limit
