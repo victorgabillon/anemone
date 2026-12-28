@@ -101,6 +101,24 @@ impl MorpionSearch {
     fn recommendation(&mut self) -> PyResult<String> {
         Ok(self.session().recommendation().map_err(error)?.to_string())
     }
+    /// Ordered, already scaled f64 direct values accepted by the application.
+    fn patch(
+        &mut self,
+        py: Python<'_>,
+        epoch: &str,
+        generation: u64,
+        nodes: Vec<u32>,
+        scores: PyBuffer<f64>,
+    ) -> PyResult<()> {
+        if scores.dimensions() != 1 || !scores.is_c_contiguous() || scores.item_count() > 4096 {
+            return Err(error(
+                "direct patch requires at most 4096 contiguous float64 values",
+            ));
+        }
+        let values = scores.to_vec(py)?;
+        py.detach(|| self.session().patch(epoch, generation, &nodes, &values))
+            .map_err(error)
+    }
     fn eligible(&mut self) -> String {
         self.session().eligible().to_string()
     }

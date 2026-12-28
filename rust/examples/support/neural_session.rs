@@ -144,6 +144,7 @@ pub struct Session {
     issued: Option<(String, EvaluationBatch)>,
     next_request: u64,
     refresh_policy: EstimatePolicy,
+    all_children: bool,
     search_s: f64,
     apply_s: f64,
     frame_s: f64,
@@ -195,6 +196,11 @@ impl Session {
             issued: None,
             next_request: 0,
             refresh_policy: policy(config["refresh_policy"].as_str().unwrap_or("effective"))?,
+            all_children: match config["opening"].as_str().unwrap_or("selective_natural") {
+                "all_children" => true,
+                "selective_natural" => false,
+                _ => return Err("unknown opening policy".into()),
+            },
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,
@@ -328,6 +334,7 @@ impl Session {
             .advance_rollouts(
                 Selection::Linoo,
                 RolloutConfig {
+                    count: if self.all_children { 0 } else { 1 },
                     retain_edges: false,
                     ..RolloutConfig::default()
                 },
@@ -383,6 +390,36 @@ impl Session {
             .map_err(err)?;
         Ok(())
     }
+    /// Apply application-accepted direct values, already depth-scaled and blended.
+    /// Scientific observation identity and EMA remain with the Python consumer.
+    pub fn patch(
+        &mut self,
+        epoch: &str,
+        generation: u64,
+        ids: &[u32],
+        scores: &[f64],
+    ) -> Result<(), String> {
+        if epoch != self.epoch || ids.len() > 4096 || ids.len() != scores.len() {
+            return Err("stale graph epoch or malformed direct patch".into());
+        }
+        let updates = ids
+            .iter()
+            .zip(scores)
+            .map(|(&id, &score)| {
+                self.search
+                    .nodes()
+                    .nth(id as usize)
+                    .map(|(h, _)| (h, score))
+                    .ok_or("unknown node")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let started = Instant::now();
+        self.search
+            .patch_estimates_with_policy(generation, &updates, self.refresh_policy)
+            .map_err(err)?;
+        self.apply_s += started.elapsed().as_secs_f64();
+        Ok(())
+    }
     pub fn eligible(&self) -> J {
         let nodes: Vec<u32> = self
             .search
@@ -418,11 +455,11 @@ impl Session {
     }
     pub fn metrics(&self) -> J {
         let g = self.search.game();
-        json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count()})
+        json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"generation":self.search.evaluator_generation()})
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         let graph = self.search.snapshot(PROFILE).map_err(err)?;
-        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"graph":graph})).map_err(err)
+        serde_json::to_vec(&json!({"version":1,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"graph":graph})).map_err(err)
     }
     pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {
         if bytes.len() > 16 * 1024 * 1024 {
@@ -465,6 +502,7 @@ impl Session {
             issued: None,
             next_request: 0,
             refresh_policy: policy(j["refresh_policy"].as_str().unwrap_or("effective"))?,
+            all_children: j["all_children"].as_bool().unwrap_or(false),
             search_s: 0.0,
             apply_s: 0.0,
             frame_s: 0.0,

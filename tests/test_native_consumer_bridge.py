@@ -352,3 +352,51 @@ def test_arbitrary_geometry_root_is_exported_in_supplied_frame(
             pending["token"], array("f", [0] * pending["rows"]), pending["nodes"]
         )
     assert json.loads(owner.observe())["edges"]
+
+
+@pytest.mark.parametrize("variant", ["5T", "5D"])
+def test_accepted_f64_patch_and_all_child_boundary(
+    optional_bridge: Any, variant: str
+) -> None:
+    """EMA is applied once in Python; direct binary64 scores survive the boundary."""
+    np, bank_type, native = optional_bridge
+    bank = bank_type("linear")
+    owner = native(
+        json.dumps(
+            dict(
+                variant=variant,
+                subset="handcrafted_41",
+                contract=bank.identity,
+                session="patch",
+                refresh_policy="estimated_direct",
+                opening="all_children",
+            )
+        )
+    )
+    satisfy(np, owner, bank)
+    owner.configure("null")
+    result = json.loads(owner.advance())
+    assert result["paths"] == []
+    satisfy(np, owner, bank)
+    population = json.loads(owner.eligible())
+    ids = population["nodes"][:2]
+    generation = json.loads(owner.metrics())["generation"]
+    values = np.array([0.12345678912345678, -2.123456789123456], dtype=np.float64)
+    owner.patch(population["epoch"], generation, ids, values)
+    rows = {r["id"]: r for r in json.loads(owner.observe())["nodes"]}
+    assert [rows[i]["direct"][0] for i in ids] == values.tolist()
+    settled = owner.snapshot()
+    for epoch, gen, nodes, scores in (
+        ("stale", generation, ids, values),
+        (population["epoch"], generation + 1, ids, values),
+        (population["epoch"], generation, [ids[0], ids[0]], values),
+        (population["epoch"], generation, ids, np.array([1.0, np.nan])),
+        (population["epoch"], generation, ids, values.astype(np.float32)),
+    ):
+        with pytest.raises((ValueError, BufferError)):
+            owner.patch(epoch, gen, nodes, scores)
+        assert owner.snapshot() == settled
+    owner.restore(settled, bank.identity, "cold")
+    with pytest.raises(ValueError):
+        owner.patch(population["epoch"], generation, ids, values)
+    assert json.loads(owner.advance())["paths"] == []
