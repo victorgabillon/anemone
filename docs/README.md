@@ -86,10 +86,11 @@ live region and reduced-motion behavior. There is no browser search engine.
 The homepage initially shows estimates only; keep the answer inside the revealed
 state. The optional “About these results” disclosure explains the display convention.
 
-`docs/_static/anemone.svg` is the editable logo source for the sidebar, mobile
-header and favicon. Embedded logos follow Furo’s theme choice; the standalone
-favicon follows the browser’s system theme. Keep its five tips, shared base and
-intertwined paths legible at 16, 24 and 40 px. The reading palette lives in
+The supplied mascot wordmarks in `docs/_static/brand/` identify the sidebar;
+Furo selects their light or dark version. The compact mascot also appears in the
+mobile header. The original transparent `docs/_static/anemone.svg` remains the
+favicon, as specified by the identity kit. Keep its five tips, shared base and
+intertwined paths legible at 16 and 24 px. The reading palette lives in
 `docs/conf.py`; interactive examples use the matching colours in `anemone.css`.
 Diagram green and blue still distinguish terminal outcomes and updates.
 
@@ -147,9 +148,20 @@ For wider development policy, consult [AGENTS.md](../AGENTS.md),
 
 ## Replace the visual identity
 
-`docs/_static/anemone.svg` is the single editable mark used by Sphinx's
-`html_logo` and `html_favicon` settings and the CSS mobile wordmark. Replace that
-asset to change the identity; there is no generated icon bundle or template fork.
-Keep its square viewBox, descriptive title, transparent background and light/dark
-palette. Check 16px favicon size, 24px mobile header and 40px sidebar, including
-manual theme switching. The text project name remains visible and accessible.
+The supplied assets in `docs/_static/brand/` come from the owner-provided
+`Valanga-Anemone.zip` identity kit:
+
+- `Anemone-horizontal.svg` and `Anemone-dark.svg`: light and dark sidebar and
+  README wordmarks, selected through Furo's `light_logo` and `dark_logo` options
+  and the README's `picture` element.
+- `Anemone-horizontal.png`: the README fallback for Markdown hosts that do not
+  support SVG or theme selection.
+- `Anemone.svg`: the transparent companion mascot used in the mobile header.
+
+Preserve supplied assets exactly. Their lettering is vector paths, so no font
+installation or generated icon bundle is needed. The kit deliberately retains
+the original five-path `docs/_static/anemone.svg` as the documentation favicon;
+this remains separate from the companion mascot. Keep its transparent background
+and light/dark palette. Check the README, sidebar and mobile header in both themes,
+and the favicon at 16 and 24 px. The project name remains accessible as image alt
+text and mobile header text.

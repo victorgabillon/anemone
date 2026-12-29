@@ -10,7 +10,7 @@ figcaption { font-size: .92em; line-height: 1.5; margin-top: .75rem; }
 pre { font-size: .84rem; line-height: 1.55; }
 div.highlight { position: relative; }
 .highlight-bash pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.copy-code { position: absolute; right: .35rem; top: .35rem; border: 1px solid #826D90; border-radius: .3rem; padding: .2rem .5rem; color: #302440; background: #F8F3FF; cursor: pointer; font: inherit; font-size: .72rem; }
+.copy-code { position: absolute; right: .35rem; top: .35rem; border: 1px solid #826D90; border-radius: .3rem; padding: .2rem .5rem; color: var(--color-brand-content); background: var(--color-background-primary); cursor: pointer; font: inherit; font-size: .72rem; }
 .copy-code:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--color-brand-content, #7248BE); outline-offset: 3px; }
 .copy-code + pre { padding-top: 2rem; }
 table { display: block; overflow-x: auto; max-width: 100%; }
@@ -25,9 +25,9 @@ body[data-theme="light"] picture { color-scheme: light; }
 @media (max-width: 600px) { figure picture { max-width: 360px; margin-inline: auto; } }
 
 /* Examples contain verified static states; JavaScript only switches visibility. */
-.search-demo { --demo-bg: #F3EDFF; --demo-border: #B6A1BC; --demo-selected: #5B38B3; background: var(--demo-bg); border: 1px solid var(--demo-border); border-radius: .7rem; padding: 1.15rem; margin-block: 1.5rem; }
-body[data-theme="dark"] .search-demo { --ab-connector: #AB91B2; --demo-bg: #302440; --demo-border: #806F8D; --demo-selected: #C3AFFF; }
-@media (prefers-color-scheme: dark) { body:not([data-theme="light"]) .search-demo { --ab-connector: #AB91B2; --demo-bg: #302440; --demo-border: #806F8D; --demo-selected: #C3AFFF; } }
+.search-demo { --demo-bg: var(--color-background-secondary); --demo-border: var(--color-background-border); --demo-selected: #5B38B3; background: var(--demo-bg); border: 1px solid var(--demo-border); border-radius: .7rem; padding: 1.15rem; margin-block: 1.5rem; }
+body[data-theme="dark"] .search-demo { --ab-connector: #AB91B2; --demo-bg: var(--color-background-secondary); --demo-border: var(--color-background-border); --demo-selected: #C3AFFF; }
+@media (prefers-color-scheme: dark) { body:not([data-theme="light"]) .search-demo { --ab-connector: #AB91B2; --demo-bg: var(--color-background-secondary); --demo-border: var(--color-background-border); --demo-selected: #C3AFFF; } }
 .demo-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
 .demo-controls[hidden], .demo-state[hidden] { display: none; }
 .demo-controls button { min-height: 44px; border: 1px solid var(--demo-border); border-radius: .35rem; padding: .6rem .75rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -92,14 +92,11 @@ math { font-family: math; font-size: 1.1em; }
 math[display="block"] { margin-block: 1.3rem; padding-block: .4rem; overflow-x: auto; }
 @media (prefers-reduced-motion: reduce) { .search-demo *, .copy-code { animation: none; transition: none; } }
 
-/* One editable SVG supplies the sidebar, mobile wordmark and favicon.
-   Embedded images follow Furo; the standalone favicon follows the OS theme. */
-.sidebar-logo { width: 40px; height: 40px; }
-.sidebar-logo-container { margin: 0; width: 40px; height: 40px; flex-shrink: 0; }
-.sidebar-brand { display: flex; flex-direction: row; align-items: center; gap: .6rem; }
-.sidebar-brand-text { font-size: 1.15rem; }
+/* Supplied wordmarks follow Furo's theme; the compact mascot identifies mobile pages. */
+.sidebar-logo { width: 100%; max-height: none; }
+.sidebar-logo-container { margin: 0; width: 100%; }
 .mobile-header .brand { display: flex; align-items: center; gap: .45rem; }
-.mobile-header .brand::before { content: ""; width: 24px; height: 24px; flex-shrink: 0; background: url("anemone.svg") center / contain no-repeat; }
-body[data-theme="dark"] .sidebar-logo, body[data-theme="dark"] .brand::before { color-scheme: dark; }
-body[data-theme="light"] .sidebar-logo, body[data-theme="light"] .brand::before { color-scheme: light; }
-@media (prefers-color-scheme: dark) { body:not([data-theme="light"]) .sidebar-logo, body:not([data-theme="light"]) .brand::before { color-scheme: dark; } }
+.mobile-header .brand::before { content: ""; width: 24px; height: 24px; flex-shrink: 0; background: url("brand/Anemone.svg") center / contain no-repeat; }
+
+/* Keep large reading surfaces neutral; brand colors remain on accents. */
+body .highlight { background: var(--color-background-secondary) !important; }

@@ -1,5 +1,13 @@
 # Anemone
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victorgabillon/anemone/main/docs/_static/brand/Anemone-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/victorgabillon/anemone/main/docs/_static/brand/Anemone-horizontal.svg">
+    <img src="https://raw.githubusercontent.com/victorgabillon/anemone/main/docs/_static/brand/Anemone-horizontal.png" alt="Anemone — five intertwined paths and an orange search focus" width="460">
+  </picture>
+</p>
+
 Anemone is a Python library for searching game trees and directed acyclic graphs
 (DAGs). Give it game rules and an evaluator, then choose where to spend the search
 budget. Different paths can share a position, so search can work with

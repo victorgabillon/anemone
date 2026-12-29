@@ -67,34 +67,35 @@ include_patterns = [
 exclude_patterns = ["**/_build/**", "**/.tox/**", "**/.venv/**"]
 myst_heading_anchors = 4
 html_theme = "furo"
-html_logo = "_static/anemone.svg"
 html_favicon = "_static/anemone.svg"
 html_math_renderer = "native_mathml"
 html_title = f"{project} {release}"
 html_show_copyright = False
 html_theme_options = {
-    "sidebar_hide_name": False,
+    "sidebar_hide_name": True,
+    "light_logo": "brand/Anemone-horizontal.svg",
+    "dark_logo": "brand/Anemone-dark.svg",
     "light_css_variables": {
         "color-brand-primary": "#722C57",
         "color-brand-content": "#5B38B3",
         "color-sidebar-link-text": "#5B38B3",
         "color-sidebar-link-text--top-level": "#5B38B3",
-        "color-background-primary": "#FFFCFA",
-        "color-background-secondary": "#F7F1F4",
-        "color-foreground-primary": "#2D2030",
-        "color-foreground-secondary": "#5F5062",
-        "color-background-border": "#E3D7E1",
+        "color-background-primary": "#FFFFFF",
+        "color-background-secondary": "#F7F8FA",
+        "color-foreground-primary": "#24292F",
+        "color-foreground-secondary": "#57606A",
+        "color-background-border": "#DDE1E6",
     },
     "dark_css_variables": {
         "color-brand-primary": "#E7A8C6",
         "color-brand-content": "#C3AFFF",
         "color-sidebar-link-text": "#C3AFFF",
         "color-sidebar-link-text--top-level": "#C3AFFF",
-        "color-background-primary": "#1B161F",
-        "color-background-secondary": "#241E29",
-        "color-foreground-primary": "#F5EEF5",
-        "color-foreground-secondary": "#D0C1D1",
-        "color-background-border": "#46394B",
+        "color-background-primary": "#181A1D",
+        "color-background-secondary": "#222529",
+        "color-foreground-primary": "#ECEFF2",
+        "color-foreground-secondary": "#BFC6CE",
+        "color-background-border": "#3D444D",
     },
 }
 html_static_path = ["_static"]
