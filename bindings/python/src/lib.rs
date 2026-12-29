@@ -177,6 +177,19 @@ impl MorpionSearch {
     fn source(&mut self) -> PyResult<String> {
         Ok(self.session().source().map_err(error)?.to_string())
     }
+    fn direct_page<'py>(
+        &mut self,
+        py: Python<'py>,
+        epoch: &str,
+        revision: u64,
+        start: usize,
+        limit: usize,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = py
+            .detach(|| self.session().direct_page(epoch, revision, start, limit))
+            .map_err(error)?;
+        Ok(PyBytes::new(py, &bytes))
+    }
     #[pyo3(signature = (epoch, revision, start, limit, include_state=false, physical_frame=false, include_pv=false, include_edges=true))]
     #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
     fn observation_page(

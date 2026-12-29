@@ -163,6 +163,74 @@ fn equal_writes_activation_and_cold_restore_have_distinct_tokens() {
         );
     }
 }
+
+#[test]
+fn direct_buffers_match_json_slots_and_refuse_stale_or_unbounded_reads() {
+    for variant in ["5T", "5D"] {
+        let mut s = owner(variant);
+        assert!(s.direct_page("pending", 0, 0, 1).is_err());
+        settle(&mut s);
+        s.configure(&J::Null).unwrap();
+        s.advance().unwrap();
+        settle(&mut s);
+        let source = s.source().unwrap();
+        let epoch = source["epoch"].as_str().unwrap();
+        let revision = source["revision"].as_u64().unwrap();
+        let count = source["nodes"].as_u64().unwrap() as usize;
+        for start in (0..count).step_by(7) {
+            let bytes = s.direct_page(epoch, revision, start, 7).unwrap();
+            let expected = s
+                .observation_page(epoch, revision, start, 7, false, false, false, false)
+                .unwrap();
+            assert_eq!(
+                bytes.len(),
+                expected["nodes"].as_array().unwrap().len() * 26
+            );
+            for (record, row) in bytes
+                .chunks_exact(26)
+                .zip(expected["nodes"].as_array().unwrap())
+            {
+                assert_eq!(
+                    u32::from_le_bytes(record[0..4].try_into().unwrap()),
+                    row["id"].as_u64().unwrap() as u32
+                );
+                assert_eq!(
+                    u32::from_le_bytes(record[4..8].try_into().unwrap()),
+                    row["depth"].as_u64().unwrap() as u32
+                );
+                if row["direct"].is_null() {
+                    assert_eq!(record[16], 0);
+                } else {
+                    assert_eq!(
+                        f64::from_le_bytes(record[8..16].try_into().unwrap()),
+                        row["direct"]["score"].as_f64().unwrap()
+                    );
+                    assert_eq!(
+                        record[16],
+                        match row["direct"]["certainty"].as_str().unwrap() {
+                            "estimate" => 1,
+                            "forced" => 2,
+                            "terminal" => 3,
+                            _ => panic!("unknown certainty"),
+                        }
+                    );
+                }
+                assert_eq!(record[17] != 0, row["terminal"].as_bool().unwrap());
+                assert_eq!(
+                    u64::from_le_bytes(record[18..26].try_into().unwrap()),
+                    row["prediction_revision"].as_u64().unwrap()
+                );
+            }
+        }
+        assert!(s.direct_page(epoch, revision, count, 1).unwrap().is_empty());
+        assert!(s.direct_page(epoch, revision, count + 1, 1).is_err());
+        assert!(s.direct_page(epoch, revision, 0, 0).is_err());
+        assert!(s.direct_page(epoch, revision, 0, 4097).is_err());
+        s.patch(epoch, source["generation"].as_u64().unwrap(), &[0], &[1.0])
+            .unwrap();
+        assert!(s.direct_page(epoch, revision, 0, 1).is_err());
+    }
+}
 #[test]
 fn terminal_direct_values_are_birth_evidence_without_prediction_writes() {
     let mut s = Session::new(&json!({"variant":"5T","root":{"points":[],"lines":[]},"subset":"geometry","contract":"fixture","session":"terminal"})).unwrap();
