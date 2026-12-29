@@ -67,13 +67,14 @@ include_patterns = [
 exclude_patterns = ["**/_build/**", "**/.tox/**", "**/.venv/**"]
 myst_heading_anchors = 4
 html_theme = "furo"
-html_logo = "_static/anemone.svg"
 html_favicon = "_static/anemone.svg"
 html_math_renderer = "native_mathml"
 html_title = f"{project} {release}"
 html_show_copyright = False
 html_theme_options = {
-    "sidebar_hide_name": False,
+    "sidebar_hide_name": True,
+    "light_logo": "brand/Anemone-horizontal.svg",
+    "dark_logo": "brand/Anemone-dark.svg",
     "light_css_variables": {
         "color-brand-primary": "#722C57",
         "color-brand-content": "#5B38B3",
