@@ -362,3 +362,14 @@ K64 and original resource reasons through the optional bridge. Core refusal,
 all-parent decreases and restored independent random streams retain their existing
 contracts. Application-owned scientific acceptance and installed qualification
 remain Chipiron responsibilities.
+
+### Compact native recovery and direct observation transport
+
+Native core snapshots now write version 3 with exact-byte aliases and action
+interning; versions 1/2 remain readable. This is native serialization evolution,
+not Python checkpoint interoperability or historical migration. Bounded append
+encoding preserves caller prefixes on refusal. Shared search/value semantics,
+parent/edge ordering and independent RNG continuation remain unchanged. The
+optional consumer's direct-slot binary pages agree with its JSON observation
+oracle and retain stale/equal-write fencing; application EMA and origins remain
+in Chipiron.

@@ -376,3 +376,24 @@ passive K64 observation. K64 records the state after 64 actual continuation
 decisions without stopping, evaluating or consuming another random draw. Actions
 are projected into retained physical first-discovery frames. No Python graph is
 constructed for these reports.
+
+## Bounded direct receipts and compact snapshots
+
+The optional bridge exposes `direct_page(epoch, revision, start, limit)` for
+settled direct-slot audits. A page contains at most 4096 records in creation
+order. Each record is 26 little-endian bytes: `u32 id`, `u32 depth`, `f64 score`,
+`u8 certainty`, `u8 terminal`, `u64 prediction_revision`. Certainty is 0 for an
+absent value, 1 for an estimate, 2 for forced evidence and 3 for terminal evidence.
+The absent score is ignored. Equal-value writes still invalidate the source fence
+and advance prediction revisions. This transports no geometry, adjacency, tree
+values or scientific authority; complete inventory/epoch checks remain with the
+consumer. Chipiron preflight checks this capability before creating a workspace.
+
+Core snapshot version 3 aliases identical encoded state/identity bytes and interns
+exact encoded actions in deterministic first-use order. The consumer appends the
+core directly into its bounded envelope, avoiding a second complete graph buffer.
+The existing envelope and capacity limits remain explicit. Versions 1 and 2 of
+core snapshots remain readable; older readers cannot read version 3. Restoration
+still validates game identity, legal order, transitions, proofs and continuation.
+See [recovery specification](../specs/recovery-v1.md). No application durability
+policy, Python dependency or new compression dependency belongs to the core.
