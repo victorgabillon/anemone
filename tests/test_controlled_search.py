@@ -10,7 +10,12 @@ import pytest
 
 from tests.controlled_search import references
 from tests.controlled_search.runner import run, run_parallel, summary
-from tests.controlled_search.trace import DecisionTape, divergence, first_difference
+from tests.controlled_search.trace import (
+    DecisionTape,
+    divergence,
+    first_difference,
+    negative_controls,
+)
 
 FIXTURE = (
     Path(__file__).resolve().parents[1] / "specs/fixtures/controlled-morpion-v1.json"
@@ -149,6 +154,12 @@ def test_controlled_draw_failure_context() -> None:
         run(case)
 
 
+def test_equal_score_negative_controls(execution: tuple) -> None:
+    """A changed decision/input/certainty/restored choice is never score parity."""
+    _, live, restored = execution
+    assert len(negative_controls(live, restored)) == 4
+
+
 def test_numerical_profile_does_not_blur_structure() -> None:
     """Allow the named score tolerance while preserving exact types."""
     assert first_difference(1.0, 1.0 + 1e-13) is None
@@ -156,6 +167,9 @@ def test_numerical_profile_does_not_blur_structure() -> None:
     assert first_difference(True, 1) is not None
     assert first_difference(1, 1.0 + 1e-13) is not None
     assert first_difference(float("nan"), float("nan")) is not None
+    assert first_difference(2**64 - 2, 2**64 - 1) is not None
+    assert first_difference(float(2**53), 2**53 + 1) is not None
+    assert first_difference(-2, -2.0) is None
 
 
 def test_controlled_reference_scenarios() -> None:
@@ -242,6 +256,13 @@ def main() -> None:
     error = divergence(expected, native)
     if error:
         raise SystemExit(error)
+    restored = run(cases()[0], restore=True)
+    error = first_difference(expected["cases"][0], restored)
+    if error:
+        message = f"cold continuation: {error}"
+        raise SystemExit(message)
+    for witness in negative_controls(expected["cases"][0], restored):
+        print(f"Rejected negative control: {witness}")
     print(
         f"Equivalent: {len(expected['cases'])} Morpion cases plus Integer, Nim and parallel traversal; all settled steps, populations, decisions, topology, values and evidence match."
     )

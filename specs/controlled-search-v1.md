@@ -2,7 +2,6 @@
 
 This explicit **test/example profile** compares the two real engines. It adds no
 production mode, runtime dependency, cache, shared RNG or default-policy change.
-The reviewed Python release candidate remains on main; R8 is a separate branch.
 
 ## Existing precedent and ownership
 
@@ -87,10 +86,12 @@ White-perspective minimax and a stable explicit expansion schedule. The independ
 `n % 4` oracle checks final winners; existing shared Nim fixtures check optimal sets
 and incomplete winning versus complete losing proofs.
 
-Ordinary Python and native CI consume the same compact expectations. The 64-bit FNV-1a
+Ordinary Python and native tests consume the same compact expectations.
+Native CI also runs both full paired commands below on changes to either engine. The 64-bit FNV-1a
 graph guard is only a regression checksum of canonical JSON arrays of geometry,
 ordered topology, legal actions, certainty/source, optimal sets and unique PVs. It
 is neither state identity, authentication nor a substitute for full comparison.
+Integer identities are compared exactly, including values above 2^53.
 Floating scores are deliberately absent from that checksum. The runnable paired
 comparison checks **all fields** at every settled step and patch, including scores;
 it does not rely on checksum equality. Full large graph goldens are not retained.
@@ -136,13 +137,31 @@ already include the fixture adapters. Run the broader paired command when its in
 change. There is no mandatory performance benchmark or new qualification workflow.
 R6/R7 production files and ordinary game ordering/RNG implementations are untouched.
 
-## Recommended R9
+## Dynamic evaluation
 
-Extend these same adapters with settled evaluator-generation changes, ordered
-prepared requests, stale/duplicate/reordered response refusal and reevaluation of
-shared estimates before/after recovery. Preserve forced/terminal evidence, value
-provenance and RNG continuation. Begin with a tiny diamond and these Morpion cases;
-introduce no neural runtime or new reproducibility framework. Python prepared
-evaluator v1 currently rejects selective allocation; establish the supported
-request/response seam on the tiny graph before extending the Morpion profile.
-R9 is not started.
+Run the [evaluator lifecycle](dynamic-evaluation-v1.md) comparison in the same
+environment. It covers replacement, ordered refresh, subsequent selection,
+shared ancestors and settled recovery.
+
+```sh
+cargo +1.99.0 build --manifest-path rust/Cargo.toml --locked --offline --example dynamic_evaluation
+PYTHONPATH=src:../atomheart/src:../valanga/src /path/to/python3.14 -B -m tests.test_dynamic_evaluation --native rust/target/debug/examples/dynamic_evaluation
+```
+
+Local sibling sources above and CI's release-pinned Python dependencies can differ.
+State which inputs ran. A score tolerance can never excuse a different decision.
+
+## Permanent engineering guard
+
+Both paired commands execute live Python and native transcripts, then compare an
+actual Python cold-restored continuation. Native cold continuation is exercised by
+`rust/tests/controlled_search.rs` and `rust/tests/dynamic_evaluation.rs` in the same
+native lane. Four negative controls mutate real decision, evaluator-input,
+certainty and restored-choice observations while retaining the final root score.
+Each must report its exact first divergent path. These are engineering guards for
+this existing controlled profile, not new symmetry or numerical claims.
+
+The native CI lane runs for either implementation's changes and retains import
+origins, distinct dependency source pins, native binary hashes and comparison
+output. Existing Python CI retains installed-package checks. Optional neural and
+learning qualification belongs to Chipiron's authenticated consumer lane.
