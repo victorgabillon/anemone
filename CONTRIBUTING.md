@@ -15,15 +15,20 @@ choices, literal contracts, protocol methods, factories, selected public exports
 native search/evaluation/RNG methods and PyO3 methods directly from all relevant source modules. Additions and removals require a
 support decision. Do not regenerate the inventory merely to clear the check: review
 the discovered change, map it to its owning capability, and add a behavioral case.
-Unexported concrete implementations, signature-only changes and mathematical
-behavior still require review and tests; discovery is not a semantic oracle.
+Guarded function signatures are fingerprinted, including parameters, defaults,
+annotations, generics and decorators: changing an existing method also requires a
+support decision before its fingerprint is updated. Unexported implementations
+and mathematical behavior still require tests and review. Discovery is not a
+semantic oracle.
 
 Use the existing pinned Python/Tox and Rust lanes. The Native Rust lane runs on
 changes to either implementation, executes both full paired comparators, checks
 actual cold continuation, and demonstrates rejected decision/input/certainty/next
 choice divergences with equal final scores. Run the exact local commands in
 [controlled search](specs/controlled-search-v1.md) using compatible existing tools.
-No performance campaign is part of routine parity qualification.
+Ordinary Python evidence includes shared specification/fixture hashes alongside
+source inputs and rejects inputs changed during execution. No performance campaign
+is part of routine parity qualification.
 
 Record whether a comparison used candidate sibling sources, release-pinned Python
 dependencies, or installed consumer artifacts; preserve import locations, source

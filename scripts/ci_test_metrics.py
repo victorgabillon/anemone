@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -13,6 +14,43 @@ import pytest
 
 if TYPE_CHECKING:
     from _pytest.reports import TestReport
+
+
+def source_inputs(root: Path) -> dict[str, str]:
+    """Bind retained evidence to shared specifications as well as implementation."""
+    files = set()
+    for directory in (
+        "src",
+        "tests",
+        "scripts",
+        "specs",
+        "requirements",
+        ".github/workflows",
+        "rust/src",
+        "rust/tests",
+        "rust/examples",
+        "bindings/python/src",
+    ):
+        files.update(
+            path
+            for path in (root / directory).rglob("*")
+            if path.is_file()
+            and path.suffix
+            in {".py", ".rs", ".json", ".toml", ".yaml", ".yml", ".txt", ".md"}
+        )
+    for name in (
+        "pyproject.toml",
+        "rust/Cargo.toml",
+        "rust/Cargo.lock",
+        "bindings/python/Cargo.toml",
+        "bindings/python/Cargo.lock",
+    ):
+        if (root / name).is_file():
+            files.add(root / name)
+    return {
+        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(files)
+    }
 
 
 class TestMetrics:
@@ -47,8 +85,13 @@ class TestMetrics:
 def main() -> int:
     """Pass through pytest's arguments and exit code, adding only measurements."""
     recorder = TestMetrics()
+    root = Path(__file__).resolve().parents[1]
+    inputs = source_inputs(root)
     started = time.monotonic()
     code = pytest.main(sys.argv[1:], plugins=[recorder])
+    unchanged = inputs == source_inputs(root)
+    if not unchanged:
+        code = pytest.ExitCode.TESTS_FAILED
     output = Path(os.environ.get("CI_REPORT_DIR", ".ci-reports"))
     output.mkdir(parents=True, exist_ok=True)
     (output / "tests.json").write_text(
@@ -59,6 +102,8 @@ def main() -> int:
                 "reports": recorder.reports,
                 "elapsed_seconds": time.monotonic() - started,
                 "exit_code": int(code),
+                "source_sha256": inputs,
+                "source_unchanged": unchanged,
             },
             indent=2,
         )

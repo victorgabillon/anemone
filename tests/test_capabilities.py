@@ -17,6 +17,43 @@ check = _guard["check"]
 discover = _guard["discover"]
 python_points = _guard["python_points"]
 rust_points = _guard["rust_points"]
+python_signatures = _guard["python_signatures"]
+rust_signatures = _guard["rust_signatures"]
+
+
+@pytest.mark.parametrize("language", ["protocol", "factory", "native", "bridge"])
+def test_existing_parameter_change_requires_support_decision(language: str) -> None:
+    """An existing method's new parameter is a capability change, not a new tag."""
+    source, path, parser = {
+        "protocol": (
+            "class Hook(Protocol):\n    def apply(self): ...\n",
+            "src/anemone/rollouts/new.py",
+            python_signatures,
+        ),
+        "factory": (
+            "def create_policy(self): ...\n",
+            "src/anemone/rollouts/new.py",
+            python_signatures,
+        ),
+        "native": (
+            "impl<G: Game> Search<G> {\n    pub fn advance(&self) {}\n}\n",
+            "rust/src/search/new.rs",
+            rust_signatures,
+        ),
+        "bridge": (
+            "#[pymethods]\nimpl MorpionSearch {\n    fn advance(&self) {}\n}\n",
+            "bindings/python/src/lib.rs",
+            rust_signatures,
+        ),
+    }[language]
+    before = parser(source, path)
+    after = parser(source.replace("self)", "self, option: bool)"), path)
+    assert before.keys() == after.keys() and before != after
+    data = json.loads(INVENTORY.read_text())
+    data["discovery"] = dict.fromkeys(before, "search")
+    data["signatures"] = before
+    with pytest.raises(AssertionError, match="Signature support decision required"):
+        check(data, set(before), after)
 
 
 def test_capability_inventory() -> None:

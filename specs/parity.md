@@ -59,7 +59,9 @@ The [capability inventory](capabilities.json) is authoritative for Anemone.
 It maps actual discovered extension points to support decisions, owners, reasons,
 follow-ups, domains, numerical limits and evidence. `scripts/check_capabilities.py`
 scans Python enums, literal aliases, scientific protocols, factories and public
-entry exports, native enum/search/evaluation/RNG interfaces, and PyO3 methods. New modules participate in
+entry exports, native enum/search/evaluation/RNG interfaces, and PyO3 methods.
+Guarded signatures bind parameter/default/annotation/generic/decorator changes to
+an explicit support decision, including new arguments on an existing method. New modules participate in
 discovery; additions/removals require an explicit decision. Private implementation
 changes and mathematical behavior still require regression tests and review.
 See [contributor guidance](../CONTRIBUTING.md) for lane/input identities.

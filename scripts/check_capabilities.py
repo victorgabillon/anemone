@@ -1,8 +1,10 @@
 """Discover supported extension points from source; never import optional engines."""
 
 import ast
+import hashlib
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,45 +83,107 @@ def rust_points(source: str, path: str) -> set[str]:
         variants = re.findall(r"^    (\w+)\s*(?:[,({]|=)", body, re.M)
         assert variants, f"Unparsed Rust enum {path}:{name}"
         points.update(f"{path}:{name}.{variant}" for variant in variants)
-    for match in re.finditer(
-        r"^impl(?:<[^\n]*?>)?\s+(Search|Node|EvaluationBatch|RandomStream|RandomStreams)"
-        r"(?:<[^{]*?>)?\s*\{(.*?)^\}",
-        source,
-        re.M | re.S,
-    ):
-        name, body = match.groups()
-        points.update(
-            f"{path}:{name}.{method}"
-            for method in re.findall(r"^    pub fn (\w+)", body, re.M)
-        )
-    if path.startswith("bindings/python/"):
-        for match in re.finditer(
-            r"#\[pymethods\]\s*impl (\w+)\s*\{(.*?)^\}", source, re.M | re.S
-        ):
-            name, body = match.groups()
-            points.update(
-                f"{path}:{name}.{method}"
-                for method in re.findall(r"^    fn (\w+)", body, re.M)
-            )
+    points.update(rust_signatures(source, path))
     return points
+
+
+def rust_signatures(source: str, path: str) -> dict[str, str]:
+    """Fingerprint guarded method signatures, including PyO3 argument defaults."""
+    signatures = {}
+    blocks = list(
+        re.finditer(
+            r"^impl(?:<[^\n]*?>)?\s+(Search|Node|EvaluationBatch|RandomStream|RandomStreams)"
+            r"(?:<[^{]*?>)?\s*\{(.*?)^\}",
+            source,
+            re.M | re.S,
+        )
+    )
+    if path.startswith("bindings/python/"):
+        blocks.extend(
+            re.finditer(
+                r"#\[pymethods\]\s*impl (\w+)\s*\{(.*?)^\}", source, re.M | re.S
+            )
+        )
+    visibility = "" if path.startswith("bindings/python/") else "pub "
+    for block in blocks:
+        owner, body = block.groups()
+        for match in re.finditer(
+            rf"((?:^    #\[[^\n]*\]\n)*^    {visibility}fn (\w+)[^{{]*?)\{{", body, re.M
+        ):
+            declaration, name = match.groups()
+            normalized = " ".join(declaration.split())
+            signatures[f"{path}:{owner}.{name}"] = hashlib.sha256(
+                normalized.encode()
+            ).hexdigest()
+    return signatures
+
+
+def python_signatures(source: str, path: str) -> dict[str, str]:
+    """Bind parameters, defaults, annotations, generics and decorators to decisions."""
+    points = python_points(source, path)
+    signatures = {}
+    for node in ast.parse(source).body:
+        functions = (
+            [("factory", node)]
+            if isinstance(node, ast.FunctionDef)
+            else (
+                [
+                    (node.name, child)
+                    for child in node.body
+                    if isinstance(child, ast.FunctionDef)
+                ]
+                if isinstance(node, ast.ClassDef)
+                else []
+            )
+        )
+        for owner, function in functions:
+            key = f"{path}:{owner}.{function.name}"
+            if key not in points:
+                continue
+            declaration = [
+                function.args,
+                function.returns,
+                *function.type_params,
+                *function.decorator_list,
+            ]
+            normalized = repr(
+                [ast.dump(item) if item is not None else None for item in declaration]
+            )
+            signatures[key] = hashlib.sha256(normalized.encode()).hexdigest()
+    return signatures
+
+
+def source_files(root: Path) -> Iterator[tuple[Path, str]]:
+    """Select the same source boundaries for membership and signature discovery."""
+    for directory in ("src/anemone", "rust/src", "bindings/python/src"):
+        extension = "*.py" if directory == "src/anemone" else "*.rs"
+        for path in sorted((root / directory).rglob(extension)):
+            relative = path.relative_to(root).as_posix()
+            if not (
+                path.suffix == ".py" and set(Path(relative).parts[2:-1]) & EXCLUDED
+            ):
+                yield path, relative
 
 
 def discover(root: Path = ROOT) -> set[str]:
     """Scan new modules too, so declarations cannot hide outside a handwritten list."""
     points = set()
-    for path in sorted((root / "src/anemone").rglob("*.py")):
-        relative = path.relative_to(root).as_posix()
-        if not (set(Path(relative).parts[2:-1]) & EXCLUDED):
-            points.update(python_points(path.read_text(), relative))
-    for directory in ("rust/src", "bindings/python/src"):
-        for path in sorted((root / directory).rglob("*.rs")):
-            points.update(
-                rust_points(path.read_text(), path.relative_to(root).as_posix())
-            )
+    for path, relative in source_files(root):
+        reader = python_points if path.suffix == ".py" else rust_points
+        points.update(reader(path.read_text(), relative))
     return points
 
 
-def check(inventory: dict, points: set[str]) -> None:
+def discover_signatures(root: Path = ROOT) -> dict[str, str]:
+    """Require review for a changed parameter of an existing capability."""
+    signatures = {}
+    for path, relative in source_files(root):
+        reader = python_signatures if path.suffix == ".py" else rust_signatures
+        signatures.update(reader(path.read_text(), relative))
+    return signatures
+
+
+def check(inventory: dict, points: set[str], signatures: dict | None = None) -> None:
     """Demand explicit support decisions, including removals and one-sided limits."""
     capabilities = {row["id"]: row for row in inventory["capabilities"]}
     assert len(capabilities) == len(inventory["capabilities"]), "duplicate capability"
@@ -129,6 +193,14 @@ def check(inventory: dict, points: set[str]) -> None:
         f"removed={sorted(declared.keys() - points)}"
     )
     assert set(declared.values()) <= capabilities.keys(), "unknown capability mapping"
+    actual = discover_signatures() if signatures is None else signatures
+    assert actual.keys() <= points, "unmapped signature"
+    changed = sorted(
+        key
+        for key in actual.keys() | inventory["signatures"].keys()
+        if actual.get(key) != inventory["signatures"].get(key)
+    )
+    assert not changed, f"Signature support decision required: {changed}"
     for row in capabilities.values():
         for field in (
             "owner",
