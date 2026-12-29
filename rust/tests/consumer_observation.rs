@@ -187,7 +187,9 @@ fn direct_buffers_match_json_slots_and_refuse_stale_or_unbounded_reads() {
                 expected["nodes"].as_array().unwrap().len() * 26
             );
             for (record, row) in bytes
-                .chunks_exact(26)
+                .as_chunks::<26>()
+                .0
+                .iter()
                 .zip(expected["nodes"].as_array().unwrap())
             {
                 assert_eq!(
