@@ -11,7 +11,8 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Both full paired comparisons take about two minutes before fresh tool/build setup.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
