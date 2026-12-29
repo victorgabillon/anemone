@@ -2,10 +2,8 @@ name: Native Rust
 
 on:
   pull_request:
-    paths: ["rust/**", "specs/**", "bindings/python/**", ".github/workflows/native.yml"]
   push:
     branches: [main]
-    paths: ["rust/**", "specs/**", "bindings/python/**", ".github/workflows/native.yml"]
 
 permissions:
   contents: read
@@ -13,7 +11,8 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Both full paired comparisons take about two minutes before fresh tool/build setup.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -51,3 +50,27 @@ jobs:
           cargo build --manifest-path bindings/python/Cargo.toml --locked
           cargo clippy --manifest-path bindings/python/Cargo.toml --locked -- -D warnings
           python -I bindings/python/smoke.py bindings/python/target/debug/libanemone_native_consumer.so
+      - name: Paired candidate Anemone with release-pinned Python dependencies
+        working-directory: anemone
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.0
+          PYTHON_JIT: "0"
+        run: |
+          python -m pip install -r requirements/validation-py314.txt ".[test]"
+          python scripts/check_capabilities.py
+          python -m pytest -q -x --no-cov tests/test_capabilities.py tests/test_controlled_search.py::test_numerical_profile_does_not_blur_structure
+          cargo build --manifest-path rust/Cargo.toml --locked --example controlled_search --example dynamic_evaluation
+          mkdir -p .ci-reports
+          python -c 'import anemone, atomheart, valanga, sys; from importlib.metadata import version; print(sys.version); print([(m.__name__, m.__file__) for m in (anemone, atomheart, valanga)]); print({p: version(p) for p in ("algorhino-anemone", "atomheart", "valanga")})' > .ci-reports/paired-origins.txt
+          git rev-parse HEAD >> .ci-reports/paired-origins.txt
+          git -C ../valanga rev-parse HEAD >> .ci-reports/paired-origins.txt
+          git -C ../atomheart rev-parse HEAD >> .ci-reports/paired-origins.txt
+          sha256sum rust/target/debug/examples/controlled_search rust/target/debug/examples/dynamic_evaluation >> .ci-reports/paired-origins.txt
+          python -m tests.test_controlled_search --native rust/target/debug/examples/controlled_search | tee .ci-reports/controlled-search.txt
+          python -m tests.test_dynamic_evaluation --native rust/target/debug/examples/dynamic_evaluation | tee .ci-reports/dynamic-evaluation.txt
+      - name: Retain paired identities and first-divergence evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: native-paired-evidence
+          path: anemone/.ci-reports/

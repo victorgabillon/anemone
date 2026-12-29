@@ -1,5 +1,6 @@
 """Small typed-tape and first-divergence helpers extending the R4 vocabulary."""
 
+import copy
 import math
 import re
 from random import Random
@@ -106,3 +107,61 @@ def divergence(expected: Any, observed: Any) -> str | None:
         parent = case["steps"][step]["selection"]["state"]
         return f"{category}: case {case['name']}, step {step + 1}, selected parent {parent}; {error}"
     return f"{category}: {error}"
+
+
+def negative_controls(live: dict, restored: dict) -> list[str]:
+    """Reject corrupt real observations even when the final root score is equal.
+
+    Callers supply actual executions, including cold restoration. Keep only the
+    observed fields needed by each witness; never manufacture a second search.
+    """
+    witnesses = []
+    for kind, source, step in (
+        ("decision", live, 0),
+        ("input", live, 0),
+        ("certainty", live, 0),
+        ("restored-choice", restored, 1),
+    ):
+        row = source["steps"][step]
+        expected = {
+            "final_score": source["steps"][-1]["graph"]["nodes"][0]["effective"][
+                "score"
+            ],
+            "cases": [
+                {
+                    "name": source["name"],
+                    "steps": [None] * step
+                    + [
+                        {
+                            "selection": row["selection"],
+                            "predictions": row["predictions"][:1],
+                            "certainty": row["graph"]["nodes"][0]["effective"][
+                                "certainty"
+                            ],
+                            "choices": row["choices"][:1],
+                        }
+                    ],
+                }
+            ],
+        }
+        changed = copy.deepcopy(expected)
+        target = changed["cases"][0]["steps"][step]
+        if kind == "decision":
+            target["selection"]["rank"] += 1
+            field = ".selection.rank"
+        elif kind == "input":
+            target["predictions"][0][0][0] += 1
+            field = ".predictions[0][0][0]"
+        elif kind == "certainty":
+            target["certainty"] = (
+                "estimate" if target["certainty"] != "estimate" else "forced"
+            )
+            field = ".certainty"
+        else:
+            target["choices"][0]["action"][0] += 1
+            field = ".choices[0].action[0]"
+        assert changed["final_score"] == expected["final_score"]
+        message = divergence(expected, changed)
+        assert message is not None and f"steps[{step}]{field}" in message, message
+        witnesses.append(f"{kind}: {message}")
+    return witnesses

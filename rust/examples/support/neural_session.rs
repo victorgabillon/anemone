@@ -673,6 +673,45 @@ impl Session {
         self.source()
     }
 
+    /// Bounded direct-slot receipts in creation order, with no geometry or JSON.
+    /// Each 26-byte little-endian row is id:u32, depth:u32, score:f64,
+    /// certainty:u8 (0 absent, 1 estimate, 2 forced, 3 terminal), terminal:u8,
+    /// prediction_revision:u64. The observation fence includes equal writes.
+    pub fn direct_page(
+        &self,
+        epoch: &str,
+        revision: u64,
+        start: usize,
+        limit: usize,
+    ) -> Result<Vec<u8>, String> {
+        self.observation_fence(epoch, revision)?;
+        if !(1..=4096).contains(&limit) || start > self.search.node_count() {
+            return Err("invalid direct page bounds".into());
+        }
+        let count = limit.min(self.search.node_count() - start);
+        let mut bytes = Vec::with_capacity(count * 26);
+        for (handle, node) in self.search.nodes().skip(start).take(count) {
+            let (score, certainty) = match node.direct_value() {
+                None => (0.0, 0),
+                Some(value) => (
+                    value.score.get(),
+                    match value.certainty {
+                        valanga::Certainty::Estimate => 1,
+                        valanga::Certainty::Forced => 2,
+                        valanga::Certainty::Terminal => 3,
+                    },
+                ),
+            };
+            bytes.extend_from_slice(&handle.index().to_le_bytes());
+            bytes.extend_from_slice(&node.depth().to_le_bytes());
+            bytes.extend_from_slice(&score.to_le_bytes());
+            bytes.push(certainty);
+            bytes.push(u8::from(node.state().is_terminal()));
+            bytes.extend_from_slice(&node.prediction_revision().to_le_bytes());
+        }
+        Ok(bytes)
+    }
+
     /// Bounded creation-order page. State materialization is explicitly optional.
     #[allow(clippy::too_many_arguments)] // Explicit bounded transport options.
     pub fn observation_page(
@@ -857,16 +896,17 @@ impl Session {
         json!({"advance_s":self.search_s,"apply_backup_s":self.apply_s,"frames_s":self.frame_s,"features_s":self.features_s,"transition_s":g.transition_s.get(),"legal_s":g.legal_s.get(),"identity_s":g.identity_s.get(),"nodes":self.search.node_count(),"edges":self.search.edge_count(),"generation":self.search.evaluator_generation()})
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
-        let graph = self.search.snapshot(PROFILE).map_err(err)?;
         let metadata = serde_json::to_vec(&json!({"version":2,"contract":self.contract,"subset":self.subset,"root_frame":self.root_frame.index(),"refresh_policy":policy_name(self.refresh_policy),"all_children":self.all_children,"max_tokens":self.max_tokens,"max_nodes":self.limits.nodes,"max_edges":self.limits.edges,"max_snapshot_bytes":self.max_snapshot_bytes})).map_err(err)?;
-        if metadata.len() > 16384 || 12 + metadata.len() + graph.len() > self.max_snapshot_bytes {
+        if metadata.len() > 16384 || 12 + metadata.len() > self.max_snapshot_bytes {
             return Err("snapshot exceeds configured capacity".into());
         }
-        let mut bytes = Vec::with_capacity(12 + metadata.len() + graph.len());
+        let mut bytes = Vec::with_capacity(12 + metadata.len());
         bytes.extend(ENVELOPE);
         bytes.extend((metadata.len() as u32).to_le_bytes());
         bytes.extend(metadata);
-        bytes.extend(graph);
+        self.search
+            .snapshot_into(PROFILE, &mut bytes, self.max_snapshot_bytes)
+            .map_err(err)?;
         Ok(bytes)
     }
     pub fn restore(bytes: &[u8], contract: &str, session: &str) -> Result<Self, String> {

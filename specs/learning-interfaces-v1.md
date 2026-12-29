@@ -40,6 +40,17 @@ only that node's adjacency in insertion order, preserving parallel actions and
 shared parents. No whole-graph edge scan or duplicate persistent index is needed.
 Invalid/foreign/pre-restore handles refuse before iteration.
 
+The optional Morpion transport has two distinct frame surfaces. Its `state` and
+each outgoing/incoming/PV `action` are canonical graph metadata; an incoming action
+belongs to that edge's **parent** canonical frame. Requested `physical_state`
+retains the first-discovery orientation used for evaluator inputs and scientific
+state references. A consumer must not replay canonical metadata actions directly
+on a physical state reference, nor assume a child's canonical frame equals its
+parent's. Use the existing frame-aware replay/recommendation projection for physical
+actions. Population/value consumers may use node IDs and topology without action
+replay. This distinction also applies after same-backend recovery; no symmetry or
+orientation conversion policy is changed by the observation inventory.
+
 Use game-specific borrowed state accessors for semantic identity/geometry; arena
 indices alone are local handles, not portable mathematical identities. Views are
 available while evaluations are pending; optional values then describe an

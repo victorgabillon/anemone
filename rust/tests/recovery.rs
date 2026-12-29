@@ -231,10 +231,65 @@ fn malformed_bytes_never_panic_and_structural_corruption_is_rejected() {
         bad[index] = 255;
         assert!(Search::restore(Nim, &bad, profile(), Limits::default()).is_err());
     }
-    // Locate the root state followed by its independently recorded exact key.
+    // The root state is followed by the version-3 exact-key alias tag.
     let state = Nim.encode_state(&atomheart::nim::State::new(8, Player::White));
     let offset = bytes.windows(state.len()).position(|w| w == state).unwrap();
     let mut bad = bytes.clone();
-    bad[offset + state.len() + 8] ^= 1;
+    assert_eq!(bad[offset + state.len()], 0);
+    bad[offset + state.len()] = 255;
     assert!(Search::restore(Nim, &bad, profile(), Limits::default()).is_err());
+    // Encoding equal bytes as a distinct key blob is noncanonical, too.
+    let tag = offset + state.len();
+    let mut redundant = bytes[..tag].to_vec();
+    redundant.push(1);
+    redundant.extend_from_slice(&(state.len() as u64).to_le_bytes());
+    redundant.extend_from_slice(&state);
+    redundant.extend_from_slice(&bytes[tag + 1..]);
+    assert!(matches!(
+        Search::restore(Nim, &redundant, profile(), Limits::default()),
+        Err(RecoveryError::Invalid("noncanonical exact identity alias"))
+    ));
+}
+
+#[test]
+fn bounded_snapshot_append_preserves_prefix_and_refusal_state() {
+    let mut live = nim::search(12, Player::Black);
+    nim::step(&mut live);
+    let snapshot = live.snapshot(profile().id).unwrap();
+    let prefix = b"application envelope".to_vec();
+    let mut output = prefix.clone();
+    live.snapshot_into(profile().id, &mut output, prefix.len() + snapshot.len())
+        .unwrap();
+    assert_eq!(&output[..prefix.len()], prefix);
+    assert_eq!(&output[prefix.len()..], snapshot);
+    for limit in [
+        0,
+        prefix.len() - 1,
+        prefix.len(),
+        prefix.len() + snapshot.len() - 1,
+    ] {
+        let mut output = prefix.clone();
+        assert!(
+            live.snapshot_into(profile().id, &mut output, limit)
+                .is_err()
+        );
+        assert_eq!(output, prefix);
+        assert_eq!(live.snapshot(profile().id).unwrap(), snapshot);
+    }
+    let mut output = prefix.clone();
+    assert!(live.snapshot_into("", &mut output, usize::MAX).is_err());
+    assert_eq!(output, prefix);
+    live.advance(
+        Selection::Uniform,
+        Budget {
+            max_edges: 100,
+            admission: Admission::Complete,
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        live.snapshot_into(profile().id, &mut output, usize::MAX),
+        Err(RecoveryError::Search(SearchError::AwaitingEvaluation))
+    ));
+    assert_eq!(output, prefix);
 }

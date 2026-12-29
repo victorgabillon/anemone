@@ -1,7 +1,8 @@
 # Bilingual support and contributor map
 
-Python 0.9.0 and native 0.1.0 have independent versions. This table records the
-native subset; it does not claim full API parity or block Python research.
+Python and Rust are versioned independently. Use the tables here for the current
+support boundary. Subsequent R sections record evidence at each milestone.
+A capability in a consumer does not imply the same API in the generic engine.
 
 | Feature | Native 0.1 | Fixture/test |
 |---|---|---|
@@ -18,7 +19,8 @@ native subset; it does not claim full API parity or block Python research.
 | Future-only evaluator replacement/explicit estimate patches | Supported subset | Provenance, stale-result and diamond tests |
 | Two-player fixed-perspective minimax, Nim | Supported | Shared Nim optimal-set oracle; early wins, complete losses, PV/evidence tests |
 | General multiplayer/non-zero-sum objectives | Unsupported | No implied multi-agent payoff contract |
-| Full/scoped reevaluation and prepared transactions | Unsupported beyond explicit estimate patches | No borrowed Python API claim |
+| Ordered bounded reevaluation | Supported for the explicit refresh policies | [Dynamic evaluation](dynamic-evaluation-v1.md), generation and stale-reply refusal |
+| Full prepared Python transactions | Python only | Native tickets have a narrower contract |
 | Linoo: inverse/opened-count/alternating, effective priorities | Supported for single-agent maximum | Shared controlled-draw fixtures; incremental-vs-recompute oracle |
 | Selective ALL_CHILDREN rollouts, uniform count allocation | Supported; natural or finite continuation, interruption | Stochastic graph tests, three independent RNG streams |
 | RecurZipf/Sequool and other rollout allocators | Unsupported | No implied algorithm parity |
@@ -26,8 +28,17 @@ native subset; it does not claim full API parity or block Python research.
 | Python historical checkpoints/cold states/pruning/re-rooting | Unsupported | Native recovery is a separate format |
 | Morpion 5T/5D, rooted canonical graph, raw/representative modes | Supported native Atomheart integration | Shared Atomheart rules fixture; every-parent replay, interior PV and recovery tests |
 | Chess/Checkers | Unsupported native games | Atomheart-owned later work |
-| Training export, actor/neural adapters, bindings | Unsupported | Inspection is not scientific export |
+| Actor training and scientific publication | Outside the core | Application-owned |
 | Parallel search | Unsupported | Serial deterministic graph owner |
+
+## Optional consumers
+
+| Surface | Shared behavior | Boundary |
+|---|---|---|
+| PyO3 | Ordered requests, labelled replies, cancellation and settled continuation | Optional [bridge](../docs/native_interop.md). Native core has no Python dependency. |
+| Morpion model inputs | 5/10/20/41 handcrafted features and default entity25 buffers with supported relations | Keep the first physical discovery frame. Other supported schemas use Python conversion. [Input contract](morpion-features-v1.md) |
+| Chipiron | Bounded learning, replacement, EMA, four-worker lifecycle and same-backend restoration | Python is default. Installed wheels and native pins have distinct identities. [Application support](https://github.com/victorgabillon/chipiron/blob/3433d364d0fd9364966ec5ca194e55a2539a4a1e/docs/architecture/native_morpion_backend.md) |
+| Reproducibility | Matched typed draws, input order, action choices and evidence in controlled profiles | Production RNGs and snapshot encodings remain backend-specific. Equal integer seeds give no trajectory guarantee. |
 
 ## One feature, one coherent change
 
@@ -43,6 +54,24 @@ repository feature PR. An explicitly experimental Python feature may stay Python
 only; during native catch-up, record an unsupported row rather than silently
 claiming parity or blocking the Python feature. Cross-repository contract changes
 need a coordinated logical task and linked integration, not forced equal versions.
+
+The [capability inventory](capabilities.json) is authoritative for Anemone.
+It maps actual discovered extension points to support decisions, owners, reasons,
+follow-ups, domains, numerical limits and evidence. `scripts/check_capabilities.py`
+scans Python enums, literal aliases, scientific protocols, factories and public
+entry exports, native enum/search/evaluation/RNG interfaces, and PyO3 methods.
+Guarded signatures bind parameter/default/annotation/generic/decorator changes to
+an explicit support decision, including new arguments on an existing method. New modules participate in
+discovery; additions/removals require an explicit decision. Private implementation
+changes and mathematical behavior still require regression tests and review.
+See [contributor guidance](../CONTRIBUTING.md) for lane/input identities.
+
+For each PR identify the affected contract and cite the comparison or the
+documented exception. Updating an implementation that already passes the new
+contract is unnecessary. The native job compares full search and evaluator traces
+on relevant changes in either language. Chipiron exercises the optional model
+and bridge tests at the revision it actually consumes. Verify that pin when
+changing a consumer interface before claiming installed support.
 
 On disagreement, retain the smallest case, classify numerical/profile/API differences
 first, and compare the independent oracle and mathematical invariant. Correct an
@@ -362,3 +391,14 @@ K64 and original resource reasons through the optional bridge. Core refusal,
 all-parent decreases and restored independent random streams retain their existing
 contracts. Application-owned scientific acceptance and installed qualification
 remain Chipiron responsibilities.
+
+### Compact native recovery and direct observation transport
+
+Native core snapshots now write version 3 with exact-byte aliases and action
+interning; versions 1/2 remain readable. This is native serialization evolution,
+not Python checkpoint interoperability or historical migration. Bounded append
+encoding preserves caller prefixes on refusal. Shared search/value semantics,
+parent/edge ordering and independent RNG continuation remain unchanged. The
+optional consumer's direct-slot binary pages agree with its JSON observation
+oracle and retain stale/equal-write fencing; application EMA and origins remain
+in Chipiron.
