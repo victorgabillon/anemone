@@ -1,9 +1,10 @@
 //! Versioned settled graph snapshots; no filesystem or application durability.
 use super::*;
+use std::{collections::HashSet, mem::size_of};
 use valanga::StateCodec;
 
 const MAGIC: &[u8; 8] = b"ANEMONE\0";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// The profile ID binds the supplied terminal scorer and objective callbacks.
 /// Change it when their mathematical meaning changes; function addresses are not
@@ -29,20 +30,49 @@ impl<E: Error + 'static, D: Error + 'static> Error for RecoveryError<E, D> {}
 
 type ResultFor<G, T> = Result<T, RecoveryError<<G as Game>::Error, <G as StateCodec>::DecodeError>>;
 
-struct Writer(Vec<u8>);
+struct Writer(Vec<u8>, usize, Option<&'static str>);
 impl Writer {
+    fn new(bytes: Vec<u8>, limit: usize) -> Self {
+        let error = (bytes.len() > limit).then_some("snapshot exceeds byte limit");
+        Self(bytes, limit, error)
+    }
+    fn append(&mut self, bytes: &[u8]) {
+        if self.2.is_some() {
+            return;
+        }
+        let Some(length) = self
+            .0
+            .len()
+            .checked_add(bytes.len())
+            .filter(|&n| n <= self.1)
+        else {
+            self.2 = Some("snapshot exceeds byte limit");
+            return;
+        };
+        if length > self.0.capacity() {
+            let capacity = length
+                .max(self.0.capacity().saturating_mul(2))
+                .max(256)
+                .min(self.1);
+            if self.0.try_reserve_exact(capacity - self.0.len()).is_err() {
+                self.2 = Some("snapshot allocation failed");
+                return;
+            }
+        }
+        self.0.extend_from_slice(bytes);
+    }
     fn u8(&mut self, n: u8) {
-        self.0.push(n);
+        self.append(&[n]);
     }
     fn u32(&mut self, n: u32) {
-        self.0.extend(n.to_le_bytes());
+        self.append(&n.to_le_bytes());
     }
     fn u64(&mut self, n: u64) {
-        self.0.extend(n.to_le_bytes());
+        self.append(&n.to_le_bytes());
     }
     fn bytes(&mut self, bytes: &[u8]) {
         self.u64(bytes.len() as u64);
-        self.0.extend(bytes);
+        self.append(bytes);
     }
     fn value(&mut self, value: Option<Value>) {
         match value {
@@ -64,6 +94,87 @@ impl Writer {
             Some(ProvenOutcome::Win(Side::Min)) => 2,
             Some(ProvenOutcome::Draw) => 3,
         });
+    }
+}
+
+/// First-use IDs depend only on node/action order, never randomized hash order.
+/// Keys own each distinct encoding once; no per-node ID inventory is retained.
+#[derive(Default)]
+struct ActionWriter {
+    ids: HashMap<Vec<u8>, u32>,
+    key_capacity: usize,
+}
+impl ActionWriter {
+    fn write(&mut self, bytes: Vec<u8>, writer: &mut Writer) {
+        if writer.2.is_some() {
+            return;
+        }
+        if let Some(&id) = self.ids.get(&bytes) {
+            writer.u8(0);
+            writer.u32(id);
+            return;
+        }
+        let Ok(id) = u32::try_from(self.ids.len()) else {
+            writer.2 = Some("action dictionary exceeds u32 IDs");
+            return;
+        };
+        // Give the temporary dictionary its own allowance of at most the output
+        // budget. The conservative metadata charge includes spare hash buckets;
+        // allocator overhead is not a process-RSS guarantee.
+        let capacity = if self.ids.len() == self.ids.capacity() {
+            self.ids.capacity().saturating_mul(2).saturating_add(3)
+        } else {
+            self.ids.capacity()
+        };
+        let keys = self.key_capacity.saturating_add(bytes.capacity());
+        let metadata = capacity.saturating_mul(2 * size_of::<(Vec<u8>, u32)>());
+        if keys.saturating_add(metadata) > writer.1 {
+            writer.2 = Some("action dictionary exceeds byte allowance");
+            return;
+        }
+        if self.ids.try_reserve(1).is_err() {
+            writer.2 = Some("action dictionary allocation failed");
+            return;
+        }
+        writer.u8(1);
+        writer.bytes(&bytes);
+        if writer.2.is_none() {
+            self.key_capacity = keys;
+            self.ids.insert(bytes, id);
+        }
+    }
+}
+
+#[derive(Default)]
+struct ActionReader<'a> {
+    entries: Vec<&'a [u8]>,
+    unique: HashSet<&'a [u8]>,
+}
+impl<'a> ActionReader<'a> {
+    fn read(&mut self, reader: &mut Reader<'a>) -> Result<&'a [u8], &'static str> {
+        match reader.u8()? {
+            0 => self
+                .entries
+                .get(reader.u32()? as usize)
+                .copied()
+                .ok_or("invalid action dictionary reference"),
+            1 => {
+                let bytes = reader.bytes()?;
+                if self.entries.len() > u32::MAX as usize || self.unique.contains(bytes) {
+                    return Err("noncanonical action dictionary definition");
+                }
+                self.entries
+                    .try_reserve(1)
+                    .map_err(|_| "action dictionary allocation failed")?;
+                self.unique
+                    .try_reserve(1)
+                    .map_err(|_| "action dictionary allocation failed")?;
+                self.unique.insert(bytes);
+                self.entries.push(bytes);
+                Ok(bytes)
+            }
+            _ => Err("invalid action dictionary tag"),
+        }
     }
 }
 struct Reader<'a>(&'a [u8]);
@@ -128,11 +239,14 @@ fn policy_tag(policy: DepthPolicy) -> u8 {
 impl Writer {
     fn random(&mut self, rng: &randomness::RandomStream) {
         use randomness::{RandomDraw, RandomKind};
+        if self.2.is_some() {
+            return;
+        }
         self.u64(rng.draws);
         match &rng.kind {
             RandomKind::ChaCha(rng) => {
                 self.u8(0);
-                self.0.extend(rng.get_seed());
+                self.append(&rng.get_seed());
                 self.u64(rng.get_stream());
                 let position = rng.get_word_pos();
                 self.u64(position as u64);
@@ -142,6 +256,9 @@ impl Writer {
                 self.u8(1);
                 self.u64(draws.len() as u64);
                 for draw in draws {
+                    if self.2.is_some() {
+                        return;
+                    }
                     match *draw {
                         RandomDraw::Unit(x) => {
                             self.u8(0);
@@ -299,14 +416,45 @@ impl Reader<'_> {
 impl<G: StateCodec> Search<G> {
     /// Capture only a settled graph. Caller owns any file write/publication policy.
     pub fn snapshot(&self, profile_id: &str) -> ResultFor<G, Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.snapshot_into(profile_id, &mut bytes, usize::MAX)?;
+        Ok(bytes)
+    }
+
+    /// Append a settled snapshot without making an intermediate graph-byte copy.
+    /// `max_total_bytes` includes the caller's existing prefix. On error the
+    /// prefix is preserved exactly; the graph and its RNG streams never change.
+    /// The temporary action dictionary receives the same byte allowance, apart
+    /// from allocator overhead; game encoders retain ownership of their payloads.
+    pub fn snapshot_into(
+        &self,
+        profile_id: &str,
+        bytes: &mut Vec<u8>,
+        max_total_bytes: usize,
+    ) -> ResultFor<G, ()> {
         if self.pending.is_some() {
             return Err(RecoveryError::Search(SearchError::AwaitingEvaluation));
         }
         if profile_id.is_empty() {
             return Err(RecoveryError::Invalid("empty evaluation profile"));
         }
-        let mut w = Writer(MAGIC.to_vec());
-        w.u32(VERSION);
+        let prefix = bytes.len();
+        let mut w = Writer::new(std::mem::take(bytes), max_total_bytes);
+        self.write_snapshot(profile_id, &mut w, VERSION);
+        let error = w.2;
+        if error.is_some() {
+            w.0.truncate(prefix);
+        }
+        *bytes = w.0;
+        match error {
+            Some(error) => Err(RecoveryError::Invalid(error)),
+            None => Ok(()),
+        }
+    }
+
+    fn write_snapshot(&self, profile_id: &str, w: &mut Writer, version: u32) {
+        w.append(MAGIC);
+        w.u32(version);
         w.bytes(self.game.codec_id().as_bytes());
         w.bytes(profile_id.as_bytes());
         w.u8(self.objective.tag());
@@ -315,16 +463,39 @@ impl<G: StateCodec> Search<G> {
         w.u64(self.uniform_depth as u64);
         w.u64(self.generation);
         w.u64(self.next_batch);
-        w.stochastic(self.stochastic.as_ref());
+        if version >= 2 {
+            w.stochastic(self.stochastic.as_ref());
+        }
         w.u64(self.nodes.len() as u64);
         w.u64(self.edges.len() as u64);
+        let mut actions = ActionWriter::default();
         for n in &self.nodes {
-            w.bytes(&self.game.encode_state(&n.state));
-            w.bytes(&self.game.encode_identity(&self.game.identity(&n.state)));
+            if w.2.is_some() {
+                return;
+            }
+            let state = self.game.encode_state(&n.state);
+            let identity = self.game.encode_identity(&self.game.identity(&n.state));
+            w.bytes(&state);
+            if version >= 3 && identity == state {
+                w.u8(0);
+            } else {
+                if version >= 3 {
+                    w.u8(1);
+                }
+                w.bytes(&identity);
+            }
             w.u32(n.depth);
             w.u64(n.actions.len() as u64);
             for action in &n.actions {
-                w.bytes(&self.game.encode_action(action));
+                if w.2.is_some() {
+                    return;
+                }
+                let encoded = self.game.encode_action(action);
+                if version >= 3 {
+                    actions.write(encoded, w);
+                } else {
+                    w.bytes(&encoded);
+                }
             }
             w.value(n.direct);
             w.value(n.tree);
@@ -343,11 +514,13 @@ impl<G: StateCodec> Search<G> {
             }
         }
         for e in &self.edges {
+            if w.2.is_some() {
+                return;
+            }
             w.u32(e.parent.0);
             w.u32(e.child.0);
             w.u64(e.action as u64);
         }
-        Ok(w.0)
     }
 
     /// Validate into a new owner. Old handles and tickets cannot address it.
@@ -364,7 +537,7 @@ impl<G: StateCodec> Search<G> {
             return Err(Invalid("unsupported snapshot magic"));
         }
         let version = r.u32().map_err(Invalid)?;
-        if version != 1 && version != VERSION {
+        if !(1..=VERSION).contains(&version) {
             return Err(Invalid("unsupported snapshot version"));
         }
         if r.bytes().map_err(Invalid)? != game.codec_id().as_bytes() {
@@ -425,6 +598,7 @@ impl<G: StateCodec> Search<G> {
             limits: stored_limits,
             stochastic,
         };
+        let mut actions = ActionReader::default();
         for index in 0..count {
             let encoded = r.bytes().map_err(Invalid)?;
             let state = search
@@ -435,7 +609,22 @@ impl<G: StateCodec> Search<G> {
                 return Err(Invalid("noncanonical state"));
             }
             let key = search.game.identity(&state);
-            if r.bytes().map_err(Invalid)? != search.game.encode_identity(&key) {
+            let identity = if version < 3 {
+                r.bytes().map_err(Invalid)?
+            } else {
+                match r.u8().map_err(Invalid)? {
+                    0 => encoded,
+                    1 => {
+                        let identity = r.bytes().map_err(Invalid)?;
+                        if identity == encoded {
+                            return Err(Invalid("noncanonical exact identity alias"));
+                        }
+                        identity
+                    }
+                    _ => return Err(Invalid("invalid exact identity tag")),
+                }
+            };
+            if identity != search.game.encode_identity(&key) {
                 return Err(Invalid("incompatible exact identity"));
             }
             let depth = r.u32().map_err(Invalid)?;
@@ -454,7 +643,12 @@ impl<G: StateCodec> Search<G> {
                 return Err(Invalid("changed legal actions"));
             }
             for action in &node.actions {
-                if r.bytes().map_err(Invalid)? != search.game.encode_action(action) {
+                let encoded = if version < 3 {
+                    r.bytes().map_err(Invalid)?
+                } else {
+                    actions.read(&mut r).map_err(Invalid)?
+                };
+                if encoded != search.game.encode_action(action) {
                     return Err(Invalid("changed action order or identity"));
                 }
             }
@@ -602,34 +796,193 @@ mod tests {
     }
 
     #[test]
-    fn v1_nonstochastic_snapshots_remain_readable() {
+    fn v1_and_v2_nonstochastic_snapshots_remain_readable() {
         let mut live = Search::new(IntegerReduction, State::new(8).unwrap(), terminal).unwrap();
         live.evaluate_pending(|_, _| 0.0).unwrap();
-        let v2 = live.snapshot("legacy-integer").unwrap();
-        let mut reader = Reader(&v2);
-        reader.take(12).unwrap();
-        reader.bytes().unwrap();
-        reader.bytes().unwrap();
-        reader.take(1 + 8 + 24).unwrap(); // objective, capacities, three cursors
-        let offset = v2.len() - reader.0.len();
-        assert_eq!(reader.u8().unwrap(), 0);
-        // v1 is exactly this layout without the stochastic presence byte.
-        let mut v1 = v2.clone();
-        v1.remove(offset);
-        v1[8..12].copy_from_slice(&1u32.to_le_bytes());
-        let restored = Search::restore(
-            IntegerReduction,
-            &v1,
-            RecoveryProfile {
-                id: "legacy-integer",
-                terminal_score: terminal,
-                objective: Objective::Maximize,
-            },
-            Limits::default(),
-        )
-        .unwrap();
-        assert_eq!(restored.snapshot("legacy-integer").unwrap(), v2);
-        assert!(restored.random_streams().is_none());
+        for _ in 0..2 {
+            live.advance(
+                Selection::Uniform,
+                Budget {
+                    max_edges: 100,
+                    admission: Admission::Complete,
+                },
+            )
+            .unwrap();
+            live.evaluate_pending(|s, _| s.value() as f64).unwrap();
+        }
+        let current = live.snapshot("legacy-integer").unwrap();
+        for version in [1, 2] {
+            let mut writer = Writer::new(Vec::new(), usize::MAX);
+            live.write_snapshot("legacy-integer", &mut writer, version);
+            let restored = Search::restore(
+                IntegerReduction,
+                &writer.0,
+                RecoveryProfile {
+                    id: "legacy-integer",
+                    terminal_score: terminal,
+                    objective: Objective::Maximize,
+                },
+                Limits::default(),
+            )
+            .unwrap();
+            assert_eq!(restored.snapshot("legacy-integer").unwrap(), current);
+            assert!(restored.random_streams().is_none());
+        }
+    }
+
+    #[test]
+    fn action_dictionary_is_exact_ordered_and_rejects_malformed_entries() {
+        let mut writer = Writer::new(Vec::new(), usize::MAX);
+        let mut dictionary = ActionWriter::default();
+        for bytes in [b"a".as_slice(), b"b", b"a", b"", b""] {
+            dictionary.write(bytes.to_vec(), &mut writer);
+        }
+        assert_eq!(dictionary.ids.len(), 3);
+        let mut reader = Reader(&writer.0);
+        let mut dictionary = ActionReader::default();
+        for expected in [b"a".as_slice(), b"b", b"a", b"", b""] {
+            assert_eq!(dictionary.read(&mut reader).unwrap(), expected);
+        }
+        assert!(reader.0.is_empty());
+        for bytes in [
+            vec![0, 0, 0, 0, 0],
+            vec![2],
+            vec![1],
+            vec![1, 255, 255, 255, 255, 255, 255, 255, 255],
+        ] {
+            assert!(ActionReader::default().read(&mut Reader(&bytes)).is_err());
+        }
+        let mut duplicate = Writer::new(Vec::new(), usize::MAX);
+        for _ in 0..2 {
+            duplicate.u8(1);
+            duplicate.bytes(b"same");
+        }
+        let mut reader = Reader(&duplicate.0);
+        let mut dictionary = ActionReader::default();
+        dictionary.read(&mut reader).unwrap();
+        assert!(dictionary.read(&mut reader).is_err());
+    }
+
+    #[test]
+    fn v2_seeded_and_taped_graphs_continue_with_current_reader() {
+        use randomness::{RandomDraw, RandomStream, RandomStreams};
+        let taped = RandomStreams {
+            selection: RandomStream::tape(vec![RandomDraw::Unit(0.25); 32]).unwrap(),
+            allocation: RandomStream::tape(Vec::new()).unwrap(),
+            continuation: RandomStream::tape(Vec::new()).unwrap(),
+        };
+        for streams in [RandomStreams::seeded([17; 32]), taped] {
+            let mut live =
+                Search::new(IntegerReduction, State::new(32).unwrap(), terminal).unwrap();
+            live.evaluate_pending(|s, _| s.value() as f64).unwrap();
+            live.configure_linoo(DepthPolicy::AlternatingByStep, streams)
+                .unwrap();
+            let step = |search: &mut Search<IntegerReduction>| {
+                search
+                    .advance(
+                        Selection::Linoo,
+                        Budget {
+                            max_edges: 100,
+                            admission: Admission::Complete,
+                        },
+                    )
+                    .unwrap();
+                search.evaluate_pending(|s, _| s.value() as f64).unwrap();
+            };
+            step(&mut live);
+            let before = live.snapshot("legacy-linoo").unwrap();
+            let mut prefix = b"envelope".to_vec();
+            assert!(
+                live.snapshot_into("legacy-linoo", &mut prefix, before.len())
+                    .is_err()
+            );
+            assert_eq!(prefix, b"envelope");
+            assert_eq!(live.snapshot("legacy-linoo").unwrap(), before);
+            let mut writer = Writer::new(Vec::new(), usize::MAX);
+            live.write_snapshot("legacy-linoo", &mut writer, 2);
+            let mut restored = Search::restore(
+                IntegerReduction,
+                &writer.0,
+                RecoveryProfile {
+                    id: "legacy-linoo",
+                    terminal_score: terminal,
+                    objective: Objective::Maximize,
+                },
+                Limits::default(),
+            )
+            .unwrap();
+            for _ in 0..3 {
+                step(&mut live);
+                step(&mut restored);
+                assert_eq!(
+                    live.snapshot("legacy-linoo").unwrap(),
+                    restored.snapshot("legacy-linoo").unwrap()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn morpion_aliases_and_dictionary_reduce_wire_bytes_without_changing_continuation() {
+        use atomheart::morpion::{ActionMode, CoordinateMode, Finished, Morpion, State, Variant};
+        fn terminal(_: &State, outcome: &Finished) -> f64 {
+            outcome.moves as f64
+        }
+        for variant in [Variant::Touching5T, Variant::Disjoint5D] {
+            let game = || Morpion::new(CoordinateMode::Canonical, ActionMode::Raw);
+            let mut live = Search::new(game(), State::initial(variant), terminal).unwrap();
+            live.evaluate_pending(|s, _| s.move_count() as f64).unwrap();
+            live.advance(
+                Selection::Uniform,
+                Budget {
+                    max_edges: 100,
+                    admission: Admission::Complete,
+                },
+            )
+            .unwrap();
+            live.evaluate_pending(|s, _| s.move_count() as f64).unwrap();
+            let mut legacy = Writer::new(Vec::new(), usize::MAX);
+            live.write_snapshot("morpion-lines-v1", &mut legacy, 2);
+            let current = live.snapshot("morpion-lines-v1").unwrap();
+            assert!(current.len() < legacy.0.len());
+            let mut restored = Search::restore(
+                game(),
+                &legacy.0,
+                RecoveryProfile {
+                    id: "morpion-lines-v1",
+                    terminal_score: terminal,
+                    objective: Objective::Maximize,
+                },
+                Limits::default(),
+            )
+            .unwrap();
+            assert_eq!(restored.snapshot("morpion-lines-v1").unwrap(), current);
+            for _ in 0..3 {
+                for search in [&mut live, &mut restored] {
+                    let handle = search
+                        .nodes()
+                        .find(|(_, n)| !n.opening_complete())
+                        .unwrap()
+                        .0;
+                    search
+                        .advance(
+                            Selection::Node(handle),
+                            Budget {
+                                max_edges: 100,
+                                admission: Admission::Complete,
+                            },
+                        )
+                        .unwrap();
+                    search
+                        .evaluate_pending(|s, _| s.move_count() as f64)
+                        .unwrap();
+                }
+                assert_eq!(
+                    live.snapshot("morpion-lines-v1").unwrap(),
+                    restored.snapshot("morpion-lines-v1").unwrap()
+                );
+            }
+        }
     }
 
     #[test]
@@ -640,7 +993,7 @@ mod tests {
             for _ in 0..consumed {
                 rng.below(3).unwrap();
             }
-            let mut writer = Writer(Vec::new());
+            let mut writer = Writer::new(Vec::new(), usize::MAX);
             writer.random(&rng);
             let mut restored = Reader(&writer.0).random().unwrap();
             for bound in [1, 2, 3, 7, 31, 255] {
@@ -654,7 +1007,7 @@ mod tests {
         ])
         .unwrap();
         tape.unit().unwrap();
-        let mut writer = Writer(Vec::new());
+        let mut writer = Writer::new(Vec::new(), usize::MAX);
         writer.random(&tape);
         let mut restored = Reader(&writer.0).random().unwrap();
         assert_eq!(restored.below(3).unwrap(), 2);
@@ -664,7 +1017,7 @@ mod tests {
         invalid = writer.0.clone();
         invalid[8] = 99;
         assert!(Reader(&invalid).random().is_err());
-        let mut rng = Writer(Vec::new());
+        let mut rng = Writer::new(Vec::new(), usize::MAX);
         rng.random(&RandomStream::seeded([0; 32], 0));
         let last = rng.0.len() - 1;
         rng.0[last] = 255;
