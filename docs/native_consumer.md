@@ -397,3 +397,20 @@ core snapshots remain readable; older readers cannot read version 3. Restoration
 still validates game identity, legal order, transitions, proofs and continuation.
 See [recovery specification](../specs/recovery-v1.md). No application durability
 policy, Python dependency or new compression dependency belongs to the core.
+
+### Observation work guards (2027-01-01)
+
+The existing Native Rust lane runs the Python observation fence test against the
+PyO3 library it already built. Both 5T and 5D cases must execute: its JUnit gate
+rejects missing cases and skips. The ordinary Python lane keeps the extension
+optional; an absent extension there is not bridge qualification.
+
+`consumer_observation::selected_observation_work_guard_detects_full_work_bypass`
+counts materialized rows inside the actual optional consumer, using test-only
+thread-local counters. A scalar selected query must retain complete output/order
+while materializing only its requested rows. A test-only caller that first makes
+and discards a full legacy observation must fail that same guard, including after
+cold restore. Source identities and snapshot bytes remain unchanged. This protects
+row materialization, not every internal traversal, physical-frame construction,
+allocator cost or end-to-end performance. Keep the existing stale-source, bounds,
+refusal and continuation tests; those checks cannot be replaced by a work count.

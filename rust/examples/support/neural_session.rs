@@ -23,6 +23,11 @@ use valanga::{Game, Solo, StateCodec, Status, Transition};
 
 const PROFILE: &str = "native-consumer-v1";
 static EPOCH: AtomicU64 = AtomicU64::new(1);
+#[cfg(test)]
+thread_local! {
+    // Test-local work observation; absent from the optional production bridge.
+    pub(crate) static OBSERVATION_ROWS: Cell<usize> = const { Cell::new(0) };
+}
 fn fresh_epoch(session: &str) -> Result<String, String> {
     if session.is_empty() || session.len() > 128 {
         return Err("invalid session namespace".into());
@@ -789,6 +794,8 @@ impl Session {
         let mut rows = Vec::with_capacity(ids.len());
         let mut bytes = 1024;
         for &id in ids {
+            #[cfg(test)]
+            OBSERVATION_ROWS.with(|rows| rows.set(rows.get() + 1));
             // nodes() is Map<Enumerate<slice::Iter>>: nth delegates to the
             // slice iterator's constant-time indexing, without visiting siblings.
             let (handle, node) = self.search.nodes().nth(id as usize).unwrap();
@@ -875,7 +882,11 @@ impl Session {
         let value = |v: Option<valanga::Value>| {
             v.map(|v| json!([v.score.get(), format!("{:?}", v.certainty).to_lowercase()]))
         };
-        json!({"nodes":self.search.nodes().map(|(h,n)| json!({"id":h.index(),"depth":n.depth(),"points":n.state().points(),"lines":n.state().played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>(),"direct":value(n.direct_value()),"tree":value(n.tree_value()),"effective":value(n.effective_value()),"complete":n.opening_complete() || n.state().is_terminal(),"terminal":n.state().is_terminal(),"parents":self.search.parent_edges(h).unwrap().map(|e|e.parent.index()).collect::<Vec<_>>() })).collect::<Vec<_>>(),"edges":self.search.edges().map(|e|json!([e.parent.index(),e.action.tuple(),e.child.index()])).collect::<Vec<_>>()})
+        json!({"nodes":self.search.nodes().map(|(h,n)| {
+            #[cfg(test)]
+            OBSERVATION_ROWS.with(|rows| rows.set(rows.get() + 1));
+            json!({"id":h.index(),"depth":n.depth(),"points":n.state().points(),"lines":n.state().played_lines().iter().map(|l|l.tuple()).collect::<Vec<_>>(),"direct":value(n.direct_value()),"tree":value(n.tree_value()),"effective":value(n.effective_value()),"complete":n.opening_complete() || n.state().is_terminal(),"terminal":n.state().is_terminal(),"parents":self.search.parent_edges(h).unwrap().map(|e|e.parent.index()).collect::<Vec<_>>() })
+        }).collect::<Vec<_>>(),"edges":self.search.edges().map(|e|json!([e.parent.index(),e.action.tuple(),e.child.index()])).collect::<Vec<_>>()})
     }
     pub fn recommendation(&self) -> Result<J, String> {
         Ok(self
