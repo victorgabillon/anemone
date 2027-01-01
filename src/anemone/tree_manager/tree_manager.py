@@ -148,52 +148,61 @@ class TreeManager[
             state_tag=state_tag,
         )
 
-        tree_expansion: TreeExpansion[FamilyT]
+        try:
+            tree_expansion: TreeExpansion[FamilyT]
 
-        if need_creation_child_node:
-            child_node: FamilyT
-            child_node = self.node_factory.create(
-                state_handle=MaterializedStateHandle(state_=state),
-                tree_depth=tree_depth,
-                count=tree.nodes_count,
-                branch_from_parent=branch,
-                parent_node=parent_node,
-                modifications=modifications,
-            )
+            if need_creation_child_node:
+                child_node: FamilyT
+                child_node = self.node_factory.create(
+                    state_handle=MaterializedStateHandle(state_=state),
+                    tree_depth=tree_depth,
+                    count=tree.nodes_count,
+                    branch_from_parent=branch,
+                    parent_node=parent_node,
+                    modifications=modifications,
+                )
 
-            tree_expansion = TreeExpansion(
-                child_node=child_node,
-                parent_node=parent_node,
-                state_modifications=modifications,
-                creation_child_node=need_creation_child_node,
-                branch_key=branch,
-            )
+                if isinstance(tree.descendants, trees.Descendants):  # pyright: ignore[reportUnnecessaryIsInstance]
+                    tree.descendants.prepare_public_node_registration(child_node)
 
-        else:  # the node already exists
-            child_node_existing: FamilyT
-            child_node_existing = tree.descendants.node_at(
-                tree_depth=tree_depth,
-                state_tag=state_tag,
-            )
-            child_node_existing.add_parent(
-                branch_key=branch, new_parent_node=parent_node
-            )
+                tree_expansion = TreeExpansion(
+                    child_node=child_node,
+                    parent_node=parent_node,
+                    state_modifications=modifications,
+                    creation_child_node=need_creation_child_node,
+                    branch_key=branch,
+                )
 
-            tree_expansion = TreeExpansion(
-                child_node=child_node_existing,
-                parent_node=parent_node,
-                state_modifications=modifications,
-                creation_child_node=need_creation_child_node,
-                branch_key=branch,
-            )
+            else:  # the node already exists
+                child_node_existing: FamilyT
+                child_node_existing = tree.descendants.node_at(
+                    tree_depth=tree_depth,
+                    state_tag=state_tag,
+                )
+                child_node_existing.add_parent(
+                    branch_key=branch, new_parent_node=parent_node
+                )
 
-        # Add it to opened branch links. Opening-status synchronization runs
-        # after the whole instruction batch so stopping criteria can drop
-        # requested branches without incorrectly marking the parent complete.
-        parent_node.set_child_for_branch(branch, tree_expansion.child_node)
-        parent_node.discard_unopened_branch(branch)
-        tree.branch_count += 1  # counting branches
+                tree_expansion = TreeExpansion(
+                    child_node=child_node_existing,
+                    parent_node=parent_node,
+                    state_modifications=modifications,
+                    creation_child_node=need_creation_child_node,
+                    branch_key=branch,
+                )
 
+            # Add it to opened branch links. Opening-status synchronization runs
+            # after the whole instruction batch so stopping criteria can drop
+            # requested branches without incorrectly marking the parent complete.
+            parent_node.set_child_for_branch(branch, tree_expansion.child_node)
+            parent_node.discard_unopened_branch(branch)
+            tree.branch_count += 1  # counting branches
+
+        except BaseException:
+            # Legacy duck-typed registries do not advertise this capability.
+            if isinstance(tree.descendants, trees.Descendants):  # pyright: ignore[reportUnnecessaryIsInstance]
+                tree.descendants.invalidate_public_node_lookup()
+            raise
         return tree_expansion
 
     def expand_instructions(

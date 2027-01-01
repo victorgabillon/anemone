@@ -1,7 +1,7 @@
 """Generic structural node implementation shared by tree wrappers."""
 
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
 from valanga import BranchKey, State, StateTag
@@ -119,6 +119,35 @@ class TreeNode[
 
     # dictionary mapping branches to children nodes. Node is set to None if not created
     branches_children_: dict[BranchKey, FamilyT | None] | None = None
+
+    _public_identity_sealed: bool = field(
+        default=False, init=False, repr=False, compare=False
+    )
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Keep registered identity/depth stable without freezing scientific values."""
+        if name in {"id_", "tree_depth_"} and getattr(
+            self, "_public_identity_sealed", False
+        ):
+            message = "Registered public node identity is immutable."
+            raise AttributeError(message)
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Refuse deletion of sealed public identity fields."""
+        if name in {"id_", "tree_depth_"} and self._public_identity_sealed:
+            message = "Registered public node identity is immutable."
+            raise AttributeError(message)
+        object.__delattr__(self, name)
+
+    @property
+    def public_identity_sealed(self) -> bool:
+        """Whether an owner has sealed the public identity for this node's lifetime."""
+        return self._public_identity_sealed
+
+    def seal_public_identity(self) -> None:
+        """Seal ID/depth monotonically; physical/value mutations remain independent."""
+        self._public_identity_sealed = True
 
     def __post_init__(self) -> None:
         """Normalize constructor parent-link input to compact runtime storage."""

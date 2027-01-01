@@ -377,3 +377,31 @@ its existing selected observation API and PR125 work guards remain unchanged.
 They protect K materialized rows, not all physical-frame or internal work. No new
 native registry, sampler, mutation journal, wire format or scheduling policy is
 introduced by the Python lookup reuse.
+
+
+### Explicit strict public-ID ownership
+
+`runtime.tree.descendants.enable_strict_public_ids()` is optional owner-only
+admission. It performs a complete audit, detaches escaped layer/count dictionaries,
+checks supported concrete bindings and seals node ID/depth plus wrapper binding.
+Queries then borrow the existing map without an N-node audit. Public registry
+views expose `Mapping`; legacy runtime dictionaries remain mutable and audited.
+Custom nodes/registry subclasses refuse strict admission rather than claiming an
+unproved fast capability. Scientific values and physical handles remain independent.
+
+Existing registration/removal maintains membership; Growth preflights duplicate
+IDs before publishing links. Interrupted membership or endpoint writes refuse fast
+reads until the owner is discarded/restored. A failed partial seal never enables
+the capability. Cold restore independently validates IDs and bulk-populates its
+fresh owner before optional admission; no trusted warm flag is serialized and
+admission does not materialize lazy physical states. Direct strict bulk replacement
+refuses; a fresh validated owner is required. Private reflective mutation is outside
+this capability and is not claimed to be detected in O(K).
+
+`tests/test_strict_public_node_lookup.py` protects 100-ID requests at several N,
+ID-read/traversal bounds, aliases, rebinding, custom/duplicate refusal, transpositions
+and interruptions. Both full-audit and missing-interceptor test-only bypasses must
+fail their respective guards. Chipiron retains actual direct/EMA and complete
+Dataset-byte/cold-recovery comparisons. Native indexed/selected observations are
+unchanged. Measure cold/maintenance/memory and total consumer cost before adopting
+a default; fewer ID visits alone are not end-to-end speed evidence.

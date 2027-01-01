@@ -47,11 +47,17 @@ def record_tree_expansion[NodeT: node.ITreeNode[Any]](
     tree_expansion: TreeExpansion[NodeT],
 ) -> None:
     """Apply one TreeExpansion's bookkeeping to a tree + its log."""
-    if tree_expansion.creation_child_node:
-        tree.nodes_count += 1
-        tree.descendants.register_descendant(tree_expansion.child_node)
+    try:
+        if tree_expansion.creation_child_node:
+            tree.nodes_count += 1
+            tree.descendants.register_descendant(tree_expansion.child_node)
 
-    tree_expansions.record(tree_expansion=tree_expansion)
+        tree_expansions.record(tree_expansion=tree_expansion)
+    except BaseException:
+        # Legacy duck-typed registries do not advertise this capability.
+        if isinstance(tree.descendants, trees.Descendants):  # pyright: ignore[reportUnnecessaryIsInstance]
+            tree.descendants.invalidate_public_node_lookup()
+        raise
 
 
 def _new_expansions_list() -> list[TreeExpansion[Any]]:

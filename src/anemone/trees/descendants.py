@@ -16,15 +16,18 @@ Note: The Descendants and RangedDescendants classes are used in the chipiron pro
 
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
+from contextlib import contextmanager
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, cast
 
 from sortedcollections import ValueSortedDict
 
 from anemone.nodes import ITreeNode
+from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
+from anemone.nodes.tree_node import TreeNode
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, KeysView, Mapping
+    from collections.abc import Generator, Iterator, KeysView, Mapping
 
     from valanga import StateTag
 
@@ -43,11 +46,11 @@ class Descendants[NodeT: ITreeNode[Any]]:
 
     """
 
-    descendants_at_tree_depth: dict[TreeDepth, dict[StateTag, NodeT]]
-    number_of_descendants: int
-    number_of_descendants_at_tree_depth: dict[TreeDepth, int]
-    min_tree_depth: TreeDepth | None
-    max_tree_depth: TreeDepth | None
+    _descendants_at_tree_depth: dict[TreeDepth, dict[StateTag, NodeT]]
+    _number_of_descendants: int
+    _number_of_descendants_at_tree_depth: dict[TreeDepth, int]
+    _min_tree_depth: TreeDepth | None
+    _max_tree_depth: TreeDepth | None
 
     def __init__(self) -> None:
         """Initialize a Descendants object.
@@ -62,12 +65,210 @@ class Descendants[NodeT: ITreeNode[Any]]:
         - max_tree_depth (int or None): The maximum depth.
 
         """
+        self._strict_public_ids = False
+        self._strict_lookup_valid = True
+        self._public_layers: dict[TreeDepth, Mapping[StateTag, NodeT]] = {}
         self._public_id_nodes: dict[str, NodeT] | None = None
-        self.descendants_at_tree_depth = {}
-        self.number_of_descendants = 0
-        self.number_of_descendants_at_tree_depth = {}
-        self.min_tree_depth = None
-        self.max_tree_depth = None
+        self._descendants_at_tree_depth = {}
+        self._number_of_descendants = 0
+        self._number_of_descendants_at_tree_depth = {}
+        self._min_tree_depth = None
+        self._max_tree_depth = None
+
+    @property
+    def descendants_at_tree_depth(self) -> Mapping[TreeDepth, Mapping[StateTag, NodeT]]:
+        """Expose legacy storage or the explicitly sealed registry view."""
+        if self._strict_public_ids:
+            return MappingProxyType(self._public_layers)
+        return self._descendants_at_tree_depth
+
+    @descendants_at_tree_depth.setter
+    def descendants_at_tree_depth(
+        self, value: dict[TreeDepth, dict[StateTag, NodeT]]
+    ) -> None:
+        """Allow legacy builders; strict membership changes belong to the owner."""
+        if self._strict_public_ids:
+            message = "Strict registry metadata is owner-controlled."
+            raise AttributeError(message)
+        self._descendants_at_tree_depth = value
+
+    @property
+    def number_of_descendants(self) -> int:
+        """Expose legacy storage or the explicitly sealed registry view."""
+        return self._number_of_descendants
+
+    @number_of_descendants.setter
+    def number_of_descendants(self, value: int) -> None:
+        """Allow legacy builders; strict membership changes belong to the owner."""
+        if self._strict_public_ids:
+            message = "Strict registry metadata is owner-controlled."
+            raise AttributeError(message)
+        self._number_of_descendants = value
+
+    @property
+    def number_of_descendants_at_tree_depth(self) -> Mapping[TreeDepth, int]:
+        """Expose legacy storage or the explicitly sealed registry view."""
+        if self._strict_public_ids:
+            return MappingProxyType(self._number_of_descendants_at_tree_depth)
+        return self._number_of_descendants_at_tree_depth
+
+    @number_of_descendants_at_tree_depth.setter
+    def number_of_descendants_at_tree_depth(self, value: dict[TreeDepth, int]) -> None:
+        """Allow legacy builders; strict membership changes belong to the owner."""
+        if self._strict_public_ids:
+            message = "Strict registry metadata is owner-controlled."
+            raise AttributeError(message)
+        self._number_of_descendants_at_tree_depth = value
+
+    @property
+    def min_tree_depth(self) -> TreeDepth | None:
+        """Expose legacy storage or the explicitly sealed registry view."""
+        return self._min_tree_depth
+
+    @min_tree_depth.setter
+    def min_tree_depth(self, value: TreeDepth | None) -> None:
+        """Allow legacy builders; strict membership changes belong to the owner."""
+        if self._strict_public_ids:
+            message = "Strict registry metadata is owner-controlled."
+            raise AttributeError(message)
+        self._min_tree_depth = value
+
+    @property
+    def max_tree_depth(self) -> TreeDepth | None:
+        """Expose legacy storage or the explicitly sealed registry view."""
+        return self._max_tree_depth
+
+    @max_tree_depth.setter
+    def max_tree_depth(self, value: TreeDepth | None) -> None:
+        """Allow legacy builders; strict membership changes belong to the owner."""
+        if self._strict_public_ids:
+            message = "Strict registry metadata is owner-controlled."
+            raise AttributeError(message)
+        self._max_tree_depth = value
+
+    @property
+    def strict_public_ids(self) -> bool:
+        """Whether explicit strict identity ownership has been enabled."""
+        return self._strict_public_ids
+
+    @staticmethod
+    def _identity_node(node: object) -> TreeNode[Any, Any]:
+        """Accept only known concrete bindings, never dynamic plugin ID getters."""
+        # Exact types close overridden getters/bindings in this opt-in capability.
+        # pylint: disable=unidiomatic-typecheck
+        if type(node) is AlgorithmNode:
+            structural = node.tree_node
+        elif type(node) is TreeNode:
+            structural = node
+        else:
+            message = "Strict public IDs require owned concrete nodes."
+            raise TypeError(message)
+        if type(structural) is not TreeNode or type(structural.id_) is not int:
+            message = "Strict public IDs require a concrete integer identity."
+            raise TypeError(message)
+        # pylint: enable=unidiomatic-typecheck
+        return structural
+
+    def enable_strict_public_ids(self) -> None:
+        """Explicitly detach public aliases and seal a completely validated registry.
+
+        This O(N) owner-only admission copies layer containers, not scientific nodes.
+        Custom registries remain in audited mode. Private reflection is outside the
+        capability; values, physical state and topology still need their own guards.
+        """
+        if self._strict_public_ids:
+            self._require_strict_lookup_valid()
+            return
+        if type(self) not in (Descendants, RangedDescendants):
+            message = "Strict public IDs require a supported registry owner."
+            raise TypeError(message)
+        if not self._descendants_at_tree_depth:
+            nodes: dict[str, NodeT] = {}
+            self._public_id_nodes = nodes
+        else:
+            nodes = self._rebuild_public_node_lookup()
+        layers = {
+            depth: dict(layer)
+            for depth, layer in self._descendants_at_tree_depth.items()
+        }
+        if self._number_of_descendants != len(nodes) or set(layers) != set(
+            self._number_of_descendants_at_tree_depth
+        ):
+            message = "Inconsistent strict registry counts."
+            raise ValueError(message)
+        for depth, layer in layers.items():
+            if len(layer) != self._number_of_descendants_at_tree_depth[depth]:
+                message = "Inconsistent strict registry layer count."
+                raise ValueError(message)
+            for node in layer.values():
+                self._identity_node(node)
+                if node.tree_depth != depth:
+                    message = "Inconsistent strict registry depth."
+                    raise ValueError(message)
+        minimum, maximum = self._min_tree_depth, self._max_tree_depth
+        if isinstance(self, RangedDescendants):
+            if minimum is None or maximum is None:
+                expected_depths: set[int] = set()
+                if minimum is not None or maximum is not None:
+                    message = "Inconsistent strict registry range."
+                    raise ValueError(message)
+            else:
+                expected_depths = set(range(minimum, maximum + 1))
+            if set(layers) != expected_depths:
+                message = "Inconsistent strict registry range."
+                raise ValueError(message)
+        views: dict[TreeDepth, Mapping[StateTag, NodeT]] = {
+            depth: MappingProxyType(layer) for depth, layer in layers.items()
+        }
+        # All potentially user-defined reads and validation precede publication.
+        # An interrupted seal may freeze identities, but never publishes fast authority.
+        for node in nodes.values():
+            self._identity_node(node).seal_public_identity()
+        self._descendants_at_tree_depth = layers
+        self._number_of_descendants_at_tree_depth = dict(
+            self._number_of_descendants_at_tree_depth
+        )
+        self._public_layers = views
+        self._strict_public_ids = True
+
+    def _require_strict_lookup_valid(self) -> None:
+        if not self._strict_lookup_valid:
+            message = "Strict registry interrupted; discard and restore the owner."
+            raise RuntimeError(message)
+
+    def invalidate_public_node_lookup(self) -> None:
+        """Refuse fast reads after an incomplete owned structural operation."""
+        if self._strict_public_ids:
+            self._strict_lookup_valid = False
+
+    def prepare_public_node_registration(self, node: NodeT) -> None:
+        """Preflight strict identity before Growth publishes links or membership."""
+        if not self._strict_public_ids:
+            return
+        self._require_strict_lookup_valid()
+        structural = self._identity_node(node)
+        assert self._public_id_nodes is not None
+        if str(node.id) in self._public_id_nodes:
+            message = f"Live tree contains duplicate public node id {str(node.id)!r}."
+            raise RuntimeError(message)
+        structural.seal_public_identity()
+
+    @contextmanager
+    def _membership_write(self, depth: TreeDepth) -> Generator[None]:
+        if self._strict_public_ids:
+            self._require_strict_lookup_valid()
+        try:
+            yield
+            if self._strict_public_ids:
+                if depth in self._descendants_at_tree_depth:
+                    self._public_layers[depth] = MappingProxyType(
+                        self._descendants_at_tree_depth[depth]
+                    )
+                else:
+                    self._public_layers.pop(depth, None)
+        except BaseException:
+            self.invalidate_public_node_lookup()
+            raise
 
     def _iter_public_nodes(self) -> Iterator[NodeT]:
         """Use the registry's existing traversal without a second node list."""
@@ -89,12 +290,16 @@ class Descendants[NodeT: ITreeNode[Any]]:
     def public_node_lookup(self) -> Mapping[str, NodeT]:
         """Borrow a read-only ID view under exclusive tree ownership.
 
-        Registration/removal maintain the lazy index. Public node IDs and nested
-        dictionaries remain mutable, so every request independently audits all
-        resident nodes, including unrequested ones. This saves reconstruction,
-        not the O(N) corruption guard. Iteration is not a scientific traversal.
+        Registration/removal maintain the lazy index. Mutable/custom owners audit
+        every resident node, including unrequested ones. Explicit strict owners
+        instead enforce identity and membership at their write boundaries.
+        Iteration over this view is not a scientific traversal.
         """
         nodes = self._public_id_nodes
+        if self._strict_public_ids:
+            self._require_strict_lookup_valid()
+            assert nodes is not None
+            return MappingProxyType(nodes)
         if nodes is not None:
             count = 0
             seen: set[str] = set()
@@ -141,7 +346,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
         """Iterate over all stored nodes with their depth and tag."""
         return (
             (hm, node_tag, node)
-            for hm, nodes_at_hm in self.descendants_at_tree_depth.items()
+            for hm, nodes_at_hm in self._descendants_at_tree_depth.items()
             for node_tag, node in nodes_at_hm.items()
         )
 
@@ -152,7 +357,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             KeysView[TreeDepth]: A view of the keys in the descendants_at_tree_depth dictionary.
 
         """
-        return self.descendants_at_tree_depth.keys()
+        return self._descendants_at_tree_depth.keys()
 
     def __setitem__(self, tree_depth: TreeDepth, value: dict[StateTag, NodeT]) -> None:
         """Set the descendants at a specific depth.
@@ -165,10 +370,13 @@ class Descendants[NodeT: ITreeNode[Any]]:
             None
 
         """
+        if self._strict_public_ids:
+            message = "Strict registry layers cannot be replaced publicly."
+            raise TypeError(message)
         self._public_id_nodes = None
-        self.descendants_at_tree_depth[tree_depth] = value
+        self._descendants_at_tree_depth[tree_depth] = value
 
-    def __getitem__(self, tree_depth: TreeDepth) -> dict[StateTag, NodeT]:
+    def __getitem__(self, tree_depth: TreeDepth) -> Mapping[StateTag, NodeT]:
         """Retrieve the descendants at a specific depth.
 
         Args:
@@ -178,7 +386,9 @@ class Descendants[NodeT: ITreeNode[Any]]:
             dict[str, NodeT]: A dictionary of descendants at the specified depth.
 
         """
-        return self.descendants_at_tree_depth[tree_depth]
+        if self._strict_public_ids:
+            return self._public_layers[tree_depth]
+        return self._descendants_at_tree_depth[tree_depth]
 
     def __iter__(self) -> Iterator[TreeDepth]:
         """Return an iterator over the descendants at each depth.
@@ -187,7 +397,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             An iterator over the descendants at each depth.
 
         """
-        return iter(self.descendants_at_tree_depth)
+        return iter(self._descendants_at_tree_depth)
 
     def get_count(self) -> int:
         """Return the number of descendants for the current node.
@@ -196,7 +406,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             int: The number of descendants.
 
         """
-        return self.number_of_descendants
+        return self._number_of_descendants
 
     def contains_node(self, node: NodeT) -> bool:
         """Check if the descendants contain a specific node.
@@ -209,13 +419,13 @@ class Descendants[NodeT: ITreeNode[Any]]:
 
         """
         return (
-            node.tree_depth in self.descendants_at_tree_depth
+            node.tree_depth in self._descendants_at_tree_depth
             and node.tag in self[node.tree_depth]
         )
 
     def has_tree_depth(self, tree_depth: TreeDepth) -> bool:
         """Return whether this registry currently stores nodes at ``tree_depth``."""
-        return tree_depth in self.descendants_at_tree_depth
+        return tree_depth in self._descendants_at_tree_depth
 
     def contains_tag_at_depth(
         self,
@@ -248,16 +458,22 @@ class Descendants[NodeT: ITreeNode[Any]]:
             None
 
         """
-        tree_depth = node.tree_depth
-        fen = node.tag
+        if self._strict_public_ids:
+            self._require_strict_lookup_valid()
+            if self._descendants_at_tree_depth[node.tree_depth][node.tag] is not node:
+                message = "Strict removal requires the registered object."
+                raise ValueError(message)
+        with self._membership_write(node.tree_depth):
+            tree_depth = node.tree_depth
+            fen = node.tag
 
-        self.number_of_descendants -= 1
-        removed = self[tree_depth].pop(fen)
-        self._unregister_public_id(removed)
-        self.number_of_descendants_at_tree_depth[tree_depth] -= 1
-        if self.number_of_descendants_at_tree_depth[tree_depth] == 0:
-            self.number_of_descendants_at_tree_depth.pop(tree_depth)
-            self.descendants_at_tree_depth.pop(tree_depth)
+            self._number_of_descendants -= 1
+            removed = self._descendants_at_tree_depth[tree_depth].pop(fen)
+            self._unregister_public_id(removed)
+            self._number_of_descendants_at_tree_depth[tree_depth] -= 1
+            if self._number_of_descendants_at_tree_depth[tree_depth] == 0:
+                self._number_of_descendants_at_tree_depth.pop(tree_depth)
+                self._descendants_at_tree_depth.pop(tree_depth)
 
     def empty(self) -> bool:
         """Check if the descendants are empty.
@@ -266,7 +482,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             bool: True if the number of descendants is 0, False otherwise.
 
         """
-        return self.number_of_descendants == 0
+        return self._number_of_descendants == 0
 
     def add_descendant(self, node: NodeT) -> None:
         """Add a descendant node to the tree.
@@ -278,18 +494,20 @@ class Descendants[NodeT: ITreeNode[Any]]:
             None
 
         """
-        tree_depth: TreeDepth = node.tree_depth
-        node_tag: StateTag = node.tag
+        self.prepare_public_node_registration(node)
+        with self._membership_write(node.tree_depth):
+            tree_depth: TreeDepth = node.tree_depth
+            node_tag: StateTag = node.tag
 
-        if tree_depth in self.descendants_at_tree_depth:
-            assert node_tag not in self.descendants_at_tree_depth[tree_depth]
-            self.descendants_at_tree_depth[tree_depth][node_tag] = node
-            self.number_of_descendants_at_tree_depth[tree_depth] += 1
-        else:
-            self.descendants_at_tree_depth[tree_depth] = {node_tag: node}
-            self.number_of_descendants_at_tree_depth[tree_depth] = 1
-        self.number_of_descendants += 1
-        self._register_public_id(node)
+            if tree_depth in self._descendants_at_tree_depth:
+                assert node_tag not in self._descendants_at_tree_depth[tree_depth]
+                self._descendants_at_tree_depth[tree_depth][node_tag] = node
+                self._number_of_descendants_at_tree_depth[tree_depth] += 1
+            else:
+                self._descendants_at_tree_depth[tree_depth] = {node_tag: node}
+                self._number_of_descendants_at_tree_depth[tree_depth] = 1
+            self._number_of_descendants += 1
+            self._register_public_id(node)
 
     def __len__(self) -> int:
         """Return the number of descendants at the current depth.
@@ -297,7 +515,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
         :return: The number of descendants at the current depth.
         :rtype: int
         """
-        return len(self.descendants_at_tree_depth)
+        return len(self._descendants_at_tree_depth)
 
     def print_info(self) -> None:
         """Print information about the descendants.
@@ -315,7 +533,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
                 "tree_depth: ",
                 tree_depth,
                 "| (",
-                self.number_of_descendants_at_tree_depth[tree_depth],
+                self._number_of_descendants_at_tree_depth[tree_depth],
                 "descendants)",
             )  # ,                  end='| ')
             for descendant in self[tree_depth].values():
@@ -337,7 +555,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
                 "tree_depth: ",
                 tree_depth,
                 "| (",
-                self.number_of_descendants_at_tree_depth[tree_depth],
+                self._number_of_descendants_at_tree_depth[tree_depth],
                 "descendants)",
             )
 
@@ -347,16 +565,16 @@ class Descendants[NodeT: ITreeNode[Any]]:
         It checks if the number of descendants at each depth matches the number of descendants stored.
         It also checks if the sum of the lengths of all descendants at each depth matches the total number of descendants.
         """
-        assert set(self.descendants_at_tree_depth.keys()) == set(
-            self.number_of_descendants_at_tree_depth
+        assert set(self._descendants_at_tree_depth.keys()) == set(
+            self._number_of_descendants_at_tree_depth
         )
         sum_ = 0
         for tree_depth in self:
             sum_ += len(self[tree_depth])
-        assert self.number_of_descendants == sum_
+        assert self._number_of_descendants == sum_
 
         for tree_depth in self:
-            assert self.number_of_descendants_at_tree_depth[tree_depth] == len(
+            assert self._number_of_descendants_at_tree_depth[tree_depth] == len(
                 self[tree_depth]
             )
 
@@ -370,14 +588,14 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
 
     """
 
-    min_tree_depth: int | None
-    max_tree_depth: int | None
+    _min_tree_depth: int | None
+    _max_tree_depth: int | None
 
     def __init__(self) -> None:
         """Initialize a Descendants object."""
         super().__init__()
-        self.min_tree_depth = None
-        self.max_tree_depth = None
+        self._min_tree_depth = None
+        self._max_tree_depth = None
 
     def _iter_public_nodes(self) -> Iterator[NodeT]:
         """Preserve the runtime's depth-range validation and insertion order."""
@@ -398,7 +616,7 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         """
         string: str = ""
         for tree_depth in self:
-            string += f"tree_depth: {tree_depth} | ({self.number_of_descendants_at_tree_depth[tree_depth]} descendants)\n"
+            string += f"tree_depth: {tree_depth} | ({self._number_of_descendants_at_tree_depth[tree_depth]} descendants)\n"
             for descendant in self[tree_depth].values():
                 string += f"{descendant.id} "
             string += "\n"
@@ -414,9 +632,9 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             bool: True if the depth is a new generation, False otherwise.
 
         """
-        if self.min_tree_depth is not None:
-            assert self.max_tree_depth is not None
-            return tree_depth == self.max_tree_depth + 1
+        if self._min_tree_depth is not None:
+            assert self._max_tree_depth is not None
+            return tree_depth == self._max_tree_depth + 1
         return True
 
     def is_in_the_current_range(self, tree_depth: int) -> bool:
@@ -429,8 +647,8 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             bool: True if the tree_depth is within the range, False otherwise.
 
         """
-        if self.min_tree_depth is not None and self.max_tree_depth is not None:
-            return self.max_tree_depth >= tree_depth >= self.min_tree_depth
+        if self._min_tree_depth is not None and self._max_tree_depth is not None:
+            return self._max_tree_depth >= tree_depth >= self._min_tree_depth
         return False
 
     def is_in_the_acceptable_range(self, tree_depth: int) -> bool:
@@ -443,8 +661,8 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             bool: True if the tree_depth is within the acceptable range, False otherwise.
 
         """
-        if self.min_tree_depth is not None and self.max_tree_depth is not None:
-            return self.max_tree_depth + 1 >= tree_depth >= self.min_tree_depth
+        if self._min_tree_depth is not None and self._max_tree_depth is not None:
+            return self._max_tree_depth + 1 >= tree_depth >= self._min_tree_depth
         return True
 
     def add_descendant(self, node: NodeT) -> None:
@@ -457,26 +675,28 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             None
 
         """
-        tree_depth: int = node.tree_depth
-        node_tag: StateTag = node.tag
+        self.prepare_public_node_registration(node)
+        with self._membership_write(node.tree_depth):
+            tree_depth: int = node.tree_depth
+            node_tag: StateTag = node.tag
 
-        assert self.is_in_the_acceptable_range(tree_depth)
-        if self.is_in_the_current_range(tree_depth):
-            if tree_depth in self.descendants_at_tree_depth:
-                assert node_tag not in self.descendants_at_tree_depth[tree_depth]
-            self.descendants_at_tree_depth[tree_depth][node_tag] = node
-            self.number_of_descendants_at_tree_depth[tree_depth] += 1
-        else:  # tree_depth == len(self.descendants_at_tree_depth)
-            assert self.is_new_generation(tree_depth)
-            self.descendants_at_tree_depth[tree_depth] = {node_tag: node}
-            self.number_of_descendants_at_tree_depth[tree_depth] = 1
-            if self.max_tree_depth is not None:
-                self.max_tree_depth += 1
-            else:
-                self.min_tree_depth = tree_depth
-                self.max_tree_depth = tree_depth
-        self.number_of_descendants += 1
-        self._register_public_id(node)
+            assert self.is_in_the_acceptable_range(tree_depth)
+            if self.is_in_the_current_range(tree_depth):
+                if tree_depth in self._descendants_at_tree_depth:
+                    assert node_tag not in self._descendants_at_tree_depth[tree_depth]
+                self._descendants_at_tree_depth[tree_depth][node_tag] = node
+                self._number_of_descendants_at_tree_depth[tree_depth] += 1
+            else:  # tree_depth == len(self._descendants_at_tree_depth)
+                assert self.is_new_generation(tree_depth)
+                self._descendants_at_tree_depth[tree_depth] = {node_tag: node}
+                self._number_of_descendants_at_tree_depth[tree_depth] = 1
+                if self._max_tree_depth is not None:
+                    self._max_tree_depth += 1
+                else:
+                    self._min_tree_depth = tree_depth
+                    self._max_tree_depth = tree_depth
+            self._number_of_descendants += 1
+            self._register_public_id(node)
 
     def remove_descendant(self, node: NodeT) -> None:
         """Remove a descendant node from the tree.
@@ -488,28 +708,34 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             None
 
         """
-        tree_depth: int = node.tree_depth
-        fen = node.tag
+        if self._strict_public_ids:
+            self._require_strict_lookup_valid()
+            if self._descendants_at_tree_depth[node.tree_depth][node.tag] is not node:
+                message = "Strict removal requires the registered object."
+                raise ValueError(message)
+        with self._membership_write(node.tree_depth):
+            tree_depth: int = node.tree_depth
+            fen = node.tag
 
-        self.number_of_descendants -= 1
-        removed = self[tree_depth].pop(fen)
-        self._unregister_public_id(removed)
-        self.number_of_descendants_at_tree_depth[tree_depth] -= 1
-        if self.number_of_descendants_at_tree_depth[tree_depth] == 0:
-            self.number_of_descendants_at_tree_depth.pop(tree_depth)
-            self.descendants_at_tree_depth.pop(tree_depth)
-            if tree_depth == self.max_tree_depth:
-                assert self.max_tree_depth is not None
-                self.max_tree_depth -= 1
-            if tree_depth == self.min_tree_depth:
-                assert self.min_tree_depth is not None
-                self.min_tree_depth += 1
-            assert self.max_tree_depth is not None
-            assert self.min_tree_depth is not None
-            if self.max_tree_depth < self.min_tree_depth:
-                self.max_tree_depth = None
-                self.min_tree_depth = None
-                assert self.number_of_descendants == 0
+            self._number_of_descendants -= 1
+            removed = self._descendants_at_tree_depth[tree_depth].pop(fen)
+            self._unregister_public_id(removed)
+            self._number_of_descendants_at_tree_depth[tree_depth] -= 1
+            if self._number_of_descendants_at_tree_depth[tree_depth] == 0:
+                self._number_of_descendants_at_tree_depth.pop(tree_depth)
+                self._descendants_at_tree_depth.pop(tree_depth)
+                if tree_depth == self._max_tree_depth:
+                    assert self._max_tree_depth is not None
+                    self._max_tree_depth -= 1
+                if tree_depth == self._min_tree_depth:
+                    assert self._min_tree_depth is not None
+                    self._min_tree_depth += 1
+                assert self._max_tree_depth is not None
+                assert self._min_tree_depth is not None
+                if self._max_tree_depth < self._min_tree_depth:
+                    self._max_tree_depth = None
+                    self._min_tree_depth = None
+                    assert self._number_of_descendants == 0
 
     def range(self) -> range:
         """Return a range object representing the depth range.
@@ -520,9 +746,9 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             range: A range object representing the depth range.
 
         """
-        assert self.max_tree_depth is not None
-        assert self.min_tree_depth is not None
-        return range(self.min_tree_depth, self.max_tree_depth + 1)
+        assert self._max_tree_depth is not None
+        assert self._min_tree_depth is not None
+        return range(self._min_tree_depth, self._max_tree_depth + 1)
 
     def merge(self, descendant_1: Self, descendant_2: Self) -> None:
         """Merge the descendants of two nodes into the current node.
@@ -535,37 +761,46 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             None
 
         """
+        if self._strict_public_ids:
+            message = "Strict registry bulk replacement requires a fresh owner."
+            raise TypeError(message)
         tree_depths_range = set(descendant_1.keys()) | set(descendant_2.keys())
         assert len(tree_depths_range) > 0
-        self.min_tree_depth = min(tree_depths_range)
-        self.max_tree_depth = max(tree_depths_range)
+        self._min_tree_depth = min(tree_depths_range)
+        self._max_tree_depth = max(tree_depths_range)
         self._public_id_nodes = None
         for tree_depth in tree_depths_range:
             if descendant_1.is_in_the_current_range(tree_depth):
                 if descendant_2.is_in_the_current_range(tree_depth):
-                    self.descendants_at_tree_depth[tree_depth] = {
+                    self._descendants_at_tree_depth[tree_depth] = {
                         **descendant_1[tree_depth],
                         **descendant_2[tree_depth],
                     }
-                    self.number_of_descendants_at_tree_depth[tree_depth] = len(
+                    self._number_of_descendants_at_tree_depth[tree_depth] = len(
                         self[tree_depth]
                     )
-                    assert self.number_of_descendants_at_tree_depth[tree_depth] == len(
+                    assert self._number_of_descendants_at_tree_depth[tree_depth] == len(
                         {**descendant_1[tree_depth], **descendant_2[tree_depth]}
                     )
                 else:
-                    self.descendants_at_tree_depth[tree_depth] = descendant_1[
-                        tree_depth
-                    ]
-                    self.number_of_descendants_at_tree_depth[tree_depth] = (
+                    self._descendants_at_tree_depth[tree_depth] = (
+                        dict(descendant_1[tree_depth])
+                        if descendant_1.strict_public_ids
+                        else cast("dict[StateTag, NodeT]", descendant_1[tree_depth])
+                    )
+                    self._number_of_descendants_at_tree_depth[tree_depth] = (
                         descendant_1.number_of_descendants_at_tree_depth[tree_depth]
                     )
             else:
-                self.descendants_at_tree_depth[tree_depth] = descendant_2[tree_depth]
-                self.number_of_descendants_at_tree_depth[tree_depth] = (
+                self._descendants_at_tree_depth[tree_depth] = (
+                    dict(descendant_2[tree_depth])
+                    if descendant_2.strict_public_ids
+                    else cast("dict[StateTag, NodeT]", descendant_2[tree_depth])
+                )
+                self._number_of_descendants_at_tree_depth[tree_depth] = (
                     descendant_2.number_of_descendants_at_tree_depth[tree_depth]
                 )
-            self.number_of_descendants += self.number_of_descendants_at_tree_depth[
+            self._number_of_descendants += self._number_of_descendants_at_tree_depth[
                 tree_depth
             ]
 
@@ -585,14 +820,14 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
 
         """
         super().test()
-        if self.min_tree_depth is None:
-            assert self.max_tree_depth is None
-            assert self.number_of_descendants == 0
+        if self._min_tree_depth is None:
+            assert self._max_tree_depth is None
+            assert self._number_of_descendants == 0
         else:
-            assert self.max_tree_depth is not None
-            assert self.min_tree_depth is not None
-            for i in range(self.min_tree_depth, self.max_tree_depth + 1):
-                assert i in self.descendants_at_tree_depth
+            assert self._max_tree_depth is not None
+            assert self._min_tree_depth is not None
+            for i in range(self._min_tree_depth, self._max_tree_depth + 1):
+                assert i in self._descendants_at_tree_depth
         for tree_depth in self:
             assert self.is_in_the_current_range(tree_depth)
 
@@ -611,9 +846,9 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
             "---here are the ",
             self.get_count(),
             " descendants. min:",
-            self.min_tree_depth,
+            self._min_tree_depth,
             ". max:",
-            self.max_tree_depth,
+            self._max_tree_depth,
         )
 
 
@@ -655,7 +890,7 @@ class SortedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         if tree_depth in self.sorted_descendants_at_tree_depth:
             assert node not in self.sorted_descendants_at_tree_depth[tree_depth]
             self.sorted_descendants_at_tree_depth[tree_depth][node] = value
-        else:  # tree_depth == len(self.descendants_at_tree_depth)
+        else:  # tree_depth == len(self._descendants_at_tree_depth)
             self.sorted_descendants_at_tree_depth[tree_depth] = {node: value}
 
         assert self.contains_node(node)
@@ -664,18 +899,18 @@ class SortedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         """Performs a test to ensure the integrity of the data structure."""
         super().test()
         assert len(self.sorted_descendants_at_tree_depth) == len(
-            self.descendants_at_tree_depth
+            self._descendants_at_tree_depth
         )
         assert (
             self.sorted_descendants_at_tree_depth.keys()
-            == self.descendants_at_tree_depth.keys()
+            == self._descendants_at_tree_depth.keys()
         )
         for (
             tree_depth,
             sorted_descendants,
         ) in self.sorted_descendants_at_tree_depth.items():
             assert len(sorted_descendants) == len(
-                self.descendants_at_tree_depth[tree_depth]
+                self._descendants_at_tree_depth[tree_depth]
             )
 
     def print_info(self) -> None:
@@ -687,7 +922,7 @@ class SortedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
                 "tree_depth: ",
                 tree_depth,
                 "| (",
-                self.number_of_descendants_at_tree_depth[tree_depth],
+                self._number_of_descendants_at_tree_depth[tree_depth],
                 "descendants)",
             )  # ,                  end='| ')
             for descendant, value in self.sorted_descendants_at_tree_depth[
@@ -706,7 +941,7 @@ class SortedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         super().remove_descendant(node)
         tree_depth = node.tree_depth
         self.sorted_descendants_at_tree_depth[tree_depth].pop(node)
-        if tree_depth not in self.number_of_descendants_at_tree_depth:
+        if tree_depth not in self._number_of_descendants_at_tree_depth:
             self.sorted_descendants_at_tree_depth.pop(tree_depth)
         assert not self.contains_node(node)
 
@@ -722,7 +957,7 @@ class SortedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         """
         reply_base = super().contains_node(node)
         rep = (
-            node.tree_depth in self.descendants_at_tree_depth
+            node.tree_depth in self._descendants_at_tree_depth
             and node in self.sorted_descendants_at_tree_depth[node.tree_depth]
         )
         assert reply_base == rep
@@ -786,18 +1021,18 @@ class SortedValueDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         """
         super().test()
         assert len(self.sorted_descendants_at_tree_depth) == len(
-            self.descendants_at_tree_depth
+            self._descendants_at_tree_depth
         )
         assert (
             self.sorted_descendants_at_tree_depth.keys()
-            == self.descendants_at_tree_depth.keys()
+            == self._descendants_at_tree_depth.keys()
         )
         for (
             tree_depth,
             sorted_descendants,
         ) in self.sorted_descendants_at_tree_depth.items():
             assert len(sorted_descendants) == len(
-                self.descendants_at_tree_depth[tree_depth]
+                self._descendants_at_tree_depth[tree_depth]
             )
 
     def print_info(self) -> None:
@@ -814,7 +1049,7 @@ class SortedValueDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
                 "tree_depth: ",
                 tree_depth,
                 "| (",
-                self.number_of_descendants_at_tree_depth[tree_depth],
+                self._number_of_descendants_at_tree_depth[tree_depth],
                 "descendants)",
             )
             for descendant, value in self.sorted_descendants_at_tree_depth[
@@ -837,5 +1072,5 @@ class SortedValueDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         tree_depth = node.tree_depth
 
         self.sorted_descendants_at_tree_depth[tree_depth].pop(node)
-        if tree_depth not in self.number_of_descendants_at_tree_depth:
+        if tree_depth not in self._number_of_descendants_at_tree_depth:
             self.sorted_descendants_at_tree_depth.pop(tree_depth)
