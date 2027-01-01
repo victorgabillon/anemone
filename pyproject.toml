@@ -39,7 +39,7 @@ debug = [
 
 test = [
   "pytest==9.2.0",
-  "coverage==7.18.0",
+  "coverage==7.18.1",
   "pytest-cov==7.1.0",
   "numpy==2.5.5", # Optional consumer transport exercised by the native fence test.
   "atomheart==0.3.2",
@@ -54,7 +54,7 @@ lint = [
 typecheck = [
   "mypy==2.5.0",
   "pyright[nodejs]==1.1.414",
-  "types-PyYAML==6.0.12.20261223",
+  "types-PyYAML==6.0.12.20261226",
 ]
 
 dev = [
