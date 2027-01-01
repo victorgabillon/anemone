@@ -5,6 +5,90 @@ mod session;
 use serde_json::{Value as J, json};
 use session::Session;
 
+fn assert_selected_work(actual: &J, expected: &J, selected: usize) {
+    assert_eq!(actual, expected, "selected observation output changed");
+    assert!(
+        session::OBSERVATION_ROWS.get() <= selected,
+        "selected observation materialized unrequested rows"
+    );
+}
+
+fn check_selected_work(s: &mut Session) {
+    let source = s.source().unwrap();
+    let epoch = source["epoch"].as_str().unwrap();
+    let revision = source["revision"].as_u64().unwrap();
+    let count = source["nodes"].as_u64().unwrap() as usize;
+    let ids = [2, 0, 1];
+    assert!(count > ids.len());
+    let before = s.snapshot().unwrap();
+    let full = s
+        .observation_page(epoch, revision, 0, count, false, false, false, false)
+        .unwrap();
+    let expected = json!({
+        "source": source,
+        "nodes": ids.map(|id| full["nodes"][id].clone()),
+    });
+    session::OBSERVATION_ROWS.set(0);
+    let selected = s
+        .observation_nodes(
+            epoch,
+            revision,
+            &ids.map(|id| id as u32),
+            false,
+            false,
+            false,
+            false,
+        )
+        .unwrap();
+    assert_selected_work(&selected, &expected, ids.len());
+    assert_eq!(session::OBSERVATION_ROWS.get(), ids.len());
+
+    // A caller can discard a full legacy observation while returning identical
+    // selected rows. The very same guard must detect that realistic bypass.
+    session::OBSERVATION_ROWS.set(0);
+    let _discarded = s.observe();
+    let bypassed = s
+        .observation_nodes(
+            epoch,
+            revision,
+            &ids.map(|id| id as u32),
+            false,
+            false,
+            false,
+            false,
+        )
+        .unwrap();
+    assert_eq!(session::OBSERVATION_ROWS.get(), count + ids.len());
+    let failure = std::panic::catch_unwind(|| {
+        assert_selected_work(&bypassed, &expected, ids.len());
+    })
+    .expect_err("full-work bypass escaped the selected observation guard");
+    let message = failure
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| failure.downcast_ref::<&str>().copied());
+    assert_eq!(
+        message,
+        Some("selected observation materialized unrequested rows")
+    );
+    assert_eq!(s.source().unwrap(), source);
+    assert_eq!(s.snapshot().unwrap(), before);
+}
+
+#[test]
+fn selected_observation_work_guard_detects_full_work_bypass() {
+    for variant in ["5T", "5D"] {
+        let mut s = owner(variant);
+        settle(&mut s);
+        s.configure(&J::Null).unwrap();
+        s.advance().unwrap();
+        settle(&mut s);
+        check_selected_work(&mut s);
+        let mut cold = Session::restore(&s.snapshot().unwrap(), "fixture", "cold-work").unwrap();
+        check_selected_work(&mut cold);
+    }
+}
+
 fn owner(variant: &str) -> Session {
     Session::new(&json!({"variant":variant,"subset":"geometry","contract":"fixture","session":"observations","opening":"all_children","refresh_policy":"estimated_direct"})).unwrap()
 }

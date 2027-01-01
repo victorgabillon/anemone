@@ -59,8 +59,20 @@ jobs:
           python -m pip install -r requirements/validation-py314.txt ".[test]"
           python scripts/check_capabilities.py
           python -m pytest -q -x --no-cov tests/test_capabilities.py tests/test_controlled_search.py::test_numerical_profile_does_not_blur_structure
-          cargo build --manifest-path rust/Cargo.toml --locked --example controlled_search --example dynamic_evaluation
           mkdir -p .ci-reports
+          export ANEMONE_NATIVE_EXTENSION="$PWD/bindings/python/target/debug/libanemone_native_consumer.so"
+          test -f "$ANEMONE_NATIVE_EXTENSION"
+          python -m pytest -q -x --no-cov --junitxml=.ci-reports/native-observation.xml tests/test_native_observation.py::test_native_observation_source_and_write_fences
+          python - <<'PY'
+          from xml.etree import ElementTree
+
+          cases = ElementTree.parse(".ci-reports/native-observation.xml").findall(".//testcase")
+          expected = {f"test_native_observation_source_and_write_fences[{variant}]" for variant in ("5T", "5D")}
+          assert {case.attrib["name"] for case in cases} == expected
+          assert len(cases) == len(expected)
+          assert all(case.find(tag) is None for case in cases for tag in ("skipped", "failure", "error")), "native observation cases must run without skips/errors"
+          PY
+          cargo build --manifest-path rust/Cargo.toml --locked --example controlled_search --example dynamic_evaluation
           python -c 'import anemone, atomheart, valanga, sys; from importlib.metadata import version; print(sys.version); print([(m.__name__, m.__file__) for m in (anemone, atomheart, valanga)]); print({p: version(p) for p in ("algorhino-anemone", "atomheart", "valanga")})' > .ci-reports/paired-origins.txt
           git rev-parse HEAD >> .ci-reports/paired-origins.txt
           git -C ../valanga rev-parse HEAD >> .ci-reports/paired-origins.txt
