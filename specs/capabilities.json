@@ -252,6 +252,20 @@
         "tests/test_controlled_search.py",
         "specs/parity.md"
       ]
+    },
+    {
+      "id": "public-id-lookup",
+      "python": "lazy maintained registry; complete audit per request",
+      "rust": "existing private node-ID storage; Python-only registry change",
+      "owner": "Anemone tree registry",
+      "reason": "Reuse public-ID lookup construction across real tracked reevaluation callers while preserving arbitrary unrequested public-ID corruption detection.",
+      "follow_up": "Do not remove the O(N) audit without enforceable ID/registry mutation ownership; qualify paired consumer before release adoption.",
+      "domain": "Exclusive mutable-tree owner, read-only borrowed mapping; registration/removal incremental, bulk/public replacement and restore rebuild cold; no traversal-order contract.",
+      "numerical": "No update, EMA, exact-value, propagation or RNG change.",
+      "evidence": [
+        "tests/test_public_node_lookup.py",
+        "docs/native_interop.md"
+      ]
     }
   ],
   "discovery": {

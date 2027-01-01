@@ -16,6 +16,7 @@ Note: The Descendants and RangedDescendants classes are used in the chipiron pro
 
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
 from sortedcollections import ValueSortedDict
@@ -23,7 +24,7 @@ from sortedcollections import ValueSortedDict
 from anemone.nodes import ITreeNode
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, KeysView
+    from collections.abc import Iterator, KeysView, Mapping
 
     from valanga import StateTag
 
@@ -61,11 +62,78 @@ class Descendants[NodeT: ITreeNode[Any]]:
         - max_tree_depth (int or None): The maximum depth.
 
         """
+        self._public_id_nodes: dict[str, NodeT] | None = None
         self.descendants_at_tree_depth = {}
         self.number_of_descendants = 0
         self.number_of_descendants_at_tree_depth = {}
         self.min_tree_depth = None
         self.max_tree_depth = None
+
+    def _iter_public_nodes(self) -> Iterator[NodeT]:
+        """Use the registry's existing traversal without a second node list."""
+        return (node for _, _, node in self.iter_on_all_nodes())
+
+    def _rebuild_public_node_lookup(self) -> dict[str, NodeT]:
+        """Build atomically after cold start or unsupported public registry changes."""
+        self._public_id_nodes = None
+        nodes: dict[str, NodeT] = {}
+        for node in self._iter_public_nodes():
+            key = str(node.id)
+            if key in nodes:
+                message = f"Live tree contains duplicate public node id {key!r}."
+                raise RuntimeError(message)
+            nodes[key] = node
+        self._public_id_nodes = nodes
+        return nodes
+
+    def public_node_lookup(self) -> Mapping[str, NodeT]:
+        """Borrow a read-only ID view under exclusive tree ownership.
+
+        Registration/removal maintain the lazy index. Public node IDs and nested
+        dictionaries remain mutable, so every request independently audits all
+        resident nodes, including unrequested ones. This saves reconstruction,
+        not the O(N) corruption guard. Iteration is not a scientific traversal.
+        """
+        nodes = self._public_id_nodes
+        if nodes is not None:
+            count = 0
+            seen: set[str] = set()
+            try:
+                for node in self._iter_public_nodes():
+                    key = str(node.id)
+                    if key in seen or nodes.get(key) is not node:
+                        nodes = None
+                        break
+                    seen.add(key)
+                    count += 1
+                if nodes is not None and count != len(nodes):
+                    nodes = None
+            except BaseException:
+                self._public_id_nodes = None
+                raise
+        if nodes is None:
+            nodes = self._rebuild_public_node_lookup()
+        return MappingProxyType(nodes)
+
+    def _register_public_id(self, node: NodeT) -> None:
+        """Maintain only an already requested index; defer corruption to its audit."""
+        nodes = self._public_id_nodes
+        if nodes is not None:
+            key = str(node.id)
+            if key in nodes:
+                self._public_id_nodes = None
+            else:
+                nodes[key] = node
+
+    def _unregister_public_id(self, node: NodeT) -> None:
+        """Remove the actual stored node, never an equal-looking caller argument."""
+        nodes = self._public_id_nodes
+        if nodes is not None:
+            key = str(node.id)
+            if nodes.get(key) is node:
+                del nodes[key]
+            else:
+                self._public_id_nodes = None
 
     def iter_on_all_nodes(
         self,
@@ -97,6 +165,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             None
 
         """
+        self._public_id_nodes = None
         self.descendants_at_tree_depth[tree_depth] = value
 
     def __getitem__(self, tree_depth: TreeDepth) -> dict[StateTag, NodeT]:
@@ -183,7 +252,8 @@ class Descendants[NodeT: ITreeNode[Any]]:
         fen = node.tag
 
         self.number_of_descendants -= 1
-        self[tree_depth].pop(fen)
+        removed = self[tree_depth].pop(fen)
+        self._unregister_public_id(removed)
         self.number_of_descendants_at_tree_depth[tree_depth] -= 1
         if self.number_of_descendants_at_tree_depth[tree_depth] == 0:
             self.number_of_descendants_at_tree_depth.pop(tree_depth)
@@ -219,6 +289,7 @@ class Descendants[NodeT: ITreeNode[Any]]:
             self.descendants_at_tree_depth[tree_depth] = {node_tag: node}
             self.number_of_descendants_at_tree_depth[tree_depth] = 1
         self.number_of_descendants += 1
+        self._register_public_id(node)
 
     def __len__(self) -> int:
         """Return the number of descendants at the current depth.
@@ -307,6 +378,14 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         super().__init__()
         self.min_tree_depth = None
         self.max_tree_depth = None
+
+    def _iter_public_nodes(self) -> Iterator[NodeT]:
+        """Preserve the runtime's depth-range validation and insertion order."""
+        # The former list construction rejected missing depths before reading IDs.
+        for depth in self.range():
+            _ = self[depth]
+        for depth in self.range():
+            yield from self[depth].values()
 
     def __str__(self) -> str:
         """Return a string representation of the Descendants object.
@@ -397,6 +476,7 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
                 self.min_tree_depth = tree_depth
                 self.max_tree_depth = tree_depth
         self.number_of_descendants += 1
+        self._register_public_id(node)
 
     def remove_descendant(self, node: NodeT) -> None:
         """Remove a descendant node from the tree.
@@ -412,7 +492,8 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         fen = node.tag
 
         self.number_of_descendants -= 1
-        self[tree_depth].pop(fen)
+        removed = self[tree_depth].pop(fen)
+        self._unregister_public_id(removed)
         self.number_of_descendants_at_tree_depth[tree_depth] -= 1
         if self.number_of_descendants_at_tree_depth[tree_depth] == 0:
             self.number_of_descendants_at_tree_depth.pop(tree_depth)
@@ -458,6 +539,7 @@ class RangedDescendants[NodeT: ITreeNode[Any]](Descendants[NodeT]):
         assert len(tree_depths_range) > 0
         self.min_tree_depth = min(tree_depths_range)
         self.max_tree_depth = max(tree_depths_range)
+        self._public_id_nodes = None
         for tree_depth in tree_depths_range:
             if descendant_1.is_in_the_current_range(tree_depth):
                 if descendant_2.is_in_the_current_range(tree_depth):

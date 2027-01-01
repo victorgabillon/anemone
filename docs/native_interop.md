@@ -350,3 +350,30 @@ recovery and subsequent decisions match under the named scalar profile. Select o
 optional in-process bridge only after that evidence; batching scientific acceptance,
 wheel matrix, production switching and any larger measurements require their own
 review. No Bootstrap rewrite, historical migration or live-runtime prerequisite.
+
+
+## Lazy audited Python public-ID registry
+
+Tracked Chipiron reevaluation asks for the public-ID lookup before Anemone applies
+updates, for direct and blended paths. `Descendants` now lazily retains that map;
+existing registration/removal maintains it, bulk replacement invalidates it, and
+checkpoint restore starts cold. `TreeExploration._nodes_by_public_id` returns a
+read-only borrowed mapping under exclusive owner execution. Its iteration is not
+a scientific traversal-order contract, and it is not an immutable snapshot.
+
+Public node IDs and nested registries remain mutable, so every request still audits
+all resident nodes with a visited-ID set, including unrequested nodes and balanced
+aliases. Mismatch reconstructs atomically, duplicates refuse with the existing
+error, and interrupted audits clear the map. Missing-depth refusal remains before
+ID validation. Warm calls eliminate full dictionary/node-list reconstruction; they
+do not become O(requested IDs). Retained map and transient audit set are O(N).
+`tests/test_public_node_lookup.py` exercises actual growth, removal/replacement,
+public corruption and interruption. The paired Chipiron consumer test protects
+complete outputs and rejects the old two-build behavior; cold recovery remains an
+independent check. Candidate source is not a released dependency.
+
+Native `Search` already has private ID-indexed node storage and graph-fenced handles;
+its existing selected observation API and PR125 work guards remain unchanged.
+They protect K materialized rows, not all physical-frame or internal work. No new
+native registry, sampler, mutation journal, wire format or scheduling policy is
+introduced by the Python lookup reuse.
