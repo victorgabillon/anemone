@@ -402,8 +402,10 @@ policy, Python dependency or new compression dependency belongs to the core.
 
 The existing Native Rust lane runs the Python observation fence test against the
 PyO3 library it already built. Both 5T and 5D cases must execute: its JUnit gate
-rejects missing cases and skips. The ordinary Python lane keeps the extension
-optional; an absent extension there is not bridge qualification.
+rejects missing cases and skips. The test extra pins NumPy for the Python consumer
+transport; this does not add a core runtime dependency or a neural framework.
+The ordinary Python lane keeps the extension optional; an absent extension there
+is not bridge qualification.
 
 `consumer_observation::selected_observation_work_guard_detects_full_work_bypass`
 counts materialized rows inside the actual optional consumer, using test-only
