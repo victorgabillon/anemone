@@ -41,7 +41,7 @@ test = [
   "pytest==9.2.0",
   "coverage==7.18.0",
   "pytest-cov==7.1.0",
-  "numpy==2.5.5", # Optional consumer transport exercised by the native fence test.
+  "numpy==2.6.0", # Optional consumer transport exercised by the native fence test.
   "atomheart==0.3.2",
   "parsley-coco==0.5.0",
 ]
