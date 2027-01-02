@@ -15,10 +15,15 @@ Note: The Descendants and RangedDescendants classes are used in the chipiron pro
 """
 
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+# Owner capabilities reject bool bounds and overridden bindings, requiring exact types.
+# pylint: disable=unidiomatic-typecheck
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self, cast
+from uuid import uuid4
+from weakref import ReferenceType, ref
 
 from sortedcollections import ValueSortedDict
 
@@ -27,11 +32,77 @@ from anemone.nodes.algorithm_node.algorithm_node import AlgorithmNode
 from anemone.nodes.tree_node import TreeNode
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterator, KeysView, Mapping
+    from collections.abc import Callable, Generator, Iterator, KeysView, Mapping
 
     from valanga import StateTag
 
     from anemone.basics import TreeDepth
+
+
+@dataclass(frozen=True, slots=True)
+class PopulationPage:
+    """Immutable membership positions; not scientific acceptance authority."""
+
+    epoch: str
+    start: int
+    stop: int
+    high_water: int
+    entries: tuple[tuple[int, str | None], ...]
+
+
+class PopulationCursor:
+    """One reader's bounded pending reply, explicitly advanced after admission.
+
+    A new cursor starts at zero in the current owner epoch. Cold restoration starts
+    a new epoch, never trusts a persisted volatile cursor. A fixed high-water pass
+    does not restart on births, deletions or unrelated hot queries.
+    """
+
+    def __init__(self, owner: Descendants[Any]) -> None:
+        """Start at the independently admitted owner's first population position."""
+        self._owner = owner
+        self._epoch = owner.population_high_water()[0]
+        self._position = 0
+        self._pending: PopulationPage | None = None
+        self._request: tuple[int, int, int | None] | None = None
+
+    def page(
+        self, *, limit: int, max_bytes: int, high_water: int | None = None
+    ) -> PopulationPage:
+        """Replay the same detached page until ACK; no source progress on failure."""
+        epoch, current = self._owner.population_high_water()
+        if epoch != self._epoch:
+            message = "Population cursor belongs to a replaced epoch."
+            raise RuntimeError(message)
+        request = (limit, max_bytes, high_water)
+        if self._pending is not None and request != self._request:
+            message = "Pending population request parameters differ."
+            raise ValueError(message)
+        if self._pending is None:
+            self._pending = self._owner.population_page(
+                epoch=epoch,
+                start=self._position,
+                high_water=current if high_water is None else high_water,
+                limit=limit,
+                max_bytes=max_bytes,
+            )
+            self._request = request
+        return self._pending
+
+    def acknowledge(self, page: PopulationPage) -> None:
+        """Advance only the exact pending reply; durable admission belongs to caller."""
+        epoch, _ = self._owner.population_high_water()
+        if epoch != self._epoch or self._pending is None or page != self._pending:
+            message = "Missing, conflicting or stale population acknowledgement."
+            raise ValueError(message)
+        self._position = page.stop
+        self._pending = None
+        self._request = None
+
+    def cancel(self) -> None:
+        """Abandon an unaccepted reply without advancing any membership position."""
+        self._pending = None
+        self._request = None
 
 
 class Descendants[NodeT: ITreeNode[Any]]:
@@ -65,6 +136,11 @@ class Descendants[NodeT: ITreeNode[Any]]:
         - max_tree_depth (int or None): The maximum depth.
 
         """
+        self._population_slots: list[tuple[str, ReferenceType[Any]]] | None = None
+        self._population_capacity = 0
+        self._population_epoch = ""
+        self._population_overflow = False
+        self._membership_observer: Callable[[NodeT, bool], None] | None = None
         self._strict_public_ids = False
         self._strict_lookup_valid = True
         self._public_layers: dict[TreeDepth, Mapping[StateTag, NodeT]] = {}
@@ -231,6 +307,90 @@ class Descendants[NodeT: ITreeNode[Any]]:
         self._public_layers = views
         self._strict_public_ids = True
 
+    def bind_membership_observer(self, observer: Callable[[NodeT, bool], None]) -> None:
+        """Bind one strict owner's observer; failed notification invalidates reuse."""
+        if not self._strict_public_ids:
+            message = "Membership observation requires strict ownership."
+            raise RuntimeError(message)
+        self._require_strict_lookup_valid()
+        if self._membership_observer is not None:
+            message = "Membership observer already bound."
+            raise RuntimeError(message)
+        self._membership_observer = observer
+
+    def enable_population_cursor(self, *, capacity: int) -> None:
+        """Cold O(N) admission of bounded ordered weak slots, without another ID map.
+
+        This opt-in reader requires concrete AlgorithmNodes (weak-referenceable).
+        Overflow stops cursor reads, never scientific Growth. Explicit readmission
+        rebuilds from current membership and creates a new epoch; old ACKs refuse.
+        """
+        if type(capacity) is not int or capacity <= 0:
+            message = "Population slot capacity must be positive."
+            raise ValueError(message)
+        if not self._strict_public_ids:
+            message = "Population cursors require strict ownership."
+            raise RuntimeError(message)
+        nodes = self.public_node_lookup()
+        if len(nodes) > capacity:
+            message = "Population exceeds cursor slot capacity."
+            raise ValueError(message)
+        slots: list[tuple[str, ReferenceType[Any]]] = []
+        for key, node in nodes.items():
+            if type(node) is not AlgorithmNode:
+                message = "Population cursors require concrete AlgorithmNodes."
+                raise TypeError(message)
+            slots.append((key, ref(node)))
+        self._population_slots = slots
+        self._population_capacity = capacity
+        self._population_epoch = uuid4().hex
+        self._population_overflow = False
+
+    def population_high_water(self) -> tuple[str, int]:
+        """Capture finite pass identity in O(1), under exclusive owner access."""
+        self._require_strict_lookup_valid()
+        if self._population_slots is None or self._population_overflow:
+            message = "Population cursor unavailable or retention gap; readmit."
+            raise RuntimeError(message)
+        return self._population_epoch, len(self._population_slots)
+
+    def population_page(
+        self, *, epoch: str, start: int, high_water: int, limit: int, max_bytes: int
+    ) -> PopulationPage:
+        """Read at most limit slots, including deleted positions; never scan N.
+
+        max_bytes bounds UTF-8 identifiers plus 16 bytes per position, not Python
+        object overhead or subsequent scientific row encoding. Growth-only access.
+        """
+        current_epoch, current = self.population_high_water()
+        if epoch != current_epoch:
+            message = "Population cursor epoch differs."
+            raise ValueError(message)
+        if (
+            any(type(n) is not int for n in (start, high_water, limit, max_bytes))
+            or not 0 <= start <= high_water <= current
+            or not 0 < limit <= 4096
+            or max_bytes <= 0
+        ):
+            message = "Invalid population page bounds."
+            raise ValueError(message)
+        assert self._population_slots is not None and self._public_id_nodes is not None
+        rows: list[tuple[int, str | None]] = []
+        size = 0
+        for position in range(start, min(high_water, start + limit)):
+            key, weak = self._population_slots[position]
+            node = weak()
+            present = node is not None and self._public_id_nodes.get(key) is node
+            cost = 16 + (len(key.encode("utf-8")) if present else 0)
+            if size + cost > max_bytes:
+                if not rows:
+                    message = "Population page byte budget cannot fit one slot."
+                    raise ValueError(message)
+                break
+            rows.append((position, key if present else None))
+            size += cost
+        return PopulationPage(epoch, start, start + len(rows), high_water, tuple(rows))
+
     def _require_strict_lookup_valid(self) -> None:
         if not self._strict_lookup_valid:
             message = "Strict registry interrupted; discard and restore the owner."
@@ -329,6 +489,16 @@ class Descendants[NodeT: ITreeNode[Any]]:
                 self._public_id_nodes = None
             else:
                 nodes[key] = node
+        if self._population_slots is not None and not self._population_overflow:
+            if (
+                len(self._population_slots) == self._population_capacity
+                or type(node) is not AlgorithmNode
+            ):
+                self._population_overflow = True
+            else:
+                self._population_slots.append((str(node.id), ref(node)))
+        if self._membership_observer is not None:
+            self._membership_observer(node, True)
 
     def _unregister_public_id(self, node: NodeT) -> None:
         """Remove the actual stored node, never an equal-looking caller argument."""
@@ -339,6 +509,8 @@ class Descendants[NodeT: ITreeNode[Any]]:
                 del nodes[key]
             else:
                 self._public_id_nodes = None
+        if self._membership_observer is not None:
+            self._membership_observer(node, False)
 
     def iter_on_all_nodes(
         self,
