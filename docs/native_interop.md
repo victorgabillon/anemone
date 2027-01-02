@@ -456,3 +456,34 @@ budget, without bypassing admission on the retained source. Real application siz
 100,000 and 500,000 were not admitted. Timing candidates include previously held,
 disabled mutation-receipt/sampler work; isolated integration needs its own source
 and installed correctness checks. Native scale performance is unmeasured.
+
+
+### Opt-in population positions and direct-write observation
+
+An explicit strict Python owner may call
+`Descendants.enable_population_cursor(capacity=...)`. Cold admission traverses its
+existing ID map once and retains a bounded ordered list of identifier/weak-reference
+slots. This is traversal bookkeeping, not a second ID map. `PopulationCursor`
+returns immutable pages and advances only on a matching ACK; cancellation advances
+nothing. A fixed high-water pass finishes independently of later births and hot
+lookups. Removals/replacements consume absent positions, and transposition links
+are not births. Overflow refuses pages without stopping scientific Growth; explicit
+readmission creates a new epoch. Cold restoration never inherits cursor authority.
+No accepted Dataset or persistent event protocol is introduced.
+
+The concrete evaluation can separately bind one direct-value observer. Supported
+assignments notify before mutation; structural and wrapper rebinding/deletion then
+refuse. This grants no permission to alter values and changes no evaluator or backup
+algorithm. The consumer must decide whether a notified write is scientifically
+accounted for. Failed registry notification invalidates strict reuse. Custom types,
+private reflective mutation and other scientific fields are outside this capability;
+consumers retain full validation unless their complete write boundary is established.
+Chipiron uses the observer for an opt-in dirty-provenance check against a complete
+shadow oracle. Default nodes have no bound observer.
+
+The new Python cursor is not a native engine feature. Rust already owns indexed
+nodes and revision-fenced selected observations; its independent cold validation
+and existing consumer tests remain required. See `tests/test_population_cursor.py`
+for bounded pages, cold/gap/ACK refusal, real transpositions and a full-scan negative
+control. Capacity is a hard slot count, with Python-object overhead measured
+separately; no large-application or throughput gain is inferred.

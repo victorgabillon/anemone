@@ -1,7 +1,7 @@
 """Provide the generic tree-evaluation engine plus its shared public protocol."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, assert_never, cast
 
@@ -221,6 +221,51 @@ class NodeTreeEvaluationState[
     pv_state_: PrincipalVariationState | None = None
     branch_frontier_: BranchFrontierState | None = None
     backup_runtime_: BackupRuntime[BranchKey] | None = None
+
+    _direct_value_observer: tuple[object, Callable[[], None]] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Expose every supported direct assignment to its bound observation owner."""
+        observer = getattr(self, "_direct_value_observer", None)
+        if observer is not None:
+            if name == "tree_node":
+                message = "Observed evaluation binding is immutable."
+                raise AttributeError(message)
+            if name == "direct_value":
+                observer[1]()
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Refuse removal of a bound direct slot or structural binding."""
+        if name in {"direct_value", "tree_node"} and self.direct_value_observed:
+            message = "Observed direct slot is owner-controlled."
+            raise AttributeError(message)
+        object.__delattr__(self, name)
+
+    @property
+    def direct_value_observed(self) -> bool:
+        """Whether direct assignment notification has been permanently bound."""
+        return self._direct_value_observer is not None
+
+    @property
+    def direct_value_observer_owner(self) -> object | None:
+        """Identify the exclusive notification owner, without granting mutation rights."""
+        return (
+            None
+            if self._direct_value_observer is None
+            else self._direct_value_observer[0]
+        )
+
+    def bind_direct_value_observer(
+        self, owner: object, observer: Callable[[], None]
+    ) -> None:
+        """Bind one observer without granting authority to change scientific values."""
+        if self._direct_value_observer is not None:
+            message = "Direct value observer already bound."
+            raise RuntimeError(message)
+        self._direct_value_observer = (owner, observer)
 
     def __post_init__(self) -> None:
         """Eagerly install the family's default backup policy when omitted."""
@@ -1000,7 +1045,8 @@ class NodeTreeEvaluationState[
         def primary_score(key: BranchKey) -> float:
             value = cast("Value", self.child_value_candidate(key))
             if callable(state_free_score):
-                return cast("float", state_free_score(value))
+                # The executable callable guard narrows this optional dynamic extension.
+                return cast("float", state_free_score(value))  # pylint: disable=not-callable
             return objective.evaluate_value(value, self.tree_node.state)
 
         return branch_ordering_runtime.compute_branch_ordering_key(

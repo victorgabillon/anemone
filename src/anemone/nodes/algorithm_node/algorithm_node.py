@@ -47,6 +47,11 @@ class AlgorithmNode[StateT: State = State]:
         ):
             message = "Registered structural node binding is immutable."
             raise AttributeError(message)
+        if name == "tree_evaluation" and getattr(
+            getattr(self, "tree_evaluation", None), "direct_value_observed", False
+        ):
+            message = "Observed evaluation binding is immutable."
+            raise AttributeError(message)
         object.__setattr__(self, name, value)
 
     def __delattr__(self, name: str) -> None:
@@ -55,6 +60,11 @@ class AlgorithmNode[StateT: State = State]:
             self.tree_node, "public_identity_sealed", False
         ):
             message = "Registered structural node binding is immutable."
+            raise AttributeError(message)
+        if name == "tree_evaluation" and getattr(
+            self.tree_evaluation, "direct_value_observed", False
+        ):
+            message = "Observed evaluation binding is immutable."
             raise AttributeError(message)
         object.__delattr__(self, name)
 
