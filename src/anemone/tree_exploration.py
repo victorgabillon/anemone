@@ -3,7 +3,7 @@
 # Preserve the explicit public report re-export and defer the invalidation error
 # import to avoid a runtime/prepared-evaluator import cycle.
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from random import Random
 from time import perf_counter
@@ -89,11 +89,6 @@ def _missing_node_value_update_error(node_ids: tuple[str, ...]) -> ValueError:
     return ValueError(
         f"Node value updates reference missing node ids: {formatted_node_ids}."
     )
-
-
-def _duplicate_public_node_id_error(node_id: str) -> RuntimeError:
-    """Return the internal error for impossible duplicate public ids."""
-    return RuntimeError(f"Live tree contains duplicate public node id {node_id!r}.")
 
 
 @dataclass
@@ -360,15 +355,9 @@ class TreeExploration[NodeT: AlgorithmNode[Any] = AlgorithmNode[Any]]:
         invalidate()  # pylint: disable=not-callable
         return True
 
-    def _nodes_by_public_id(self) -> dict[str, NodeT]:
+    def _nodes_by_public_id(self) -> Mapping[str, NodeT]:
         """Return live nodes keyed by Anemone's public string node id."""
-        nodes_by_id: dict[str, NodeT] = {}
-        for node in self._all_nodes_in_tree_order():
-            public_node_id = str(node.id)
-            if public_node_id in nodes_by_id:
-                raise _duplicate_public_node_id_error(public_node_id)
-            nodes_by_id[public_node_id] = node
-        return nodes_by_id
+        return self.tree.descendants.public_node_lookup()
 
     def _apply_node_value_update(
         self,

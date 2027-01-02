@@ -252,6 +252,21 @@
         "tests/test_controlled_search.py",
         "specs/parity.md"
       ]
+    },
+    {
+      "id": "public-id-lookup",
+      "python": "lazy audited registry; explicit strict identity ownership for bounded lookup",
+      "rust": "existing private node-ID storage; Python-only registry change",
+      "owner": "Anemone tree registry",
+      "reason": "Reuse the existing registry; opt-in admission detaches escaped layer aliases, seals concrete identities/bindings and maintains membership at the existing owners. Legacy/custom registries retain complete corruption audits.",
+      "follow_up": "Keep strict mode explicit; qualify cold/maintenance/memory and real direct/EMA consumers before default or dependency adoption. Private reflective corruption is outside strict authority.",
+      "domain": "Exclusive owner; explicit O(N) admission, stable IDs/depth/bindings and read-only public registry metadata. Interrupted structural writes refuse fast reads; replacement/restore require independent admission. Scientific physical/topology/value guards remain separate.",
+      "numerical": "No update, EMA, exact-value, propagation or RNG change.",
+      "evidence": [
+        "tests/test_public_node_lookup.py",
+        "tests/test_strict_public_node_lookup.py",
+        "docs/native_interop.md"
+      ]
     }
   ],
   "discovery": {

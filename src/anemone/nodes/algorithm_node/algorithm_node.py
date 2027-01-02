@@ -40,6 +40,24 @@ class AlgorithmNode[StateT: State = State]:
         ContentRepresentation[StateT, EvaluatorInput] | None
     )  # the state representation for evaluation
 
+    def __setattr__(self, name: str, value: object) -> None:
+        """Preserve the structural binding once its public identity is sealed."""
+        if name == "tree_node" and getattr(
+            getattr(self, "tree_node", None), "public_identity_sealed", False
+        ):
+            message = "Registered structural node binding is immutable."
+            raise AttributeError(message)
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Refuse deletion of a sealed structural binding."""
+        if name == "tree_node" and getattr(
+            self.tree_node, "public_identity_sealed", False
+        ):
+            message = "Registered structural node binding is immutable."
+            raise AttributeError(message)
+        object.__delattr__(self, name)
+
     @property
     def state_representation(
         self,

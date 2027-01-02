@@ -306,8 +306,8 @@ def _populate_descendants_for_restore[
 
     summary_tag_count = 0
     fallback_tag_count = 0
-    descendants.descendants_at_tree_depth = {}
-    descendants.number_of_descendants_at_tree_depth = {}
+    layers: dict[int, dict[StateTag, AlgorithmNode[StateT]]] = {}
+    counts: dict[int, int] = {}
     descendants.number_of_descendants = 0
     descendants.min_tree_depth = min(grouped_payloads)
     descendants.max_tree_depth = max(grouped_payloads)
@@ -315,8 +315,8 @@ def _populate_descendants_for_restore[
     for tree_depth in range(descendants.min_tree_depth, descendants.max_tree_depth + 1):
         payloads_at_depth = grouped_payloads.get(tree_depth)
         if payloads_at_depth is None:
-            descendants.descendants_at_tree_depth[tree_depth] = {}
-            descendants.number_of_descendants_at_tree_depth[tree_depth] = 0
+            layers[tree_depth] = {}
+            counts[tree_depth] = 0
             continue
 
         descendants_at_depth: dict[StateTag, AlgorithmNode[StateT]] = {}
@@ -332,11 +332,11 @@ def _populate_descendants_for_restore[
                 fallback_tag_count += 1
             assert state_tag not in descendants_at_depth
             descendants_at_depth[state_tag] = node
-        descendants.descendants_at_tree_depth[tree_depth] = descendants_at_depth
-        descendants.number_of_descendants_at_tree_depth[tree_depth] = len(
-            descendants_at_depth
-        )
+        layers[tree_depth] = descendants_at_depth
+        counts[tree_depth] = len(descendants_at_depth)
         descendants.number_of_descendants += len(descendants_at_depth)
+    descendants.descendants_at_tree_depth = layers
+    descendants.number_of_descendants_at_tree_depth = counts
     checkpoint_logger.debug(
         "[checkpoint-restore] phase=build_tree.populate_descendants_tags "
         "summary_tag_count=%s fallback_tag_count=%s",
@@ -359,8 +359,8 @@ def _populate_descendants_from_node_shells_for_restore[
 
     summary_tag_count = 0
     fallback_tag_count = 0
-    descendants.descendants_at_tree_depth = {}
-    descendants.number_of_descendants_at_tree_depth = {}
+    layers: dict[int, dict[StateTag, AlgorithmNode[StateT]]] = {}
+    counts: dict[int, int] = {}
     descendants.number_of_descendants = 0
     descendants.min_tree_depth = min(grouped_shells)
     descendants.max_tree_depth = max(grouped_shells)
@@ -368,8 +368,8 @@ def _populate_descendants_from_node_shells_for_restore[
     for tree_depth in range(descendants.min_tree_depth, descendants.max_tree_depth + 1):
         shells_at_depth = grouped_shells.get(tree_depth)
         if shells_at_depth is None:
-            descendants.descendants_at_tree_depth[tree_depth] = {}
-            descendants.number_of_descendants_at_tree_depth[tree_depth] = 0
+            layers[tree_depth] = {}
+            counts[tree_depth] = 0
             continue
 
         descendants_at_depth: dict[StateTag, AlgorithmNode[StateT]] = {}
@@ -385,11 +385,11 @@ def _populate_descendants_from_node_shells_for_restore[
                 fallback_tag_count += 1
             assert state_tag not in descendants_at_depth
             descendants_at_depth[state_tag] = node
-        descendants.descendants_at_tree_depth[tree_depth] = descendants_at_depth
-        descendants.number_of_descendants_at_tree_depth[tree_depth] = len(
-            descendants_at_depth
-        )
+        layers[tree_depth] = descendants_at_depth
+        counts[tree_depth] = len(descendants_at_depth)
         descendants.number_of_descendants += len(descendants_at_depth)
+    descendants.descendants_at_tree_depth = layers
+    descendants.number_of_descendants_at_tree_depth = counts
     checkpoint_logger.debug(
         "[checkpoint-restore] phase=build_tree.populate_descendants_tags "
         "summary_tag_count=%s fallback_tag_count=%s",
