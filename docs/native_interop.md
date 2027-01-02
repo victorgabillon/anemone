@@ -405,3 +405,54 @@ fail their respective guards. Chipiron retains actual direct/EMA and complete
 Dataset-byte/cold-recovery comparisons. Native indexed/selected observations are
 unchanged. Measure cold/maintenance/memory and total consumer cost before adopting
 a default; fewer ID visits alone are not end-to-end speed evidence.
+
+
+### Strict registry cost boundaries
+
+The bounded engineering comparison used CPython 3.14.10, one CPU and two fresh
+observations per registry arm. The prior arm is the audited registry before strict
+ownership; the candidate is measured both audited and explicitly admitted strict.
+Each fixture contains concrete nodes, state handles, small tag-bearing states,
+ID strings and registry containers. It is not a full game/search graph.
+
+| Nodes | Candidate strict admission CPU | 20 warm requests of 100 IDs: audited / strict CPU | Complete admitted traced fixture |
+| --- | ---: | ---: | ---: |
+| 10,000 | 0.0044 s | 0.048 / 0.0002 s | 5.68 MB |
+| 100,000 | 0.054 s | 0.706 / 0.0002 s | 60.65 MB |
+| 500,000 | 0.306 s | 4.593 / 0.0003 s | 296.92 MB |
+
+The strict request visits no population entries; a test-only complete-audit bypass
+returns the same IDs but fails that work bound. Register/remove/reinsert operations
+maintain the same map. Allocation tracing runs separately from timing and starts
+before constructing the complete fixture. At 500,000 nodes, uninstrumented strict
+admitted RSS is about 365 MB; tracing raises peak RSS to about 866 MB. Neither the
+extra identity slot nor a shallow container sum estimates full application memory.
+
+There is a default-mode cost: the extra slot adds eight bytes per structural node,
+and write guards run even before strict admission. At 500,000 nodes, construction
+CPU is about 1.31 s in the prior arm versus 2.04 s in candidate audited mode; traced
+retained allocation rises by about 4 MB. Warm lookup savings do not erase this
+cold cost for workloads that never use the capability. No global strict activation,
+throughput claim or larger game-graph admission follows from these measurements.
+
+
+A separate installed consumer comparison grew a legal 10,018-node Morpion graph
+(693 settled steps, including 13 steps without births), saved it, independently
+restored it and applied 100 actual CPU-model predictions through the tracked direct
+and EMA consumers. Two observations per arm and blend mode preserved complete
+checkpoint, value/provenance and selected Dataset bytes. The old/audited arms visit
+20,036 registry entries per apply; strict visits zero. Mean apply CPU across both
+modes is about 85 ms versus 78 ms, while the complete process remains about
+50.6–51.2 s CPU across arms. Growth takes about 21.5 s, the complete reevaluation
+producer about 6.35 s and Dataset derivation about 12.4 s. Peak RSS is about 734 MB.
+This supports the lookup work bound, not an end-to-end throughput improvement.
+
+The consumer composition includes the real independent indexed reader, model and
+backup algorithm; it excludes managed queue admission, acknowledgement and a live
+scientific launch. A retained value-only checkpoint could be restored, but its
+Growth continuation correctly refused missing managed resource/outcome authority;
+that refusal was preserved. The ordinary fixture explicitly raises only its branch
+budget, without bypassing admission on the retained source. Real application sizes
+100,000 and 500,000 were not admitted. Timing candidates include previously held,
+disabled mutation-receipt/sampler work; isolated integration needs its own source
+and installed correctness checks. Native scale performance is unmeasured.
